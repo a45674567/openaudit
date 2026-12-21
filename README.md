@@ -1,10 +1,10 @@
-# OpenAudit 0.2 · Evidence Workbench
+# OpenAudit 0.3 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. It uses GNOME-inspired controls in React and a Tauri desktop shell. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.2 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.3 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -55,7 +55,11 @@ The same server serves the built UI and an optional append-only SQLite event log
 
 Start with `npm start` or `docker compose up --build`. On the originating device enter the server URL, engagement ID and preparer's token in Local workspace. On a second device enter the same ID and server with its own token. This explicitly shares the entire engagement. Use a blank engagement for sync tests. The sample includes synthetic authors. Managers may submit all event types, preparers all except approvals, reviewers notes and approvals only. The server prohibits approval by the decision's uploader. The displayed local author is self-declared. Never upload a reviewer’s work through a preparer account.
 
-The active engagement polls every five seconds. Changes queue locally while disconnected. Tokens last for the tab session, reconnect after reopening. The server stores PDF bytes inline. Failed transfers retry whole events. Revoke tokens by restarting with updated configuration. Revocation cannot remove cached data. Back up the database with SQLite's online backup API. Do not swap server databases under live replicas. HOST, PORT, AUDIT_DB and AUDIT_ORIGINS configure binding, storage and additional trusted origins (comma-separated replacement list including Tauri origins).
+The active engagement polls every five seconds. Changes queue locally while disconnected. Tokens last for the tab session, reconnect after reopening. The server stores completed PDF and ledger events inline. Large payloads use resumable chunks. The server automatically combines disjoint draft fields derived from the same parent. Changes to conclusions, findings, assessments and evidence require manual resolution. Revoke tokens by restarting with updated configuration. Revocation cannot remove cached data. Back up the database with SQLite's online backup API. Do not swap server databases under live replicas. HOST, PORT, AUDIT_DB and AUDIT_ORIGINS configure binding, storage and additional trusted origins (comma-separated replacement list including Tauri origins).
+
+## Offline access for firm deployments
+
+Update the server before connecting version 0.3 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -72,7 +76,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 ## Testing and limitations
 
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
-- This build uses shared TypeScript, IndexedDB and Node/SQLite. Rust wraps the desktop UI. PostgreSQL, managed offline grants, tamper-resistant retention, resumable blob transfers, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
+- This build uses shared TypeScript, IndexedDB and Node/SQLite. Rust wraps the desktop UI. PostgreSQL, tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - Browser scenarios also cover workpapers and the vault (test/engagement.py), DuckDB (test/ledger.py), client uploads (test/portal.py, requires reportlab and port 4189) and evidence search (test/research.py, simulated Ollama responses).
 - This evaluation build has no ASA compliance certification. Sampling and methodology require independent validation. Review documentation and evidence with a qualified auditor using applicable [AUASB standards](https://standards.auasb.gov.au/).
 - See [format notes](specifications/README.md). Original code is Apache-2.0. DuckDB, Apache Arrow, parquet-wasm, JOSE, PDF.js, ExcelJS, Tesseract.js, Dexie, React, Lucide, Inter and other third-party work retain their own terms. See the generated third-party.txt, fonts and wasm licences in the build. Review transitive licences and OCR weights independently before distributing binaries.
@@ -103,4 +107,4 @@ Use unique journal identifiers across periods, ISO dates and unsigned decimal am
 
 Random sampling selects ledger lines without replacement. Systematic selection uses a random start over the source-ordered population. Use `--method systematic` for this option. Supply the recorded `--seed` with identical input and software versions to replay. Determine the appropriate population, method and sample size independently. These are exploratory tools. Formal sampling validation, misstatement projection and monetary unit sampling are outstanding. This command operates separately from the workbench.
 
-Additional browser checks with the built server running are `python test/imports.py` (also requires Pillow and DejaVu Sans) and `python test/replicas.py` (uses loopback port 4188).
+Run `python test/interop.py` for format interoperability. Run `python test/transfers.py` with reportlab and port 4190 available to exercise interrupted uploads, downloads and lease expiry. Additional browser checks with the built server running are `python test/imports.py` (also requires Pillow and DejaVu Sans) and `python test/replicas.py` (uses loopback port 4188).

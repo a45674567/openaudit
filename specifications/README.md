@@ -1,13 +1,39 @@
-# Portable audit snapshot 0.2
+# OpenAudit portable format 1.0
 
-Draft, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "0.2", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
+Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
 
 See event.schema.json for payloads. Amounts are integer cents and batch totals decimal strings of cents. Region x, y, w, h are normalised to the rendered page, origin top left, pages start at one. Decision links point to document target IDs. Concurrent revisions are those whose event IDs are not listed as parents on later decisions for that target. A resolution lists all conflicting parents. Reviews point to specific event IDs. Neither timestamps nor array order resolve conflicts.
 
 The server accepts POST /api/sync with bearer authentication and JSON containing eng, cursor (initially zero) and events (up to 256). It returns events, cursor and more. Apply all events durably before advancing the cursor. Retry the same event ID after an interruption. Server change cursors are local to a database and excluded from portable files.
 
-This draft reads versions 0.1 and 0.2 and writes version 0.2. Export original snapshots before experimenting. Unknown extensions, ZIP64, migrations and interoperable independent implementations have not been validated.
+Readers import versions 0.1, 0.2 and 1.0. Saving always writes 1.0. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
 
+## Version 1.0 indexes
+
+For each event kind present, include one UTF-8 JSON array of its event IDs in audit-trail order at the path below. Include each index fingerprint in the manifest. The event log remains authoritative. Readers reject missing or inconsistent indexes, duplicate event IDs, broken parents, cycles and unsupported format versions. Leave original files unchanged. To extend a record, store JSON values under reverse-domain keys within its optional top-level `extensions` object. Readers preserve these across round trips. Other unrecognised fields are outside the extension contract.
+
+| Event | Index |
+|---|---|
+| eng | engagement.json |
+| plan | planning/strategy.json |
+| threshold | planning/materiality.json |
+| batch | financials/imports.json |
+| ledger | financials/ledgers.json |
+| row | financials/transactions.json |
+| doc | evidence/index.json |
+| decision | evidence/decisions.json |
+| paper | workpapers/index.json |
+| review | reviews/approvals.json |
+| note | reviews/comments.json |
+| resolution | reviews/resolutions.json |
+| sample | sampling/index.json |
+| checkpoint | reporting/assessments.json |
+
+Use `python specifications/portable.py --write example.audit` to create a minimal example. Run `python specifications/portable.py engagement.audit --write migrated.audit` to verify hashes and rewrite an archive without Node or OpenAudit. The Python implementation performs structural checks. Run `node validate.mjs migrated.audit` for schema and reference checks. The ZIP writer is limited to 200 MB total, 20 MB per embedded document or ledger. This profile does not target large ZIP64 archives.
+
+## Incremental transfer
+
+Desktop and browser clients request chunked sync. A PDF or Parquet event above 1,048,576 base64 characters travels with a blank data field and a descriptor in the response blobs map keyed by event ID. For uploads, POST to /api/transfer with eng, id, hash, length and action status to enumerate staged parts, then write with zero-based part and data. Finalise via a single-event sync request. Download via action read with the same descriptor and part number. The receiver checks the decoded file fingerprint before advancing the cursor. Staging is scoped to engagement, actor, event and hash. The server purges day-old upload chunks during the next status check. Session grants and transfer caches are device metadata and never appear in snapshots.
 
 ## Revisions and analytical records
 

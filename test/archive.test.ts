@@ -41,3 +41,38 @@ test("archive validates hashes and rejects unsupported versions and broken evide
     /Broken reference/,
   );
 });
+
+test("portable format retains extension metadata and detects revision cycles", async () => {
+  const eng = uuid();
+  const root = {
+    ...event(
+      eng,
+      { kind: "eng", name: "Test", period: "FY26" },
+      eng,
+      [],
+      "Tester",
+    ),
+    extensions: { "example.org": { locale: "en-AU" } },
+  };
+  const file = async (events: (typeof root)[] | ReturnType<typeof event>[]) =>
+    new File([await snapshot(events)], "test.audit");
+  const [copy] = await restore(await file([root]));
+  assert.deepEqual(copy, root);
+  const a = event(
+    eng,
+    {
+      kind: "plan",
+      materiality: "",
+      risk: "",
+      assertion: "",
+      procedure: "",
+      conclusion: "",
+    },
+    eng,
+    [],
+    "Tester",
+  );
+  const b = event(eng, a.payload, eng, [a.id], "Tester");
+  a.parents.push(b.id);
+  await assert.rejects(async () => restore(await file([root, a, b])), /Cyclic/);
+});

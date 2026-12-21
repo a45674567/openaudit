@@ -34,6 +34,7 @@ import { Inbox } from "lucide-react";
 import { Gate, Password, Lock, VaultSettings } from "./security";
 import { protect, unlockPackage } from "./protection";
 import {
+  expired,
   isUnlocked,
   loadEvents,
   db,
@@ -134,6 +135,27 @@ function Modal({
 }
 function App() {
   const all = useLiveQuery(loadEvents);
+  const grants = useLiveQuery(
+    async () => new Map((await db.grants.toArray()).map((g) => [g.eng, g])),
+  );
+  const [clock, tick] = useState(Date.now);
+  useEffect(() => {
+    const wake = () => tick(Date.now());
+    const next = Math.min(
+      ...[...(grants?.values() || [])]
+        .map((g) => g.expires)
+        .filter((v) => v > Date.now()),
+    );
+    const timer = setTimeout(
+      wake,
+      Math.min(60000, Math.max(5, next - Date.now() + 5)),
+    );
+    window.addEventListener("focus", wake);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", wake);
+    };
+  }, [clock, grants]);
   const receipts = useLiveQuery(
     async () =>
       new Map((await db.receipts.toArray()).map((r) => [r.id, r.actor])),
@@ -228,9 +250,21 @@ function App() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [modal]);
+  const grant = grants?.get(eng);
+  const locked = !grants || expired(grant);
+  useEffect(() => {
+    if (
+      locked &&
+      modal &&
+      modal !== "Sync" &&
+      modal !== "Engagements" &&
+      modal !== "Settings"
+    )
+      M("");
+  }, [locked, modal]);
   const ev = useMemo(
-    () => all?.filter((e) => e.eng === eng).sort(order) || [],
-    [eng, all],
+    () => (locked ? [] : all?.filter((e) => e.eng === eng).sort(order) || []),
+    [eng, all, locked],
   );
   const { rows, docs, state, heads } = useMemo(() => current(ev), [ev]);
   const selected = ev.find((e) => e.payload.kind === "eng");
@@ -274,7 +308,7 @@ function App() {
   }
   const context = {
     events: ev,
-    actor: connect(eng)?.name || profile(),
+    actor: grant?.name || connect(eng)?.name || profile(),
     append,
     pick: (r: Row) => {
       go("Workbench");
@@ -339,7 +373,7 @@ function App() {
           <div className="grow" />
           <button onClick={() => M("Sync")}>
             {syncState ? <Cloud /> : <HardDrive />}
-            {syncState || "Local workspace"}
+            {syncState || (grant ? "Offline copy" : "Local workspace")}
           </button>
           <button onClick={() => M("Settings")}>
             <Settings />
@@ -355,17 +389,32 @@ function App() {
               <PanelLeft />
             </button>
           )}
-          <button onClick={() => M("Import")}>
+          <button
+            disabled={locked || grant?.role === "reviewer"}
+            onClick={() => M("Import")}
+          >
             <ArrowDownToLine />
             Import
           </button>
           <strong>{view === "Workbench" ? "Evidence Workbench" : view}</strong>
-          <button onClick={() => M("Export")}>
+          <button disabled={locked} onClick={() => M("Export")}>
             <ArrowUpFromLine />
             Export
           </button>
         </header>
         {!modal && notice}
+        {locked && grants && (
+          <div className="gate group">
+            <h2>Firm access expired</h2>
+            <p>
+              Reconnect to verify your access. Your pending changes remain on
+              this device.
+            </p>
+            <button className="primary" onClick={() => M("Sync")}>
+              Reconnect
+            </button>
+          </div>
+        )}
         {selected &&
           (["Workbench", "Exceptions", "Reviews"].includes(view) ? (
             <div className={"split " + (id ? "detail" : "")}>
@@ -675,7 +724,9 @@ function App() {
                 ?.filter((e) => e.payload.kind === "eng")
                 .map((e) => (
                   <button key={e.id} onClick={() => select(e.eng)}>
-                    {label(e)}
+                    {expired(grants?.get(e.eng))
+                      ? "Locked · " + e.eng.slice(0, 8)
+                      : label(e)}
                   </button>
                 ))}
               <form
@@ -909,7 +960,7 @@ function App() {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.2 · Evaluation build for synthetic data. This name
+                  OpenAudit 0.3 · Evaluation build for synthetic data. This name
                   is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
@@ -950,7 +1001,19 @@ function App() {
               <p>
                 Connect this engagement or enter a team engagement ID to
                 download it. Local changes and original PDFs upload
-                automatically while connected.
+                automatically while connected. After connecting, the firm limits
+                offline access to this engagement.
+                {grant && (
+                  <>
+                    <br />
+                    {grant.name} · {grant.role}
+                    <br />
+                    {expired(grant)
+                      ? "Reauthentication required"
+                      : "Offline until " +
+                        new Date(grant.expires).toLocaleString()}
+                  </>
+                )}
               </p>
               <label>
                 Firm server
@@ -958,7 +1021,9 @@ function App() {
                   type="url"
                   name="url"
                   required
-                  defaultValue={connect(eng)?.url || location.origin}
+                  defaultValue={
+                    grant?.origin || connect(eng)?.url || location.origin
+                  }
                 />
               </label>
               <label>

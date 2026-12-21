@@ -43,6 +43,9 @@ export const eventSchema = z.object({
   by: str,
   target: id,
   parents: z.array(id),
+  extensions: z
+    .record(z.string().regex(/^[a-z][a-z0-9.-]*[.][a-z0-9-]+$/), z.json())
+    .optional(),
   payload: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("eng"), name: str, period: str }),
     z.object({ kind: z.literal("row"), value: row }),

@@ -1,0 +1,116 @@
+"""Standalone Python 3.10+ reader and writer for OpenAudit snapshots.
+
+The standard library is sufficient for structural and integrity checks. Use the
+published JSON Schemas and Node validator for additional semantic validation.
+"""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+from uuid import uuid4
+from zipfile import ZipFile, ZIP_STORED
+
+SECTIONS = {
+    'eng':'engagement.json', 'plan':'planning/strategy.json',
+    'threshold':'planning/materiality.json', 'row':'financials/transactions.json',
+    'batch':'financials/imports.json', 'ledger':'financials/ledgers.json',
+    'doc':'evidence/index.json', 'decision':'evidence/decisions.json',
+    'paper':'workpapers/index.json', 'review':'reviews/approvals.json',
+    'note':'reviews/comments.json', 'resolution':'reviews/resolutions.json',
+    'sample':'sampling/index.json', 'checkpoint':'reporting/assessments.json',
+}
+LIMIT = 200_000_000
+
+
+def encode(value):
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode()
+
+
+def index(events):
+    result = {}
+    for event in events:
+        path = SECTIONS[event['payload']['kind']]
+        result.setdefault(path, []).append(event['id'])
+    return result
+
+
+def check(engagement, events, blobs):
+    if not events or len({e['id'] for e in events}) != len(events):
+        raise ValueError('Empty or duplicate events')
+    required = {}
+    roots = []
+    for e in events:
+        if e['eng'] != engagement:
+            raise ValueError('Foreign engagement')
+        p = e['payload']
+        if p['kind'] == 'eng':
+            roots.append(e['target'])
+        if p['kind'] == 'doc':
+            required['evidence/originals/'+e['target']+'.pdf'] = p['value']['hash']
+        if p['kind'] == 'ledger':
+            required['financials/'+e['id']+'.parquet'] = p['hash']
+    if roots != [engagement] or required != {k:sha256(v).hexdigest() for k,v in blobs.items()}:
+        raise ValueError('Missing root or inconsistent attachments')
+
+
+def read(source):
+    with ZipFile(source) as archive:
+        files = [f for f in archive.infolist() if not f.is_dir()]
+        names = {f.filename for f in files}
+        if (len(names) != len(files) or sum(f.file_size for f in files)>LIMIT or
+                any(f.compress_type != ZIP_STORED or '..' in f.filename or f.filename.startswith('/') for f in files)):
+            raise ValueError('Invalid ZIP structure')
+        manifest = json.loads(archive.read('manifest.json'))
+        if manifest['version'] not in ('0.1','0.2','1.0'):
+            raise ValueError('Unsupported version')
+        if names-{'manifest.json'} != set(manifest['files']):
+            raise ValueError('Incomplete manifest')
+        data = {}
+        for path, digest in manifest['files'].items():
+            data[path] = archive.read(path)
+            if sha256(data[path]).hexdigest() != digest:
+                raise ValueError('Invalid fingerprint')
+    events = [json.loads(s) for s in data.pop('audit-trail.jsonl').splitlines()]
+    if manifest['version']=='1.0':
+        for path, ids in index(events).items():
+            if json.loads(data.pop(path)) != ids:
+                raise ValueError('Inconsistent index')
+    check(manifest['engagement'], events, data)
+    return events, data
+
+
+def write(destination, events, blobs):
+    engagement = events[0]['eng']
+    check(engagement, events, blobs)
+    data = dict(blobs)
+    data.update({k:encode(v) for k,v in index(events).items()})
+    data['audit-trail.jsonl'] = b'\n'.join(map(encode, events))
+    manifest = {'version':'1.0', 'engagement':engagement,
+                'files':{k:sha256(v).hexdigest() for k,v in data.items()}}
+    data['manifest.json'] = encode(manifest)
+    if sum(map(len, data.values())) + sum(2*len(k)+76 for k in data)+22 > LIMIT:
+        raise ValueError('Package exceeds limit')
+    with ZipFile(destination, 'x', compression=ZIP_STORED, allowZip64=True) as archive:
+        for path, raw in data.items():
+            archive.writestr(path, raw)
+
+
+def example():
+    eng = str(uuid4())
+    return [{'eng':eng,'target':eng,'id':str(uuid4()),'at':'2026-06-30T10:30:00.000Z',
+             'by':'Example','parents':[],'extensions':{'example.org':{'locale':'en-AU'}},
+             'payload':{'kind':'eng','name':'Example Ltd','period':'FY 2026'}}], {}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path, nargs='?')
+    parser.add_argument('--write', type=Path, help='write a new 1.0 archive, or an example without a source')
+    parser.add_argument('--version', action='version', version='OpenAudit format 1.0')
+    options = parser.parse_args()
+    if not (options.source or options.write):
+        parser.error('Provide a snapshot or --write FILE')
+    log, files = read(options.source) if options.source else example()
+    if options.write:
+        write(options.write, log, files)
+    print(f'{len(log)} events and {len(files)} attachments')

@@ -1,3 +1,4 @@
+import { stage, receive, type Part, type Grant } from "./transfer";
 import Dexie, { type Table } from "dexie";
 import { event, eventSchema, uuid, type Event } from "./core";
 import { demoPDF, extract } from "./pdf";
@@ -13,12 +14,27 @@ export const isUnlocked = () => !!key;
 export const db = new Dexie("openaudit") as Dexie & {
   events: Table<Event | Sealed, string>;
   config: Table<Config, string>;
+  parts: Table<Part, string>;
+  grants: Table<Grant, string>;
   receipts: Table<{ id: string; actor: string }, string>;
   outbox: Table<{ id: string; eng: string }, string>;
 };
 db.version(1).stores({ events: "id,eng", outbox: "id,eng" });
 db.version(2).stores({ config: "id" });
 db.version(3).stores({ receipts: "id" });
+db.version(4).stores({ grants: "eng", parts: "id" });
+export function expired(grant?: Grant) {
+  return !!grant && grant.expires <= Date.now();
+}
+export function allowed(grant: Grant | undefined, kind: string) {
+  if (!grant) return true;
+  if (expired(grant)) return false;
+  return (
+    grant.role === "manager" ||
+    (grant.role === "preparer" && kind !== "review") ||
+    (grant.role === "reviewer" && ["note", "review"].includes(kind))
+  );
+}
 async function lockEvent(e: Event, k = key): Promise<Event | Sealed> {
   if (!k) return e;
   return {
@@ -56,7 +72,8 @@ export async function enableVault(password: string) {
     check = await seal(k, "vault", new Uint8Array());
   const events = await loadEvents();
   const encrypted = await Promise.all(events.map((e) => lockEvent(e, k)));
-  await db.transaction("rw", db.events, db.config, async () => {
+  await db.transaction("rw", db.events, db.config, db.parts, async () => {
+    await db.parts.clear();
     if ((await db.events.count()) !== events.length)
       throw Error("Workspace changed. Please retry.");
     await db.config.add({ id: "vault", salt: s, check });
@@ -71,12 +88,31 @@ async function checkVault() {
     throw Error("Unlock the workspace before saving");
 }
 export async function save(events: Event[]) {
-  const data = await Promise.all(events.map((e) => lockEvent(e)));
-  await db.transaction("rw", db.events, db.outbox, db.config, async () => {
-    await checkVault();
-    await db.events.bulkAdd(data);
-    await db.outbox.bulkAdd(events.map(({ id, eng }) => ({ id, eng })));
-  });
+  await db.transaction(
+    "rw",
+    db.events,
+    db.outbox,
+    db.config,
+    db.grants,
+    async () => {
+      const grants = new Map(
+        (await db.grants.toArray()).map((g) => [g.eng, g]),
+      );
+      for (const e of events) {
+        const grant = grants.get(e.eng);
+        if (!allowed(grant, e.payload.kind))
+          throw Error(
+            "Reconnect with a permitted account before saving this change.",
+          );
+        if (grant) e.by = grant.name;
+      }
+      await checkVault();
+      await db.events.bulkAdd(
+        await Dexie.waitFor(Promise.all(events.map((e) => lockEvent(e)))),
+      );
+      await db.outbox.bulkAdd(events.map(({ id, eng }) => ({ id, eng })));
+    },
+  );
 }
 export async function seed() {
   const eng = uuid(),
@@ -203,8 +239,17 @@ export async function sync(eng: string, c: Connection) {
     )
   )
     throw Error("Use HTTPS for firm sync");
-  const request = async (body: object) => {
-    const r = await fetch(url.origin + "/api/sync", {
+  const previous = await db.grants.get(eng);
+  if (previous && previous.origin !== url.origin)
+    throw Error("This engagement belongs to a different firm server.");
+  if (
+    previous &&
+    previous.name !== c.name &&
+    (await db.outbox.where({ eng }).count())
+  )
+    throw Error("Pending changes must first be synced by their author.");
+  const post = async (path: string, body: object) => {
+    const r = await fetch(url.origin + "/api/" + path, {
       method: "POST",
       headers: {
         Authorization: "Bearer " + c.token,
@@ -214,8 +259,23 @@ export async function sync(eng: string, c: Connection) {
       redirect: "error",
       signal: AbortSignal.timeout(30000),
     });
-    if (!r.ok) throw Error("Sync failed (" + r.status + ")");
-    return (await r.json()) as {
+    if (!r.ok) {
+      if (
+        r.status === 403 &&
+        previous &&
+        previous.name === c.name &&
+        (await r.json()).denied
+      )
+        await db.grants.update(eng, { expires: 0 });
+      throw Error("Sync failed (" + r.status + ")");
+    }
+    return await r.json();
+  };
+  const transfer = (body: object) => post("transfer", body);
+  const request = async (body: object) => {
+    return (await post("sync", { ...body, chunked: true })) as {
+      grant: { name: string; seconds: number; role: string };
+      blobs: Record<string, number>;
       actors?: Record<string, string>;
       events: Event[];
       cursor: number;
@@ -234,7 +294,7 @@ export async function sync(eng: string, c: Connection) {
       Number(a.payload.kind === "review") -
         Number(b.payload.kind === "review") || a.at.localeCompare(b.at),
   );
-  const key = "cursor:" + url.origin + ":" + eng;
+  const cursorKey = "cursor:" + url.origin + ":" + eng;
   let more = true;
   while (queue.length || more) {
     // Keep related reviews after their authored revisions. Leave large blobs in individual requests.
@@ -243,25 +303,42 @@ export async function sync(eng: string, c: Connection) {
     for (const e of queue) {
       if (count === 256 || (count && e.payload.kind === "review")) break;
       size += JSON.stringify(e).length;
-      if (count && size > 2000000) break;
+      if (count && size > 1000000) break;
       count++;
-      if (size > 2000000 || e.payload.kind === "review") break;
+      if (size > 1000000 || e.payload.kind === "review") break;
     }
     const sent = queue.splice(0, count),
       res = await request({
-        cursor: Number(localStorage.getItem(key)),
-        events: sent,
+        cursor: Number(localStorage.getItem(cursorKey)),
+        events: await Promise.all(sent.map((e) => stage(e, transfer))),
       });
     const incoming = res.events.map((x) => eventSchema.parse(x));
     if (incoming.some((e) => e.eng !== eng)) throw Error("Wrong engagement");
+    if (
+      !res.grant ||
+      res.grant.name !== c.name ||
+      !Number.isFinite(res.grant.seconds)
+    )
+      throw Error("Update your server and reconnect.");
+    const consumed: string[] = [];
+    for (const e of incoming)
+      if (res.blobs?.[e.id])
+        consumed.push(
+          ...(await receive(e, res.blobs[e.id], transfer, db.parts, key)),
+        );
     const sealed = await Promise.all(incoming.map((e) => lockEvent(e)));
     await db.transaction(
       "rw",
-      db.events,
-      db.outbox,
-      db.config,
-      db.receipts,
+      [db.events, db.outbox, db.config, db.receipts, db.parts, db.grants],
       async () => {
+        await db.grants.put({
+          eng,
+          origin: url.origin,
+          role: res.grant.role,
+          name: res.grant.name,
+          expires: Date.now() + 1000 * res.grant.seconds,
+        });
+        if (consumed.length) await db.parts.bulkDelete(consumed);
         await checkVault();
         if (res.actors)
           await db.receipts.bulkPut(
@@ -280,7 +357,7 @@ export async function sync(eng: string, c: Connection) {
         await db.outbox.bulkDelete(sent.map((e) => e.id));
       },
     );
-    localStorage.setItem(key, String(res.cursor));
+    localStorage.setItem(cursorKey, String(res.cursor));
     more = res.more;
   }
 }

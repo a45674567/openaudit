@@ -22,9 +22,11 @@ jobs:
           node-version: 24
           cache: npm
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth imagemagick tesseract-ocr
       - run: npm ci
       - run: npm test
+      - if: runner.os == 'Linux'
+        run: python3 test/interop.py
       - run: npm run tauri -- build --bundles ${{ matrix.bundle }}
       - if: runner.os == 'macOS'
         run: ditto -c -k --keepParent src-tauri/target/release/bundle/macos/OpenAudit.app OpenAudit-macOS.zip
@@ -44,3 +46,14 @@ jobs:
           name: OpenAudit-${{ runner.os }}-${{ runner.arch }}
           path: deliverable/
           if-no-files-found: error
+      - name: Launch the native Linux workbench
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash test/native.sh
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Linux'
+        with:
+          name: Linux-launch-check
+          path: |
+            native.png
+            native.txt
+          if-no-files-found: warn

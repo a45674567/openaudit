@@ -1,0 +1,64 @@
+import { z } from "zod";
+import type { Event } from "./core.ts";
+export const manifest = z.object({
+  version: z.enum(["0.1", "0.2", "1.0"]),
+  engagement: z.uuid(),
+  files: z.record(z.string().min(1), z.string().regex(/^[0-9a-f]{64}$/)),
+});
+const group: Record<Event["payload"]["kind"], string> = {
+  eng: "engagement.json",
+  plan: "planning/strategy.json",
+  threshold: "planning/materiality.json",
+  row: "financials/transactions.json",
+  batch: "financials/imports.json",
+  ledger: "financials/ledgers.json",
+  doc: "evidence/index.json",
+  decision: "evidence/decisions.json",
+  paper: "workpapers/index.json",
+  review: "reviews/approvals.json",
+  note: "reviews/comments.json",
+  resolution: "reviews/resolutions.json",
+  sample: "sampling/index.json",
+  checkpoint: "reporting/assessments.json",
+};
+export const indexNames = new Set(Object.values(group));
+export function indexes(events: Event[]) {
+  const result = new Map<string, string[]>();
+  for (const e of events) {
+    const path = group[e.payload.kind];
+    if (!result.has(path)) result.set(path, []);
+    result.get(path)!.push(e.id);
+  }
+  return result;
+}
+export function checkRevisions(events: Event[]) {
+  // Count the incoming edges so even long revision histories need no recursion.
+  const counts = new Map<string, number>(),
+    children = new Map<string, string[]>(),
+    roots: string[] = [];
+  const targetKinds = new Map<string, string>();
+  for (const e of events) {
+    const k = e.payload.kind;
+    if (["eng", "row", "doc", "paper", "threshold"].includes(k)) {
+      const previous = targetKinds.get(e.target);
+      if (previous && previous !== k) throw Error("Conflicting target types");
+      targetKinds.set(e.target, k);
+    }
+    if (!e.parents.length) roots.push(e.id);
+    if (new Set(e.parents).size !== e.parents.length)
+      throw Error("Duplicate parent");
+    counts.set(e.id, e.parents.length);
+    for (const id of e.parents) {
+      if (!children.has(id)) children.set(id, []);
+      children.get(id)!.push(e.id);
+    }
+  }
+  for (const id of roots) {
+    for (const child of children.get(id) || []) {
+      const n = counts.get(child)! - 1;
+      if (!n) roots.push(child);
+      counts.set(child, n);
+    }
+  }
+  if (roots.length !== events.length) throw Error("Cyclic or missing revision");
+}

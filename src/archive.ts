@@ -1,3 +1,4 @@
+import { checkRevisions, manifest, indexes, indexNames } from "./format.ts";
 import JSZip from "jszip";
 import { versioned, eventSchema, type Event } from "./core.ts";
 import { hash, bytes, encode } from "./bytes.ts";
@@ -24,11 +25,13 @@ export async function snapshot(events: Event[]) {
       lines.push(JSON.stringify({ ...e, payload: { ...e.payload, data: "" } }));
     } else lines.push(JSON.stringify(e));
   }
+  for (const [path, ids] of indexes(events))
+    await add(path, new TextEncoder().encode(JSON.stringify(ids)));
   await add("audit-trail.jsonl", new TextEncoder().encode(lines.join("\n")));
   zip.file(
     "manifest.json",
     JSON.stringify(
-      { version: "0.2", engagement: events[0].eng, files: paths },
+      { version: "1.0", engagement: events[0].eng, files: paths },
       null,
       2,
     ),
@@ -49,14 +52,17 @@ export async function restore(file: File) {
       meta.compressedSize !== meta.uncompressedSize ||
       (size += meta.uncompressedSize) > 200000000 ||
       f.unsafeOriginalName !== f.name ||
-      !/^(financials\/[a-f0-9-]+\.parquet|manifest\.json|audit-trail\.jsonl|evidence\/originals\/[a-f0-9-]+\.pdf)$/.test(
-        f.name,
-      )
+      (!indexNames.has(f.name) &&
+        !/^(financials\/[a-f0-9-]+\.parquet|manifest\.json|audit-trail\.jsonl|evidence\/originals\/[a-f0-9-]+\.pdf)$/.test(
+          f.name,
+        ))
     )
       throw Error("Invalid archive entry");
   }
   const m = JSON.parse(await zip.file("manifest.json")!.async("text"));
-  if (!["0.1", "0.2"].includes(m.version)) throw Error("Unsupported format");
+  if (!["0.1", "0.2", "1.0"].includes(m.version))
+    throw Error("Unsupported format");
+  manifest.parse(m);
   const get = async (path: string) => {
     const raw = new Uint8Array(await zip.file(path)!.async("uint8array"));
     if ((await hash(raw)) !== m.files[path])
@@ -67,6 +73,14 @@ export async function restore(file: File) {
     .decode(await get("audit-trail.jsonl"))
     .split("\n")
     .map((s) => eventSchema.parse(JSON.parse(s)));
+  checkRevisions(events);
+  const index =
+    m.version === "1.0" ? indexes(events) : new Map<string, string[]>();
+  for (const [path, expected] of index) {
+    const actual = JSON.parse(new TextDecoder().decode(await get(path)));
+    if (JSON.stringify(actual) !== JSON.stringify(expected))
+      throw Error("Invalid event index");
+  }
   const ledgers = events.filter((e) => e.payload.kind === "ledger").length;
   const byId = new Map(events.map((e) => [e.id, e]));
   const targets = new Map(events.map((e) => [e.id, e.target])),
@@ -84,9 +98,9 @@ export async function restore(file: File) {
     new Set([...docs, ...rows, m.engagement]).size !==
       events.filter((e) => ["doc", "row", "eng"].includes(e.payload.kind))
         .length ||
-    Object.keys(m.files).length !== docs.size + ledgers + 1 ||
+    Object.keys(m.files).length !== index.size + docs.size + ledgers + 1 ||
     Object.values(zip.files).filter((f) => !f.dir).length !==
-      docs.size + ledgers + 2
+      index.size + docs.size + ledgers + 2
   )
     throw Error("Invalid engagement");
   for (const e of events) {
@@ -117,7 +131,12 @@ export async function restore(file: File) {
             targets.get(l.revision) !== l.row ||
             byId.get(l.revision)?.payload.kind !== "decision",
         )) ||
-      (p.kind === "sample" && p.selected.some((id) => !rows.has(id))) ||
+      (p.kind === "sample" &&
+        (p.selected.length !== p.size ||
+          p.count < p.size ||
+          p.selected.some((id) => !rows.has(id)) ||
+          (p.method !== "Monetary unit" &&
+            new Set(p.selected).size !== p.size))) ||
       (p.kind === "checkpoint" &&
         p.basis.some((id) => !byId.has(id) || id === e.id)) ||
       (p.kind === "decision" &&
@@ -127,13 +146,15 @@ export async function restore(file: File) {
       throw Error("Broken reference");
     if (p.kind === "ledger") {
       const raw = await get("financials/" + e.id + ".parquet");
-      if ((await hash(raw)) !== p.hash) throw Error("Ledger mismatch");
+      if (raw.length > 20000000 || (await hash(raw)) !== p.hash)
+        throw Error("Ledger mismatch");
       p.data = encode(raw);
     }
     if (p.kind === "doc") {
       const path = "evidence/originals/" + e.target + ".pdf";
       const raw = await get(path);
-      if (m.files[path] !== p.value.hash) throw Error("PDF mismatch");
+      if (raw.length > 20000000 || m.files[path] !== p.value.hash)
+        throw Error("PDF mismatch");
       p.value.data = encode(raw);
     }
   }
