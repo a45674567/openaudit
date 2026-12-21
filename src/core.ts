@@ -1,3 +1,4 @@
+import { registerSchema } from "./misstatements.ts";
 import { leadSchema } from "./leads.ts";
 import { riskSchema, responseSchema, ratings } from "./risk.ts";
 import { balance } from "./balance.ts";
@@ -52,6 +53,7 @@ export const eventSchema = z.object({
   payload: z.discriminatedUnion("kind", [
     balance,
     leadSchema,
+    registerSchema,
     riskSchema,
     z
       .object({
@@ -213,6 +215,7 @@ export function versioned(kind: string) {
     "threshold",
     "balance",
     "lead",
+    "register",
     "evaluation",
   ].includes(kind);
 }

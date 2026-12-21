@@ -1,7 +1,8 @@
+import { exposureOf } from "./misstatements";
 import { summarise } from "./leads";
 import { project, hits } from "./sampling";
 import { compare } from "./balance";
-import { readiness, levels } from "./audit";
+import { readiness, levels, materialityBand } from "./audit";
 import Excel from "exceljs";
 import Papa from "papaparse";
 import JSZip from "jszip";
@@ -169,6 +170,194 @@ export async function workbook(events: Event[]) {
       : v > 999999999999999n || v < -999999999999999n
         ? decimal(v)
         : Number(v) / 100;
+  const register = audit.misstatements;
+  if (register.register.length) {
+    const evaluation = tab("ASA 450 evaluation", [
+      "Revision",
+      "Status",
+      "Materiality revision",
+      "Overall AUD",
+      "Performance AUD",
+      "Outstanding net AUD",
+      "Outstanding gross AUD",
+      "Proposed gross AUD",
+      "Corrected gross AUD",
+      "Gross comparison",
+      "Communication",
+      "Qualitative and prior effects",
+      "Conclusion",
+      "Preparer",
+      "Reviewer",
+      "Review date",
+    ]);
+    const findings = tab("Misstatements", [
+      "Register revision",
+      "Item ID",
+      "Description",
+      "Nature",
+      "Treatment",
+      "Signed AUD",
+      "Absolute comparison",
+      "Basis and evidence",
+      "Management response",
+      "Posting",
+      "Trial balance revision",
+      "Workpaper revision",
+      "Status",
+    ]);
+    const journal = tab("Adjustment journals", [
+      "Register revision",
+      "Item ID",
+      "Trial balance revision",
+      "Description",
+      "Treatment",
+      "Account",
+      "Debit AUD",
+      "Credit AUD",
+      "Included in reviewed balances",
+    ]);
+    const trial = tab("Adjusted trial balance", [
+      "Register revision",
+      "Status",
+      "Trial balance revision",
+      "Source",
+      "Account",
+      "Original AUD",
+      "Journal effect AUD",
+      "Adjusted AUD",
+      "Adjusted net AUD",
+    ]);
+    const captions = tab("Adjusted lead schedules", [
+      "Register revision",
+      "Status",
+      "Trial balance revision",
+      "Lead revision",
+      "Caption",
+      "Original AUD",
+      "Journal effect AUD",
+      "Adjusted AUD",
+      "Prior AUD",
+      "Movement AUD",
+      "Investigate",
+    ]);
+    const lookup = new Map(events.map((e) => [e.id, e]));
+    for (const e of register.register) {
+      const p = e.payload;
+      if (p.kind !== "register") continue;
+      const threshold = lookup.get(p.threshold ?? "")?.payload;
+      const limits =
+        threshold?.kind === "threshold"
+          ? levels(threshold.benchmark, threshold.rate, threshold.performance)
+          : undefined;
+      const compare = (v: bigint) =>
+        materialityBand(v, lookup.get(p.threshold ?? ""));
+      const totals = exposureOf(p),
+        reviewer = events.find(
+          (r) => r.payload.kind === "review" && r.payload.revision === e.id,
+        );
+      evaluation.addRow([
+        e.id,
+        register.status,
+        p.threshold,
+        limits && excel(BigInt(limits.overall)),
+        limits && excel(BigInt(limits.performance)),
+        excel(totals.net),
+        excel(totals.gross),
+        excel(totals.proposed),
+        excel(totals.corrected),
+        compare(totals.gross),
+        p.communication,
+        p.qualitative,
+        p.conclusion,
+        e.by,
+        reviewer?.by,
+        reviewer?.at,
+      ]);
+      for (const d of p.items) {
+        if (
+          findings.rowCount >= 1048576 ||
+          journal.rowCount + d.lines.length > 1048576
+        )
+          throw Error("Register exceeds Excel row limits.");
+        const amount = BigInt(d.amount);
+        findings.addRow([
+          e.id,
+          d.id,
+          d.description,
+          d.category,
+          d.treatment,
+          excel(amount),
+          compare(amount),
+          d.basis,
+          d.response,
+          d.posting,
+          d.balance,
+          d.paper,
+          register.status,
+        ]);
+        for (const line of d.lines) {
+          const v = BigInt(line.cents);
+          journal.addRow([
+            e.id,
+            d.id,
+            d.balance,
+            d.description,
+            d.treatment,
+            line.account,
+            v > 0n ? excel(v) : null,
+            v < 0n ? excel(-v) : null,
+            register.status === "Reviewed" && d.treatment === "Corrected"
+              ? "Yes"
+              : "No",
+          ]);
+        }
+      }
+    }
+    for (const b of register.adjustedBalances) {
+      if (
+        trial.rowCount + b.rows.length > 1048576 ||
+        captions.rowCount + b.captions.length > 1048576
+      )
+        throw Error("Adjusted balances exceed Excel row limits.");
+      const ref = [
+        register.register[0].id,
+        register.status === "Reviewed" ? "Reviewed" : "Preview only",
+        b.id,
+      ];
+      for (const r of b.rows)
+        trial.addRow([
+          ...ref,
+          b.source,
+          r.account,
+          excel(r.original),
+          excel(r.change),
+          excel(r.adjusted),
+          excel(b.net),
+        ]);
+      for (const c of b.captions)
+        captions.addRow([
+          ...ref,
+          b.mapping,
+          c.caption,
+          excel(c.original),
+          excel(c.change),
+          excel(c.adjusted),
+          excel(c.prior),
+          excel(c.delta),
+          c.investigate ? "Yes" : "No",
+        ]);
+    }
+    for (const t of [evaluation, findings, journal, trial, captions])
+      t.columns.forEach((c) => {
+        if (String(c.header).endsWith(" AUD"))
+          c.numFmt = "#,##0.00;[Red](#,##0.00);0.00";
+      });
+    overview.addRow(["Misstatement evaluation", register.status]);
+    overview.addRow([
+      "Uncorrected amount source",
+      register.status === "Reviewed" ? "Reviewed register" : "Workpapers only",
+    ]);
+  }
   if (audit.leads.length) {
     const percentage = (bp: bigint | null) =>
       bp === null
@@ -577,6 +766,8 @@ export async function workbook(events: Event[]) {
           ]);
         }
       }
+  }
+  if (audit.papers.length || register.register.length) {
     overview.addRows([
       ["Uncorrected net AUD", decimal(audit.net)],
       ["Uncorrected absolute AUD", decimal(audit.exposure)],

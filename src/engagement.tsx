@@ -139,7 +139,8 @@ export function Sign({
 export function Papers(props: Props & { start?: PaperStart }) {
   const { events, actor, append, pick } = props,
     { rows, state } = current(events),
-    { papers, reviewed, invalid, exposure, net, risks } = readiness(events);
+    { papers, reviewed, invalid, exposure, net, risks, misstatements } =
+      readiness(events);
   const initial = papers.find((g) => g[0].target === props.start?.target)?.[0]
     .payload;
   const existing = initial?.kind === "paper" ? initial : undefined;
@@ -189,6 +190,10 @@ export function Papers(props: Props & { start?: PaperStart }) {
         <p>
           {reviewed} of {papers.length} reviewed · Uncorrected differences{" "}
           {money(net)} net / {money(exposure)} absolute
+          {misstatements.register.length > 0 &&
+            (misstatements.status === "Reviewed"
+              ? " · Reviewed register"
+              : " · Workpapers only, register pending")}
         </p>
         <div className="group">
           {papers.map((g) => {
@@ -642,6 +647,7 @@ export function Completion({ events, append }: Props) {
     exposure,
     balances,
     leads,
+    misstatements,
     evaluations,
     risks,
     samplingScope,
@@ -652,6 +658,23 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {misstatements.register.length > 0 && (
+        <section className="group">
+          <h3>Misstatement evaluation · {misstatements.status}</h3>
+          {misstatements.status !== "Reviewed" && (
+            <p>
+              Amounts above reflect workpapers only until the register is
+              reviewed.
+            </p>
+          )}
+          {misstatements.comparison && (
+            <strong>
+              Register gross exposure · {misstatements.comparison}
+            </strong>
+          )}
+          <p>{misstatements.assessment?.conclusion}</p>
+        </section>
+      )}
       {leads.length > 0 && (
         <section className="group">
           <h3>Lead schedules</h3>

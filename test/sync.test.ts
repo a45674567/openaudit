@@ -239,6 +239,61 @@ test(
         403,
       );
       assert.equal((await send(0, [fixture.review(schedule)])).status, 200);
+      const threshold = fixture.log.find(
+        (e) => e.payload.kind === "threshold",
+      )!;
+      const item = {
+        id: uuid(),
+        paper: fixture.paper.id,
+        description: "Omitted fee",
+        category: "Factual" as const,
+        treatment: "Corrected" as const,
+        amount: "50",
+        basis: "Bank statement",
+        response: "Agreed",
+        posting: "Journal" as const,
+        balance: comparison.id,
+        lines: [
+          { account: "A", cents: "50" },
+          { account: "B", cents: "-50" },
+        ],
+      };
+      const register = {
+        kind: "register" as const,
+        threshold: threshold.id,
+        items: [item],
+        ready: true,
+        communication: "Discussed",
+        qualitative: "Reviewed prior period",
+        conclusion: "Tested",
+      };
+      const reg = event(eng, register, ev.id, [], "Alice");
+      assert.equal((await send(1, [reg])).status, 400);
+      assert.equal((await send(1, [threshold])).status, 200);
+      for (const patch of [
+        { paper: other },
+        { balance: other },
+        { lines: [item.lines[0], { account: "C", cents: "-50" }] },
+      ])
+        assert.equal(
+          (
+            await send(1, [
+              {
+                ...reg,
+                payload: { ...register, items: [{ ...item, ...patch }] },
+              },
+            ])
+          ).status,
+          400,
+        );
+      assert.equal(
+        (await send(1, [{ ...reg, target: ledger.target }])).status,
+        400,
+      );
+      assert.equal((await send(0, [reg])).status, 403);
+      assert.equal((await send(1, [reg])).status, 200);
+      assert.equal((await send(0, [fixture.review(reg, "Alice")])).status, 403);
+      assert.equal((await send(0, [fixture.review(reg)])).status, 200);
     } finally {
       proc.kill();
     }

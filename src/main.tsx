@@ -1,3 +1,4 @@
+import { Misstatements } from "./misstatements-ui";
 import { Leads } from "./leads-ui";
 import { FileSpreadsheet } from "lucide-react";
 import { Risks } from "./risk-ui";
@@ -9,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   PanelLeft,
+  Scale,
   ShieldAlert,
   Layers,
   Plus,
@@ -98,6 +100,7 @@ const nav = [
   ["Planning", BookOpen],
   ["Risks", ShieldAlert],
   ["Workpapers", NotebookPen],
+  ["Misstatements", Scale],
   ["Completion", ShieldCheck],
   ["Activity", History],
 ] as const;
@@ -646,6 +649,17 @@ function App() {
                     setPaperStart(start);
                   }}
                 />
+              ) : view === "Misstatements" ? (
+                <Misstatements
+                  key={eng}
+                  {...context}
+                  canPrepare={grant?.role !== "reviewer"}
+                  planning={() => go("Planning")}
+                  openPaper={(target) => {
+                    go("Workpapers");
+                    setPaperStart({ target });
+                  }}
+                />
               ) : view === "Completion" ? (
                 <Completion {...context} />
               ) : view === "Analytics" ? (
@@ -1013,7 +1027,7 @@ function App() {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.7 · Evaluation build for synthetic data. This name
+                  OpenAudit 0.8 · Evaluation build for synthetic data. This name
                   is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

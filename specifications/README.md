@@ -1,12 +1,12 @@
-# OpenAudit portable format 1.4
+# OpenAudit portable format 1.5
 
-Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3" or "1.4", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
+Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4" or "1.5", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
 
 See event.schema.json for payloads. Amounts are integer cents and batch totals decimal strings of cents. Region x, y, w, h are normalised to the rendered page, origin top left, pages start at one. Decision links point to document target IDs. Concurrent revisions are those whose event IDs are not listed as parents on later decisions for that target. A resolution lists all conflicting parents. Reviews point to specific event IDs. Neither timestamps nor array order resolve conflicts.
 
 The server accepts POST /api/sync with bearer authentication and JSON containing eng, cursor (initially zero) and events (up to 256). It returns events, cursor and more. Apply all events durably before advancing the cursor. Retry the same event ID after an interruption. Server change cursors are local to a database and excluded from portable files.
 
-Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3 and 1.4. Saving writes 1.4 for any lead schedule history, otherwise 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
+Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4 and 1.5. Saving writes 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
 
 ## Version 1.x indexes
 
@@ -22,6 +22,7 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | ledger | financials/ledgers.json |
 | balance (1.1) | financials/trial-balances.json |
 | lead (1.4) | financials/lead-schedules.json |
+| register (1.5) | financials/misstatements.json |
 | row | financials/transactions.json |
 | doc | evidence/index.json |
 | decision | evidence/decisions.json |
@@ -34,6 +35,16 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | checkpoint | reporting/assessments.json |
 
 Use `python specifications/portable.py --write example.audit` to create a minimal example. Run `python specifications/portable.py engagement.audit --write migrated.audit` to verify hashes and rewrite an archive without Node or OpenAudit. The Python implementation performs structural checks. Run `node validate.mjs migrated.audit` for schema and reference checks. The ZIP writer is limited to 200 MB total, 20 MB per embedded document or ledger. This profile does not target large ZIP64 archives.
+
+## Misstatement registers in 1.5
+
+A `register` event targets the immutable engagement creation event ID. Each revision represents the entire engagement register. Persist a stable UUID per item. The optional `paper` and `balance` are exact submitted workpaper and trial balance event IDs. The `threshold` field references the materiality event ID. Send those sources before the register and its review afterwards. Reconcile concurrent registers explicitly, listing every parent.
+
+Amounts and journal lines are decimal strings of integer cents. The item amount uses the engagement’s signed difference convention. A non-zero linked workpaper amount must match. Reference each paper once. A zero amount is permitted only for a disclosure. Journal debits are positive, credits negative. Each journal must use distinct account codes from its comparison with non-zero lines, net to zero and have debit total equal to the absolute item amount. A register allows 500 items and 5,000 lines in total, up to 100 lines per journal.
+
+Only corrected journals change the corresponding trial balance. Sum signed journal lines for each account and add to its original closing amount. Derive adjusted captions and variances using the current reviewed mapping for that exact trial balance. Entries already reflected in the comparison, proposed and uncorrected items have no further effect. Keep source amounts intact and derive all adjusted values when reading. Suppress adjusted output for conflicts, stale links, drafts and sources awaiting review.
+
+Draft registers allow proposed items. Submission requires materiality, a basis and response for every item, resolution of proposals, communications, qualitative considerations and an overall conclusion. Outstanding net sums signed proposed and uncorrected amounts. Gross sums their absolute amounts. Compare absolute individual amounts and aggregate gross against overall and performance levels inclusively. Once reviewed, these register totals replace legacy workpaper totals. Superseded references and newly unrepresented non-zero workpaper amounts invalidate the evaluation. Approval binds only to one exact register revision and requires review scope and a different reviewer.
 
 ## Lead schedules in 1.4
 
@@ -87,7 +98,7 @@ Desktop and browser clients request chunked sync. A PDF or Parquet event above 1
 
 ## Revisions and analytical records
 
-Paper events retain the risk, assertion, work performed, adjustment, conclusion and pairs of transaction target and decision revision. Threshold events store the benchmark in cents and rates in basis points. Both follow the parent revision rule. Reviews can refer to decision, completed paper, threshold, balance, evaluation, risk or lead schedule revisions. A completion checkpoint lists all non-checkpoint event IDs in sorted order. A changed set requires reassessment.
+Paper events retain the risk, assertion, work performed, adjustment, conclusion and pairs of transaction target and decision revision. Threshold events store the benchmark in cents and rates in basis points. Both follow the parent revision rule. Reviews can refer to decision, completed paper, threshold, balance, evaluation, risk, lead schedule or misstatement register revisions. A completion checkpoint lists all non-checkpoint event IDs in sorted order. A changed set requires reassessment.
 
 Ledger events store their input fields in Parquet. The manifest and ledger event fingerprint must agree. The original CSV fingerprint is distinct from the Parquet fingerprint. The general ledger and transaction populations are independent.
 

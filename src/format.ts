@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Event } from "./core.ts";
 export const manifest = z.object({
-  version: z.enum(["0.1", "0.2", "1.0", "1.1", "1.2", "1.3", "1.4"]),
+  version: z.enum(["0.1", "0.2", "1.0", "1.1", "1.2", "1.3", "1.4", "1.5"]),
   engagement: z.uuid(),
   files: z.record(z.string().min(1), z.string().regex(/^[0-9a-f]{64}$/)),
 });
@@ -13,6 +13,7 @@ const group: Record<Event["payload"]["kind"], string> = {
   row: "financials/transactions.json",
   batch: "financials/imports.json",
   ledger: "financials/ledgers.json",
+  register: "financials/misstatements.json",
   lead: "financials/lead-schedules.json",
   balance: "financials/trial-balances.json",
   doc: "evidence/index.json",
@@ -53,6 +54,7 @@ export function checkRevisions(events: Event[]) {
         "threshold",
         "balance",
         "lead",
+        "register",
         "evaluation",
       ].includes(k)
     ) {

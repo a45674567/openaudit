@@ -1,3 +1,4 @@
+import { registerStatus, exposureOf, adjusted } from "./misstatements.ts";
 import { leadStatus } from "./leads.ts";
 import { matchesRisk, programme } from "./risk.ts";
 import { current, type Event } from "./core.ts";
@@ -17,6 +18,17 @@ export function levels(benchmark: number, rate: number, performance: number) {
     Number((BigInt(n) * BigInt(bp) + 5000n) / 10000n);
   const overall = percent(benchmark, rate);
   return { overall, performance: percent(overall, performance) };
+}
+export function materialityBand(a: bigint, threshold?: Event) {
+  const t = threshold?.payload;
+  if (t?.kind !== "threshold") return "No materiality selected";
+  const l = levels(t.benchmark, t.rate, t.performance),
+    v = a < 0n ? -a : a;
+  return v >= BigInt(l.overall)
+    ? "At or above overall"
+    : v >= BigInt(l.performance)
+      ? "At or above performance"
+      : "Below performance";
 }
 export function readiness(events: Event[]) {
   const { heads, state, rows, approved } = current(events);
@@ -94,6 +106,69 @@ export function readiness(events: Event[]) {
     issues.push(
       "Resolve and review lead schedules and their supporting records.",
     );
+  const register = groups.find((g) => g[0].payload.kind === "register") ?? [];
+  const status = register.length
+    ? registerStatus(
+        register,
+        byId,
+        heads,
+        approved,
+        invalid,
+        thresholds,
+        papers,
+      )
+    : "Not started";
+  const assessment =
+    register.length === 1 && register[0].payload.kind === "register"
+      ? register[0].payload
+      : undefined;
+  if (register.length && status !== "Reviewed")
+    issues.push(
+      "Reconcile and independently review the misstatement register and its sources.",
+    );
+  const totals = assessment ? exposureOf(assessment) : undefined;
+  if (totals && status === "Reviewed") {
+    net = totals.net;
+    exposure = totals.gross;
+  }
+  const adjustedBalances =
+    assessment && ["Reviewed", "Awaiting review"].includes(status)
+      ? [
+          ...new Set(
+            assessment.items.flatMap((d) => (d.balance ? [d.balance] : [])),
+          ),
+        ].flatMap((id) => {
+          const b = byId.get(id)?.payload;
+          if (b?.kind !== "balance") return [];
+          const mapping = leads.find(
+            (l) =>
+              l.status === "Reviewed" &&
+              l.group[0].payload.kind === "lead" &&
+              l.group[0].payload.balance === id,
+          )?.group[0];
+          const lead =
+            mapping?.payload.kind === "lead" ? mapping.payload : undefined;
+          return [
+            {
+              id,
+              source: b.source,
+              mapping: mapping?.id,
+              ...adjusted(assessment, id, b.trial, lead),
+            },
+          ];
+        })
+      : [];
+  const misstatements = {
+    register,
+    status,
+    assessment,
+    comparison:
+      totals && assessment
+        ? materialityBand(totals.gross, byId.get(assessment.threshold ?? ""))
+        : undefined,
+    totals,
+    adjustedBalances,
+  };
   const risks = programme(groups, papers, invalid, approved);
   if (risks.some((r) => !["Reviewed", "Retired"].includes(r.status)))
     issues.push(
@@ -161,6 +236,7 @@ export function readiness(events: Event[]) {
           e.payload.basis.every((v, i) => v === basis[i]),
       );
   return {
+    misstatements,
     leads,
     risks,
     evaluations,

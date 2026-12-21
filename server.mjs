@@ -1,3 +1,4 @@
+import { references, validateRegister } from "./src/misstatements.ts";
 import { validateLead } from "./src/leads.ts";
 import { matchesRisk } from "./src/risk.ts";
 import { validateEvaluation } from "./src/sampling.ts";
@@ -16,7 +17,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.7.0");
+  console.log("OpenAudit 0.8.0");
   process.exit();
 }
 import { authorize, storage } from "./access.mjs";
@@ -143,15 +144,23 @@ createServer(async (req, res) => {
 async function checkReferences(e) {
   const p = e.payload;
   const ids =
-    p.kind === "lead"
-      ? [...new Set([p.balance, p.ledger, ...p.notes.flatMap((n) => n.papers)])]
-      : [
-          ...new Set([
-            e.target,
-            ...p.members,
-            ...p.tests.flatMap((t) => (t.revision ? [t.revision] : [])),
-          ]),
-        ];
+    p.kind === "register"
+      ? [e.target, ...references(p)]
+      : p.kind === "lead"
+        ? [
+            ...new Set([
+              p.balance,
+              p.ledger,
+              ...p.notes.flatMap((n) => n.papers),
+            ]),
+          ]
+        : [
+            ...new Set([
+              e.target,
+              ...p.members,
+              ...p.tests.flatMap((t) => (t.revision ? [t.revision] : [])),
+            ]),
+          ];
   const byId = new Map();
   for (let offset = 0; offset < ids.length; offset += 256) {
     const slice = ids.slice(offset, offset + 256);
@@ -168,7 +177,8 @@ async function checkReferences(e) {
         JSON.parse(decrypt(row.event, e.eng + row.id + row.actor)),
       );
   }
-  if (p.kind === "lead") validateLead(e, byId);
+  if (p.kind === "register") validateRegister(e, byId);
+  else if (p.kind === "lead") validateLead(e, byId);
   else await validateEvaluation(e, byId);
 }
 
@@ -218,7 +228,8 @@ async function dispatch(url, user, body) {
       if (!assessment || !matchesRisk(p, JSON.parse(assessment.event)))
         return reply(400);
     }
-    if (p.kind === "evaluation" || p.kind === "lead") await checkReferences(e);
+    if (["evaluation", "lead", "register"].includes(p.kind))
+      await checkReferences(e);
     if (p.kind === "balance") {
       const saved = await get(e.target, eng);
       const ledger = saved && JSON.parse(saved.event).payload;
@@ -231,7 +242,7 @@ async function dispatch(url, user, body) {
       const decision = JSON.parse(record.event);
       if (
         decision.target !== e.target ||
-        ((["balance", "evaluation", "lead", "risk"].includes(
+        ((["balance", "evaluation", "lead", "register", "risk"].includes(
           decision.payload.kind,
         ) ||
           decision.payload.response) &&
@@ -244,6 +255,7 @@ async function dispatch(url, user, body) {
           "evaluation",
           "risk",
           "lead",
+          "register",
         ].includes(decision.payload.kind) ||
         decision.payload.ready === false
       )

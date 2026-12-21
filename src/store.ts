@@ -293,7 +293,7 @@ export async function sync(eng: string, c: Connection) {
   const order = (e: Event) =>
     e.payload.kind === "review"
       ? 3
-      : e.payload.kind === "lead"
+      : ["lead", "register"].includes(e.payload.kind)
         ? 2
         : ["balance", "evaluation", "paper"].includes(e.payload.kind)
           ? 1

@@ -967,3 +967,116 @@ select[name="response"] {
     grid-area: 3 / 2;
   }
 }
+.differences {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.differences .heading {
+  flex-wrap: wrap;
+}
+.differences .empty button {
+  margin: 12px auto;
+}
+.differences label {
+  margin: 14px 0 6px;
+  min-width: 0;
+}
+.differences select,
+.differences input:not([type="checkbox"]),
+.differences textarea {
+  width: 100%;
+}
+.differences small {
+  color: var(--dim);
+  display: block;
+  line-height: 1.5;
+  margin: 6px 0;
+}
+.differences .leadAmounts {
+  margin-block: 12px;
+}
+.differenceTotals {
+  background: var(--sub);
+}
+.differenceTotals .balanceLine {
+  justify-content: space-between;
+}
+.journalLine {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+.journalLine button {
+  margin-bottom: 6px;
+}
+.differences .check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.differences .ledger td:first-child,
+.differences .ledger th:first-child {
+  text-align: left;
+}
+@media (max-width: 650px) {
+  .differences .group,
+  .differences .empty {
+    padding: 12px;
+  }
+  .journalLine {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 10px;
+  }
+  .journalLine button {
+    grid-area: 1/2;
+    justify-self: end;
+  }
+  .differences .switchView button {
+    font-size: 13px;
+    padding: 6px;
+    white-space: normal;
+  }
+}
+.differences .group :is(h3, p, .heading) {
+  margin-block: 4px;
+}
+.differences .group .balanceLine:empty {
+  display: none;
+}
+.differences .group .ledger {
+  margin-block: 6px;
+}
+.differences .finding .heading {
+  margin-top: 0;
+}
+.differences .group small {
+  margin-block: 2px;
+}
+.differences .group .leadAmounts {
+  margin-block: 3px;
+}
+.differences .group .leadAmounts small {
+  margin-bottom: 5px;
+}
+.differences .group .leadAmounts span {
+  min-width: 0;
+}
+.differences .group select {
+  max-width: 100%;
+}
+.differences .group label {
+  grid-template-columns: minmax(0, 1fr);
+}
+.differences .check {
+  width: auto;
+}
+@media (max-height: 900px) {
+  aside button {
+    min-height: 36px;
+  }
+  aside button[aria-current="true"] {
+    min-height: 36px;
+  }
+}

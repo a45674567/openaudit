@@ -278,6 +278,169 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "register"
+            },
+            "threshold": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "items": {
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "paper": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "Factual",
+                      "Judgemental",
+                      "Projected",
+                      "Disclosure"
+                    ]
+                  },
+                  "treatment": {
+                    "type": "string",
+                    "enum": [
+                      "Proposed",
+                      "Corrected",
+                      "Uncorrected"
+                    ]
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                  },
+                  "basis": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "response": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "posting": {
+                    "type": "string",
+                    "enum": [
+                      "No entry",
+                      "Journal",
+                      "Already reflected"
+                    ]
+                  },
+                  "balance": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "lines": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "account": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        },
+                        "cents": {
+                          "type": "string",
+                          "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                        }
+                      },
+                      "required": [
+                        "account",
+                        "cents"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "paper",
+                  "description",
+                  "category",
+                  "treatment",
+                  "amount",
+                  "basis",
+                  "response",
+                  "posting",
+                  "balance",
+                  "lines"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "communication": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "qualitative": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "conclusion": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "ready": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "threshold",
+            "items",
+            "communication",
+            "qualitative",
+            "conclusion",
+            "ready"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "risk"
             },
             "area": {

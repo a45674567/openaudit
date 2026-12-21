@@ -1,10 +1,10 @@
-# OpenAudit 0.7 · Evidence Workbench
+# OpenAudit 0.8 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. It uses GNOME-inspired controls in React and a Tauri desktop shell. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.7 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.8 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -34,6 +34,7 @@ For desktop builds install the [Tauri prerequisites](https://v2.tauri.app/start/
 - **Sampling** draws from accepted transaction rows, separate from general ledger files. It supports random and systematic selection, stratification by absolute amount at AUD 1,000 and monetary unit selection on positive values. Each selection saves the population fingerprint, seed and ordered references. Use Verify selection to check reproducibility. Monetary selections can repeat. Confirm the sampling approach and sample size independently.
 - **Analytics** runs DuckDB locally on a ledger CSV with the headers in the ledger example below. It retains the input fields as Parquet, reports rejects, account movements, monthly totals, journal imbalances and flags, and exports complete tables. Reopen saved import results to rerun the tests. Keep the original CSV independently. Limits are 150 MB CSV, 20 MB compressed source Parquet and available WebView memory. Use the Python tool for large jobs.
 - **Lead schedules** maps trial balance accounts to financial statement captions and compares closing amounts with separate prior-year figures. See [Prepare lead schedules](#prepare-lead-schedules).
+- **Misstatements** brings together workpaper differences, correcting entries and the overall ASA 450 evaluation. See [Evaluate differences](#evaluate-differences).
 - **Completion** lists unresolved issues and allows documenting reconciliation work. It records the overall conclusion, quality assessment and proposed reporting position against the current engagement revision. Changes supersede the assessment. It does not issue an opinion or lock the engagement.
 - **Research** searches PDFs locally. Search results link to the original page. For an optional draft response, use a local-only Ollama service with an installed model and an allowed app origin. Only clicking Ask local model sends excerpts and a question to the local service. Treat responses as unverified, including the numbered citations. Do not use a cloud-backed model.
 
@@ -94,7 +95,18 @@ The difference is closing less opening less debits plus credits. The calculation
 
 Each reconciled ledger supports one optional set of schedules. Once started, it needs review or reviewed retirement for completion. The Excel pack includes **Lead schedules**, **Caption mapping** and **Schedule links**. Check the status column before relying on a figure. Draft, conflicting and outdated versions remain visible for investigation. Percentages use the absolute prior amount as denominator. An undefined comparison appears as a dash in the app and a blank in Excel. No financial statements or opinions are issued.
 
-**Upgrade firm servers and all replicas to 0.7 before sharing lead schedules.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Engagements containing schedule history export as portable format 1.4. Other engagements use 1.3 for risk history, 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
+## Evaluate differences
+
+1. Set and review materiality under **Planning**. Open **Misstatements → Start register**. Include each submitted workpaper with a non-zero difference once. Use **Add difference** for standalone findings or to link a paper without an amount. A linked non-zero signed amount comes from the paper. Correct an erroneous source amount in Workpapers first.
+2. Choose the nature of each difference and use a consistent sign convention across the engagement. For example, record overstatements as positive and understatements as negative, with the affected measure in the basis. A qualitative disclosure may be zero. Sample projections are never automatically imported. Avoid counting projected and underlying observed errors together.
+3. Record the evidence and management response. Use **Proposed** for unresolved draft items. Mark each item **Corrected** or **Uncorrected** before submission. For a corrected financial difference, use **Already reflected** if it is included in the selected trial balance. Otherwise choose **Journal** and document the correction evidence. For a disclosure use **No entry**. An uncorrected difference can include a suggested journal for discussion.
+4. Enter one positive debit or credit per journal line using existing trial balance codes. Total debits and credits must each equal the absolute item amount. For example, a missing $12.25 bank fee could debit expenses 6100 and credit cash 1000 in the [sample comparison](examples/trial-balance.csv). Choose **Apply to register**, then **Save register draft** before navigating away. A draft keeps proposed items but requires valid, balanced entries.
+5. Compare individual differences and outstanding gross amounts against overall and performance materiality. The signed net can hide offsetting errors. Consider the nature and circumstances of each item regardless of the displayed band. Record communications with management and governance, qualitative and prior-period effects and an overall conclusion. Submit the entire register for independent review. Changes to linked records or new workpaper differences require reassessment. When offline edits conflict, compare both registers and reconcile all differences before saving.
+6. Open **Adjusted balances**. Only corrected journals affect this calculation. It preserves the source figures and never posts to an accounting system. Before approval these figures are a review preview. Adjusted captions use the current reviewed lead mapping for that exact comparison. Review changed movements separately. The Excel pack adds **ASA 450 evaluation**, **Misstatements**, **Adjustment journals**, **Adjusted trial balance** and **Adjusted lead schedules**.
+
+One optional register covers the engagement. Once started, it blocks Completion until reviewed. A reviewed register replaces the workpaper roll-up to avoid double counting. Until then Completion displays the workpaper totals separately. Review is a record of the evaluation and does not resolve a material misstatement or determine a reporting opinion. Validate the workflow and methodology independently against applicable ASA 450 requirements.
+
+**Upgrade firm servers and all replicas to 0.8 before sharing registers.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Engagements containing misstatement register history export as portable format 1.5. Other engagements use 1.4 for lead schedules, 1.3 for risk history, 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
 
 ## Firm server evaluation
 
@@ -113,7 +125,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.7 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.8 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -131,7 +143,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
-- Run `python test/leads.py` with the built server running to check offline mapping, movement flags, review, Excel and portable exports and changed links. The two-replica test also covers concurrent schedule drafts.
+- Run `python test/leads.py` with the built server running to check offline mapping, movement flags, correcting journals, materiality, adjusted balances, independent review, Excel and portable exports and changed links. The two-replica test also covers concurrent schedule and register drafts.
 - Run `python test/risk.py` against the production build for offline risk assessment, linked workpapers, review, Excel export, portable restore and reassessment. Run `python test/replicas.py` to exercise concurrent offline risk edits and reconciliation across two browsers.
 - Run `python test/projections.py` to compare 128 projections against independent rational arithmetic. Run `python test/sampling.py` against the built server to check draft, review, export, restore and retirement.
 - Run `python test/balance.py` against the production build for offline reconciliation, review, Excel export and the Python-to-Node format round trip. The two-replica check also covers concurrent trial balances.

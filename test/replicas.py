@@ -143,6 +143,28 @@ with sync_playwright() as pw:
         b.get_by_text("Verified prior balances",exact=False).wait_for(timeout=25000)
         assert b.locator(".leads .conflict").count()==0
         print("Concurrent caption mappings retained, compared and reconciled.")
+        for page,amount in ((a,"5.00"),(b,"8.00")):
+            page.context.set_offline(True)
+            page.get_by_role("button",name="Misstatements").click()
+            page.get_by_text("Start register",exact=True).click()
+            page.get_by_text("Add difference",exact=True).click()
+            page.locator("[name=description]").fill("Fee discrepancy")
+            page.locator("[name=amount]").fill(amount)
+            page.get_by_text("Apply to register",exact=True).click()
+            page.get_by_text("Save register draft",exact=True).click()
+            page.get_by_text("ASA 450 · Draft").wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator(".differences .conflict").wait_for(timeout=25000)
+            assert page.locator(".differences article").count()==2
+        a.locator(".differences article").filter(has_text="$8.00").get_by_text("Use this register").click()
+        a.locator("[name=qualitative]").fill("Agreed fee to subsequent invoice")
+        a.get_by_text("Save register draft").click()
+        b.get_by_text("Agreed fee to subsequent invoice",exact=False).wait_for(timeout=25000)
+        assert b.locator(".differences .conflict").count()==0
+        assert "$8.00" in b.locator(".finding").inner_text()
+        print("Concurrent offline misstatements reconciled with both parents.")
     finally:
         server.terminate()
         server.wait()
