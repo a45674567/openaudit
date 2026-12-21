@@ -50,5 +50,33 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node/SQLite. Rust wraps the desktop UI. PostgreSQL, OIDC, vault encryption, time-limited offline grants, protected audit trails, resumable object storage, server-enforced author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
-- Analytics are limited to purchase-list flags. Full ledger testing, statistical sampling, performance benchmarks, Parquet, detailed methodology, client portal and AI research remain future work. No ASA compliance claim. Review documentation and evidence with a qualified auditor using applicable [AUASB standards](https://standards.auasb.gov.au/).
+- In-app analytics are limited to purchase-list flags. Integrated ledger testing, statistical validation, detailed methodology, client portal and AI research remain future work. No ASA compliance claim. Review documentation and evidence with a qualified auditor using applicable [AUASB standards](https://standards.auasb.gov.au/).
 - See [format notes](specifications/README.md). Original code is Apache-2.0. PDF.js, ExcelJS, Tesseract.js, Dexie, React, Lucide, Inter and other third-party work retain their own terms. See the generated third-party.txt, fonts and wasm licences in the build. Review transitive licences and OCR weights independently before distributing binaries.
+
+## Validate portable snapshots
+
+Run `npm run validate -- engagement.audit` to check an archive without opening the UI. The Node.js validator uses the same schema, fingerprint and link checks as the importer. It is an integrity check only. Regenerate the event schema with `node schema.mjs` after model changes.
+
+## Optional ledger analytics
+
+Use Python 3.11+ in a separate virtual environment. Run `python -m pip install -r analytics/requirements.txt` and then:
+
+```sh
+python analytics/ledger.py ledger.csv results --size 30 --method random
+python analytics/test_ledger.py
+python analytics/benchmark.py
+```
+
+Use a new results directory and an AUD CSV with these headers:
+
+```csv
+journal,account,posting_date,debit,credit,entered_by,entry_type
+101,Expenses,2026-06-18,54.90,0,Alex,manual
+101,Cash,2026-06-18,0,54.90,Alex,manual
+```
+
+Use unique journal identifiers across periods, ISO dates and unsigned decimal amounts with up to two places. Use 0 on the opposite side. The standalone DuckDB tool writes Parquet files for accepted records, rejected records, account movements, journal imbalances, flagged entries and optional selections. Flags include manual postings, weekends, missing users, round amounts and repeated lines within a journal. The report includes input and output fingerprints, totals, counts, versions and sample parameters. Empty, rejected or unbalanced populations return a nonzero exit status and withhold selection.
+
+Random sampling selects ledger lines without replacement. Systematic selection uses a random start over the source-ordered population. Use `--method systematic` for this option. Supply the recorded `--seed` with identical input and software versions to replay. Determine the appropriate population, method and sample size independently. These are exploratory tools. Formal sampling validation, misstatement projection and monetary unit sampling are outstanding. This command operates separately from the workbench.
+
+Additional browser checks with the built server running are `python test/imports.py` (also requires Pillow and DejaVu Sans) and `python test/replicas.py` (uses loopback port 4188).

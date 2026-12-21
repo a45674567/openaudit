@@ -53,7 +53,7 @@ export const eventSchema = z.object({
       kind: z.literal("batch"),
       source: str,
       count: num,
-      total: str,
+      total: str.regex(/^-?\d+$/),
       rejected: z.array(str),
     }),
     z.object({

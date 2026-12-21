@@ -383,7 +383,8 @@
             },
             "total": {
               "type": "string",
-              "maxLength": 10000
+              "maxLength": 10000,
+              "pattern": "^-?\\d+$"
             },
             "rejected": {
               "type": "array",

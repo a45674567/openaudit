@@ -5,6 +5,7 @@
     "target": "ES2023",
     "strict": true,
     "skipLibCheck": true,
+    "allowImportingTsExtensions":true,
     "noEmit": true,
     "jsx": "react-jsx",
     "types": ["vite/client", "node"]
