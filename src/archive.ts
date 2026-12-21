@@ -1,3 +1,4 @@
+import { matchesLedger } from "./balance.ts";
 import { checkRevisions, manifest, indexes, indexNames } from "./format.ts";
 import JSZip from "jszip";
 import { versioned, eventSchema, type Event } from "./core.ts";
@@ -31,7 +32,13 @@ export async function snapshot(events: Event[]) {
   zip.file(
     "manifest.json",
     JSON.stringify(
-      { version: "1.0", engagement: events[0].eng, files: paths },
+      {
+        version: events.some((e) => e.payload.kind === "balance")
+          ? "1.1"
+          : "1.0",
+        engagement: events[0].eng,
+        files: paths,
+      },
       null,
       2,
     ),
@@ -60,7 +67,7 @@ export async function restore(file: File) {
       throw Error("Invalid archive entry");
   }
   const m = JSON.parse(await zip.file("manifest.json")!.async("text"));
-  if (!["0.1", "0.2", "1.0"].includes(m.version))
+  if (!["0.1", "0.2", "1.0", "1.1"].includes(m.version))
     throw Error("Unsupported format");
   manifest.parse(m);
   const get = async (path: string) => {
@@ -74,8 +81,9 @@ export async function restore(file: File) {
     .split("\n")
     .map((s) => eventSchema.parse(JSON.parse(s)));
   checkRevisions(events);
-  const index =
-    m.version === "1.0" ? indexes(events) : new Map<string, string[]>();
+  const index = ["1.0", "1.1"].includes(m.version)
+    ? indexes(events)
+    : new Map<string, string[]>();
   for (const [path, expected] of index) {
     const actual = JSON.parse(new TextDecoder().decode(await get(path)));
     if (JSON.stringify(actual) !== JSON.stringify(expected))
@@ -117,7 +125,7 @@ export async function restore(file: File) {
       (p.kind === "plan" && e.target !== m.engagement) ||
       (p.kind === "note" && !rows.has(e.target)) ||
       (p.kind === "review" &&
-        !["decision", "paper", "threshold"].includes(
+        !["decision", "paper", "threshold", "balance"].includes(
           byId.get(p.revision)?.payload.kind || "",
         )) ||
       (p.kind === "resolution" &&
@@ -144,6 +152,21 @@ export async function restore(file: File) {
       (p.kind === "review" && targets.get(p.revision) !== e.target)
     )
       throw Error("Broken reference");
+    if (p.kind === "balance") {
+      const ledger = byId.get(e.target)?.payload;
+      if (
+        m.version !== "1.1" ||
+        ledger?.kind !== "ledger" ||
+        !matchesLedger(p, ledger)
+      )
+        throw Error("Invalid trial balance reference or control totals");
+    }
+    if (
+      p.kind === "review" &&
+      byId.get(p.revision)?.payload.kind === "balance" &&
+      (!p.text.trim() || e.by === byId.get(p.revision)?.by)
+    )
+      throw Error("Invalid trial balance review");
     if (p.kind === "ledger") {
       const raw = await get("financials/" + e.id + ".parquet");
       if (raw.length > 20000000 || (await hash(raw)) !== p.hash)

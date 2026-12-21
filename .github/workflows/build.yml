@@ -68,3 +68,13 @@ jobs:
       - run: npm ci
       - run: bash test/postgres.sh
       - run: docker compose build
+      - name: Test offline reconciliation and team conflicts in Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oa-tests"
+          source "$RUNNER_TEMP/oa-tests/bin/activate"
+          python -m pip install playwright==1.58.0 openpyxl==3.1.5
+          docker compose up -d
+          trap 'docker compose down' EXIT
+          curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:4173/ -o /dev/null
+          python test/balance.py
+          python test/replicas.py

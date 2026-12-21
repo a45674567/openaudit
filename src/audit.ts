@@ -59,6 +59,11 @@ export function readiness(events: Event[]) {
       e.payload.kind === "resolution" ? [e.payload.source] : [],
     ),
   );
+  const balances = groups.filter((g) => g[0].payload.kind === "balance");
+  if (balances.some((g) => g.length !== 1 || !approved.has(g[0].id)))
+    issues.push(
+      "Independently review each trial balance reconciliation in Analytics.",
+    );
   if (!papers.length || reviewed !== papers.length)
     issues.push("Complete and independently review each workpaper.");
   if (thresholds.length !== 1 || !approved.has(thresholds[0].id))
@@ -99,6 +104,7 @@ export function readiness(events: Event[]) {
           e.payload.basis.every((v, i) => v === basis[i]),
       );
   return {
+    balances,
     papers,
     thresholds,
     issues,

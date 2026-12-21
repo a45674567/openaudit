@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Event } from "./core.ts";
 export const manifest = z.object({
-  version: z.enum(["0.1", "0.2", "1.0"]),
+  version: z.enum(["0.1", "0.2", "1.0", "1.1"]),
   engagement: z.uuid(),
   files: z.record(z.string().min(1), z.string().regex(/^[0-9a-f]{64}$/)),
 });
@@ -12,6 +12,7 @@ const group: Record<Event["payload"]["kind"], string> = {
   row: "financials/transactions.json",
   batch: "financials/imports.json",
   ledger: "financials/ledgers.json",
+  balance: "financials/trial-balances.json",
   doc: "evidence/index.json",
   decision: "evidence/decisions.json",
   paper: "workpapers/index.json",
@@ -39,7 +40,7 @@ export function checkRevisions(events: Event[]) {
   const targetKinds = new Map<string, string>();
   for (const e of events) {
     const k = e.payload.kind;
-    if (["eng", "row", "doc", "paper", "threshold"].includes(k)) {
+    if (["eng", "row", "doc", "paper", "threshold", "balance"].includes(k)) {
       const previous = targetKinds.get(e.target);
       if (previous && previous !== k) throw Error("Conflicting target types");
       targetKinds.set(e.target, k);

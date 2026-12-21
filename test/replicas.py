@@ -3,11 +3,17 @@ from playwright.sync_api import sync_playwright
 import json, os, secrets, shutil, subprocess
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
+    browser = pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
     a, b = browser.new_page(), browser.new_page()
     for page in (a, b):
         page.goto('http://127.0.0.1:4173/')
         page.locator('mark').wait_for()
+        page.wait_for_function("!!navigator.serviceWorker.controller", timeout=12000)
+        if page is a:
+            page.get_by_role('button', name="Analytics").click()
+            page.locator('input[accept=".csv"]').set_input_files("examples/ledger.csv")
+            page.locator(".balance").wait_for()
+            page.get_by_role('button', name="Workbench").click()
         page.get_by_text('Local workspace').click()
     eng = a.locator('[name=id]').input_value()
     users = [dict(name=name, token=secrets.token_hex(24), role='preparer', engagements=[eng])
@@ -37,6 +43,29 @@ with sync_playwright() as pw:
         b.locator('.conflict').wait_for(state='hidden',timeout=18000)
         b.get_by_placeholder('Reconciled').wait_for()
         print('Both replicas received the conflict and its resolution.')
+        for page, test in ((a,'trial-balance'), (b,'differences')):
+            page.context.set_offline(True)
+            page.get_by_role('button', name="Analytics").click()
+            page.get_by_text('Reopen ledger.csv',exact=False).click()
+            page.locator('.balance,[role=alert]').first.wait_for(timeout=12000)
+            assert page.locator('.balance').count(), page.locator('.content').inner_text()[:500]
+            page.locator('.balance input[type=file]').set_input_files('examples/'+test+'.csv')
+            page.locator('[name=investigation]').fill("Checked "+test)
+            page.locator('[name=conclusion]').fill("Provisional "+test)
+            page.get_by_text("Submit reconciliation for review").click()
+            page.get_by_text("Another auditor",exact=False).wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator('.balance .conflict').wait_for(timeout=18000)
+            assert page.locator('.balance table').count()==2
+        a.locator('.balance h3').filter(has_text='trial-balance.csv').locator('..').get_by_text("Use this trial balance").click()
+        a.locator('[name=investigation]').fill('Superseded preliminary spreadsheet')
+        a.locator('[name=conclusion]').fill('Agreed final balances')
+        a.get_by_text('Submit reconciliation for review').click()
+        b.get_by_text("Conclusion · Agreed final balances").wait_for(timeout=18000)
+        assert b.locator('.balance .conflict').count()==0
+        print('Concurrent offline comparisons reconciled on both devices.')
     finally:
         server.terminate()
         server.wait()

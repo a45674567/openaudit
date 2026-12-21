@@ -633,3 +633,31 @@ dialog p {
   height: 100%;
   gap: 8px;
 }
+.balanceLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.balanceLine input[type="search"] {
+  flex: 1;
+  min-width: 10ch;
+}
+.balance td:first-child,
+.balance td:nth-child(2),
+.balance th:first-child,
+.balance th:nth-child(2) {
+  text-align: left;
+}
+.balance .discrepancy {
+  background: light-dark(#fff2ce, #533e1f);
+}
+.balance {
+  overflow-wrap: anywhere;
+}
+.balance .check {
+  margin-bottom: 0;
+}
+.balance label {
+  margin-top: 14px;
+}

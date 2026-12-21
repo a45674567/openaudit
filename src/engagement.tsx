@@ -1,3 +1,4 @@
+import { compare } from "./balance";
 import { useState } from "react";
 import {
   amount,
@@ -78,7 +79,7 @@ const templates = [
     "Document the basis for the proposed report and unresolved matters.",
   ],
 ];
-function Sign({
+export function Sign({
   e,
   actor,
   events,
@@ -106,11 +107,15 @@ function Sign({
         <form
           onSubmit={(f) => {
             f.preventDefault();
+            const scope = String(
+              new FormData(f.currentTarget).get("scope"),
+            ).trim();
+            if (!scope) return;
             append(
               {
                 kind: "review",
                 revision: e.id,
-                text: String(new FormData(f.currentTarget).get("scope")),
+                text: scope,
               },
               e.target,
             );
@@ -521,7 +526,7 @@ export function Materiality(props: Props) {
   );
 }
 export function Completion({ events, append }: Props) {
-  const { issues, signed, checkpoints, basis, net, exposure } =
+  const { issues, signed, checkpoints, basis, net, exposure, balances } =
     readiness(events);
   return (
     <>
@@ -529,6 +534,42 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {balances.length > 0 && (
+        <section className="group">
+          <h3>Trial balances</h3>
+          {balances.flatMap((g) =>
+            g.map((e) => {
+              const p = e.payload;
+              if (p.kind !== "balance") return null;
+              const ledger = events.find((l) => l.id === e.target)?.payload;
+              const result = compare(p);
+              const approved = events.find(
+                (v) =>
+                  v.payload.kind === "review" && v.payload.revision === e.id,
+              );
+              return (
+                <details key={e.id}>
+                  <summary>
+                    {p.source} · {result.exceptions} exceptions ·{" "}
+                    {g.length > 1
+                      ? "Conflict"
+                      : approved
+                        ? "Reviewed by " + approved.by
+                        : "Awaiting review"}
+                  </summary>
+                  <p>
+                    {ledger?.kind === "ledger" && ledger.source} ·{" "}
+                    {p.trial.length} trial balance accounts · {result.missing}{" "}
+                    missing from trial balance
+                  </p>
+                  <p>{p.investigation}</p>
+                  <p>{p.conclusion}</p>
+                </details>
+              );
+            }),
+          )}
+        </section>
+      )}
       {issues.map((t) => (
         <p key={t}>{t}</p>
       ))}

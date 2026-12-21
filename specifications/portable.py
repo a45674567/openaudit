@@ -13,7 +13,7 @@ from zipfile import ZipFile, ZIP_STORED
 SECTIONS = {
     'eng':'engagement.json', 'plan':'planning/strategy.json',
     'threshold':'planning/materiality.json', 'row':'financials/transactions.json',
-    'batch':'financials/imports.json', 'ledger':'financials/ledgers.json',
+    'batch':'financials/imports.json', 'ledger':'financials/ledgers.json', 'balance':'financials/trial-balances.json',
     'doc':'evidence/index.json', 'decision':'evidence/decisions.json',
     'paper':'workpapers/index.json', 'review':'reviews/approvals.json',
     'note':'reviews/comments.json', 'resolution':'reviews/resolutions.json',
@@ -39,12 +39,15 @@ def check(engagement, events, blobs):
         raise ValueError('Empty or duplicate events')
     required = {}
     roots = []
+    ledgers = {e['id']:e['payload']['hash'] for e in events if e['payload']['kind']=='ledger'}
     for e in events:
         if e['eng'] != engagement:
             raise ValueError('Foreign engagement')
         p = e['payload']
         if p['kind'] == 'eng':
             roots.append(e['target'])
+        if p['kind']=='balance' and ledgers.get(e['target'])!=p['ledgerHash']:
+            raise ValueError('Invalid linked ledger')
         if p['kind'] == 'doc':
             required['evidence/originals/'+e['target']+'.pdf'] = p['value']['hash']
         if p['kind'] == 'ledger':
@@ -61,7 +64,7 @@ def read(source):
                 any(f.compress_type != ZIP_STORED or '..' in f.filename or f.filename.startswith('/') for f in files)):
             raise ValueError('Invalid ZIP structure')
         manifest = json.loads(archive.read('manifest.json'))
-        if manifest['version'] not in ('0.1','0.2','1.0'):
+        if manifest['version'] not in ('0.1','0.2','1.0','1.1'):
             raise ValueError('Unsupported version')
         if names-{'manifest.json'} != set(manifest['files']):
             raise ValueError('Incomplete manifest')
@@ -71,7 +74,9 @@ def read(source):
             if sha256(data[path]).hexdigest() != digest:
                 raise ValueError('Invalid fingerprint')
     events = [json.loads(s) for s in data.pop('audit-trail.jsonl').splitlines()]
-    if manifest['version']=='1.0':
+    if manifest['version']!='1.1' and any(e['payload']['kind']=='balance' for e in events):
+        raise ValueError('Trial balance requires format 1.1')
+    if manifest['version'] in ('1.0','1.1'):
         for path, ids in index(events).items():
             if json.loads(data.pop(path)) != ids:
                 raise ValueError('Inconsistent index')
@@ -85,7 +90,8 @@ def write(destination, events, blobs):
     data = dict(blobs)
     data.update({k:encode(v) for k,v in index(events).items()})
     data['audit-trail.jsonl'] = b'\n'.join(map(encode, events))
-    manifest = {'version':'1.0', 'engagement':engagement,
+    version = '1.1' if any(e['payload']['kind']=='balance' for e in events) else '1.0'
+    manifest = {'version':version, 'engagement':engagement,
                 'files':{k:sha256(v).hexdigest() for k,v in data.items()}}
     data['manifest.json'] = encode(manifest)
     if sum(map(len, data.values())) + sum(2*len(k)+76 for k in data)+22 > LIMIT:
@@ -105,8 +111,8 @@ def example():
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?')
-    parser.add_argument('--write', type=Path, help='write a new 1.0 archive, or an example without a source')
-    parser.add_argument('--version', action='version', version='OpenAudit format 1.0')
+    parser.add_argument('--write', type=Path, help='write a new archive, or an example without a source')
+    parser.add_argument('--version', action='version', version='OpenAudit format 1.1')
     options = parser.parse_args()
     if not (options.source or options.write):
         parser.error('Provide a snapshot or --write FILE')

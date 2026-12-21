@@ -133,6 +133,26 @@ function Modal({
     </dialog>
   );
 }
+function OfflineStatus() {
+  const desktop = "__TAURI_INTERNALS__" in window;
+  const worker = navigator.serviceWorker;
+  const [cached, setCached] = useState(!!worker?.controller);
+  useEffect(() => {
+    const changed = () => setCached(!!worker?.controller);
+    worker?.addEventListener("controllerchange", changed);
+    changed();
+    return () => worker?.removeEventListener("controllerchange", changed);
+  }, [worker]);
+  return (
+    <p role="status">
+      {desktop || cached
+        ? "App ready for offline use."
+        : worker && import.meta.env.PROD
+          ? "Offline cache not ready. Stay connected until installation finishes."
+          : "Offline caching requires the desktop app or a production build on HTTPS or localhost."}
+    </p>
+  );
+}
 function App() {
   const all = useLiveQuery(loadEvents);
   const grants = useLiveQuery(
@@ -597,7 +617,7 @@ function App() {
                 <Completion {...context} />
               ) : view === "Analytics" ? (
                 <>
-                  <Ledger key={eng} events={ev} append={append} />
+                  <Ledger key={eng} {...context} />
                   <h2>Transaction tests</h2>
                   <p>
                     Flags for investigation across {rows.length} imported
@@ -960,7 +980,7 @@ function App() {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.3 · Evaluation build for synthetic data. This name
+                  OpenAudit 0.4 · Evaluation build for synthetic data. This name
                   is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
@@ -998,6 +1018,7 @@ function App() {
                 }, "Synchronising…");
               }}
             >
+              <OfflineStatus />
               <p>
                 Connect this engagement or enter a team engagement ID to
                 download it. Local changes and original PDFs upload

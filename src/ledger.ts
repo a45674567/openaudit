@@ -1,3 +1,4 @@
+import { ledgerMovements, type Inputs } from "./balance";
 import init, { Table, writeParquet, readParquet } from "parquet-wasm/esm";
 import parquet from "parquet-wasm/esm/parquet_wasm_bg.wasm?url";
 import { tableToIPC } from "apache-arrow";
@@ -12,6 +13,7 @@ export type Result = {
   payload: Item<"ledger">;
   tables: Record<string, Record<string, string>[]>;
   pack: Uint8Array;
+  controls: Inputs["movements"] | string;
 };
 export async function analyseLedger(
   source: File | Item<"ledger">,
@@ -108,6 +110,16 @@ export async function analyseLedger(
 
         zip.file(name + ".parquet", await write(name));
       }
+      // Reconcile all accounts independently of the paginated preview.
+      const totals = await conn.query(
+        "SELECT COLUMNS(*)::VARCHAR FROM trial_balance LIMIT 10001",
+      );
+      let controls: Result["controls"];
+      try {
+        controls = ledgerMovements(totals.toArray().map((r) => r.toJSON()));
+      } catch (e) {
+        controls = String(e);
+      }
       zip.file("population.parquet", population);
       zip.file(
         "report.json",
@@ -116,6 +128,7 @@ export async function analyseLedger(
       return {
         payload,
         tables,
+        controls,
         pack: await zip.generateAsync({ type: "uint8array" }),
       };
     } finally {

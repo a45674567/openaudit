@@ -1,12 +1,15 @@
 import { useState } from "react";
 import type { Result } from "./ledger";
-import type { Event } from "./core";
+import { Reconciliation } from "./balance-ui";
+import { current, type Event } from "./core";
 import { download } from "./files";
 import type { Item, Append } from "./audit";
 export function Ledger({
+  actor,
   events,
   append,
 }: {
+  actor: string;
   events: Event[];
   append: Append;
 }) {
@@ -14,17 +17,37 @@ export function Ledger({
     [error, E] = useState(""),
     [result, R] = useState<Result>(),
     [table, T] = useState("trial_balance");
+  const { heads, approved } = current(events);
   const prior = events.flatMap((e) =>
-    e.payload.kind === "ledger" ? [e.payload] : [],
+    e.payload.kind === "ledger" ? [{ id: e.id, p: e.payload }] : [],
   );
-  async function run(source: File | Item<"ledger">) {
+  const [selected, select] = useState("");
+  const saved = events.find(
+    (e) =>
+      e.payload.kind === "ledger" &&
+      (selected
+        ? e.id === selected
+        : e.payload.sourceHash === result?.payload.sourceHash),
+  );
+  function progress(id: string) {
+    const versions = heads.get(id);
+    if (!versions) return "";
+    return versions.length > 1
+      ? " · Conflict"
+      : approved.has(versions[0].id)
+        ? " · Reconciliation reviewed"
+        : " · Reconciliation awaiting review";
+  }
+  async function run(source: File | Item<"ledger">, id = "") {
     try {
       B(true);
       E("");
+      R(undefined);
+      select(id);
       const res = await (await import("./ledger")).analyseLedger(source);
       if (
         source instanceof File &&
-        !prior.some((p) => p.sourceHash === res.payload.sourceHash)
+        !prior.some(({ p }) => p.sourceHash === res.payload.sourceHash)
       )
         await append(res.payload);
       R(res);
@@ -57,16 +80,24 @@ export function Ledger({
       </label>
       {busy && <p role="status">Testing ledger locally…</p>}
       {error && <p role="alert">{error}</p>}
-      {prior.map((p) => (
+      {prior.map(({ id, p }) => (
         <button
-          key={p.sourceHash}
+          key={id}
           className="doc"
           disabled={busy}
-          onClick={() => run(p)}
+          onClick={() => run(p, id)}
         >
           Reopen {p.source} · {p.accepted} accepted · {p.rejected} rejected
+          {progress(id)}
         </button>
       ))}
+      {result && saved && (
+        <Reconciliation
+          ledger={saved}
+          controls={result.controls}
+          {...{ events, append, actor }}
+        />
+      )}
       {result && (
         <div className="group">
           <strong>{result.payload.source}</strong>

@@ -1,3 +1,4 @@
+import { balance } from "./balance.ts";
 import { z } from "zod";
 const id = z.uuid(),
   str = z.string().max(10000),
@@ -47,6 +48,7 @@ export const eventSchema = z.object({
     .record(z.string().regex(/^[a-z][a-z0-9.-]*[.][a-z0-9-]+$/), z.json())
     .optional(),
   payload: z.discriminatedUnion("kind", [
+    balance,
     z.object({ kind: z.literal("eng"), name: str, period: str }),
     z.object({ kind: z.literal("row"), value: row }),
     z.object({ kind: z.literal("doc"), value: doc }),
@@ -168,7 +170,7 @@ export function event(
   });
 }
 export function versioned(kind: string) {
-  return ["plan", "decision", "paper", "threshold"].includes(kind);
+  return ["plan", "decision", "paper", "threshold", "balance"].includes(kind);
 }
 export function current(events: Event[]) {
   const rows: Row[] = [],

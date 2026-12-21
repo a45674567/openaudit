@@ -1,0 +1,5 @@
+journal,account,posting_date,debit,credit,entered_by,entry_type
+101,6100,2026-06-18,54.90,0,Alex,manual
+101,1000,2026-06-18,0,54.90,Alex,manual
+102,1000,2026-06-19,100.00,0,Pat,auto
+102,4000,2026-06-19,0,100.00,Pat,auto

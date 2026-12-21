@@ -1,3 +1,4 @@
+import { compare } from "./balance";
 import { readiness, levels } from "./audit";
 import Excel from "exceljs";
 import Papa from "papaparse";
@@ -160,6 +161,103 @@ export async function workbook(events: Event[]) {
     ]),
     imports = tab("Reconciliation", ["Source", "Rows", "AUD", "Rejected"]);
   const audit = readiness(events);
+  if (audit.balances.length) {
+    const summaries = tab("Trial balance", [
+      "Revision",
+      "Ledger",
+      "Ledger CSV SHA-256",
+      "Trial balance",
+      "Trial balance SHA-256",
+      "Prepared by",
+      "Prepared at",
+      "Review status",
+      "Exceptions",
+      "Opening net AUD",
+      "Closing net AUD",
+      "Ledger net AUD",
+      "Absolute differences AUD",
+      "Missing TB accounts",
+      "Investigation",
+      "Conclusion",
+      "Ledger event",
+      "Ledger Parquet SHA-256",
+    ]);
+    const detail = tab("Account comparison", [
+      "Revision",
+      "Account",
+      "Result",
+      "Opening AUD",
+      "Debits AUD",
+      "Credits AUD",
+      "Expected AUD",
+      "Closing AUD",
+      "Difference AUD",
+    ]);
+    const excel = (v: bigint | null) =>
+      v === null
+        ? null
+        : v > 999999999999999n || v < -999999999999999n
+          ? decimal(v)
+          : Number(v) / 100;
+    for (const group of audit.balances)
+      for (const e of group) {
+        const p = e.payload,
+          l = events.find((v) => v.id === e.target)?.payload;
+        if (p.kind !== "balance" || l?.kind !== "ledger") continue;
+        const result = compare(p);
+        const review = state(e.target).status;
+        summaries.addRow([
+          e.id,
+          l.source,
+          l.sourceHash,
+          p.source,
+          p.sourceHash,
+          e.by,
+          e.at,
+          review === "Pending" ? "Awaiting review" : review,
+          result.exceptions,
+          ...[
+            result.opening,
+            result.closing,
+            result.debit - result.credit,
+            result.absolute,
+          ].map(excel),
+          result.missing,
+          p.investigation,
+          p.conclusion,
+          e.target,
+          p.ledgerHash,
+        ]);
+        for (const r of result.rows) {
+          if (detail.rowCount >= 1048576)
+            throw Error("Too many account comparisons for one Excel sheet.");
+          detail.addRow([
+            e.id,
+            r.account,
+            r.status,
+            ...[
+              r.opening,
+              r.debit,
+              r.credit,
+              r.expected,
+              r.closing,
+              r.difference,
+            ].map(excel),
+          ]);
+        }
+      }
+    for (const [first, last, table] of [
+      [10, 13, summaries],
+      [4, 9, detail],
+    ] as const) {
+      for (let i = first; i <= last; i++)
+        table.getColumn(i).numFmt = "#,##0.00;[Red](#,##0.00);0.00";
+      table.autoFilter = {
+        from: { row: 1, column: 1 },
+        to: { row: table.rowCount, column: table.columnCount },
+      };
+    }
+  }
   if (audit.papers.length) {
     const papers = tab("Workpapers", [
       "Revision",

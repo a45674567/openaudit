@@ -51,6 +51,106 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "balance"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "sourceHash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "ledgerHash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "trial": {
+              "minItems": 1,
+              "maxItems": 10000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "account": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "opening": {
+                    "type": "string",
+                    "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                  },
+                  "closing": {
+                    "type": "string",
+                    "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                  }
+                },
+                "required": [
+                  "account",
+                  "opening",
+                  "closing"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "movements": {
+              "minItems": 1,
+              "maxItems": 10000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "account": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "debit": {
+                    "type": "string",
+                    "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                  },
+                  "credit": {
+                    "type": "string",
+                    "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                  }
+                },
+                "required": [
+                  "account",
+                  "debit",
+                  "credit"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "investigation": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "conclusion": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 10000
+            }
+          },
+          "required": [
+            "kind",
+            "source",
+            "sourceHash",
+            "ledgerHash",
+            "trial",
+            "movements",
+            "investigation",
+            "conclusion"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "eng"
             },
             "name": {

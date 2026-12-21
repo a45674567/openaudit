@@ -1,3 +1,4 @@
+import { matchesLedger } from "./src/balance.ts";
 import { draftIndex } from "./merge.mjs";
 import { createServer } from "node:http";
 import { createReadStream, statSync } from "node:fs";
@@ -12,7 +13,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.3.0");
+  console.log("OpenAudit 0.4.0");
   process.exit();
 }
 import { authorize, storage } from "./access.mjs";
@@ -176,16 +177,24 @@ async function dispatch(url, user, body) {
       )
     )
       return reply(403);
+    if (p.kind === "balance") {
+      const saved = await get(e.target, eng);
+      const ledger = saved && JSON.parse(saved.event).payload;
+      if (ledger?.kind !== "ledger" || !matchesLedger(p, ledger))
+        return reply(400);
+    }
     if (p.kind === "review") {
-      const decision = await get(p.revision, eng);
+      const record = await get(p.revision, eng);
+      if (!record || record.actor === user.name) return reply(403);
+      const decision = JSON.parse(record.event);
       if (
-        !decision ||
-        decision.actor === user.name ||
-        JSON.parse(decision.event).target !== e.target ||
-        !["paper", "decision", "threshold"].includes(
-          JSON.parse(decision.event).payload.kind,
+        decision.target !== e.target ||
+        (decision.payload.kind === "balance" &&
+          (!p.text.trim() || e.by === decision.by)) ||
+        !["paper", "decision", "threshold", "balance"].includes(
+          decision.payload.kind,
         ) ||
-        JSON.parse(decision.event).payload.ready === false
+        decision.payload.ready === false
       )
         return reply(403);
     }

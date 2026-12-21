@@ -289,11 +289,10 @@ export async function sync(eng: string, c: Connection) {
       return readEvent(e);
     }),
   );
-  queue.sort(
-    (a, b) =>
-      Number(a.payload.kind === "review") -
-        Number(b.payload.kind === "review") || a.at.localeCompare(b.at),
-  );
+  // A reconciliation references a ledger by event ID, including after offline restoration.
+  const order = (e: Event) =>
+    e.payload.kind === "review" ? 2 : e.payload.kind === "balance" ? 1 : 0;
+  queue.sort((a, b) => order(a) - order(b) || a.at.localeCompare(b.at));
   const cursorKey = "cursor:" + url.origin + ":" + eng;
   let more = true;
   while (queue.length || more) {
@@ -301,7 +300,11 @@ export async function sync(eng: string, c: Connection) {
     let size = 0,
       count = 0;
     for (const e of queue) {
-      if (count === 256 || (count && e.payload.kind === "review")) break;
+      if (
+        count === 256 ||
+        (count && (e.payload.kind === "review" || order(e) !== order(queue[0])))
+      )
+        break;
       size += JSON.stringify(e).length;
       if (count && size > 1000000) break;
       count++;

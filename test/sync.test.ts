@@ -1,3 +1,4 @@
+import { hash, encode } from "../src/bytes.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -73,6 +74,62 @@ test(
         (await (await send(1, [], replay.cursor)).json()).events.length,
         2,
       );
+      const raw = new TextEncoder().encode("ledger");
+      const ledger = event(
+        eng,
+        {
+          kind: "ledger",
+          source: "ledger.csv",
+          sourceHash: "1".repeat(64),
+          hash: await hash(raw),
+          data: encode(raw),
+          accepted: 2,
+          rejected: 0,
+          imbalances: 0,
+          flagged: 0,
+          debit: "1.00",
+          credit: "1.00",
+          engine: "test",
+        },
+        uuid(),
+        [],
+        "Alice",
+      );
+      const comparison = event(
+        eng,
+        {
+          kind: "balance",
+          source: "tb.csv",
+          sourceHash: "2".repeat(64),
+          ledgerHash: await hash(raw),
+          trial: [
+            { account: "A", opening: "0", closing: "100" },
+            { account: "B", opening: "0", closing: "-100" },
+          ],
+          movements: [
+            { account: "A", debit: "100", credit: "0" },
+            { account: "B", debit: "0", credit: "100" },
+          ],
+          conclusion: "Agreed",
+          investigation: "",
+        },
+        ledger.id,
+        [],
+        "Alice",
+      );
+      const approval = event(
+        eng,
+        { kind: "review", text: "Checked", revision: comparison.id },
+        ledger.id,
+        [],
+        "Bob",
+      );
+      assert.equal((await send(1, [comparison])).status, 400);
+      assert.equal((await send(1, [ledger])).status, 200);
+      assert.equal((await send(0, [comparison])).status, 403);
+      assert.equal((await send(1, [comparison])).status, 200);
+      assert.equal((await send(1, [approval])).status, 403);
+      assert.equal((await send(0, [approval])).status, 200);
     } finally {
       proc.kill();
     }

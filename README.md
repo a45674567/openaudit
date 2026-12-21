@@ -1,10 +1,10 @@
-# OpenAudit 0.3 · Evidence Workbench
+# OpenAudit 0.4 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. It uses GNOME-inspired controls in React and a Tauri desktop shell. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.3 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.4 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -14,7 +14,7 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:4173. The first launch generates an example ledger and PDFs. Let the service worker finish installing before disconnecting. The browser keeps the engagement in IndexedDB on this origin. Clearing site data or losing the device can destroy it. Export backups before upgrades. Use the production build for offline use and local OCR. The Vite development server lacks bundled models.
+Open http://127.0.0.1:4173. The first launch generates an example ledger and PDFs. Open Local workspace and wait for “App ready for offline use” before disconnecting. The browser keeps the engagement in IndexedDB on this origin. Clearing site data or losing the device can destroy it. Export backups before upgrades. Use the production build for offline use and local OCR. The Vite development server lacks bundled models.
 
 For desktop builds install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for Windows, macOS or Linux and run `npm run tauri -- build`. Installers are unsigned. Desktop builds use the local WebView's IndexedDB. The browser is the tested reference environment.
 
@@ -42,6 +42,28 @@ Supplier,Invoice,Amount,Date,Description,Currency
 Northline,INV-1048,4850.00,2026-06-18,Fit-out,AUD
 ```
 
+## Reconcile a trial balance
+
+1. Under **Analytics**, import [the sample ledger](examples/ledger.csv) or reopen a saved ledger. The comparison uses every accepted ledger account even though the ledger preview displays only 100 rows.
+2. In **Trial balance reconciliation**, import [the preliminary trial balance](examples/differences.csv). The example has two offsetting one-cent differences. Use **Exceptions only** to inspect them. Check the opening, closing and ledger net totals separately. Each nonzero net is a control exception.
+3. Document the investigation and conclusion and submit for review. To repeat with the [corrected trial balance](examples/trial-balance.csv), replace the file and submit a new revision. Account 3000 has no activity. Its opening and closing balances should agree.
+4. A second reviewer reopens the ledger and checks the saved comparison against recomputed account totals. Completing the engagement requires independent review of each submitted comparison. Concurrent comparisons require an explicit choice and explanation. Changing the comparison supersedes the old approval.
+5. Export the Excel evidence pack for the **Trial balance** and **Account comparison** sheets. The summary includes SHA-256 fingerprints and the detail shows the current account lines for each revision under review. Missing trial balance amounts stay blank. Absolute differences exclude those missing accounts. The separate ledger Parquet export contains only the ledger tests.
+
+Use a UTF-8 CSV or the first XLSX sheet under 10 MB with exactly three headers in any order. Store account identifiers as text to preserve leading zeros. Names are case sensitive. Use signed AUD with no thousands separators or currency symbols. Credits are negative. Enter 0 explicitly. Formulas, duplicate accounts and more than two decimal places are rejected. Each side supports up to 10,000 distinct account codes of up to 128 characters. Verify that currency, dates, scope and sign conventions agree before comparing.
+
+```csv
+account,opening,closing
+1000,800.00,845.10
+3000,-800.00,-800.00
+4000,0,-100.00
+6100,0,54.90
+```
+
+The difference is closing less opening less debits plus credits. The calculation uses integer cents. A ledger account absent from the trial balance is always an exception. A trial balance account without postings is flagged if its balance changed. Approval documents the review and cannot establish population completeness. Retain the original files separately. OpenAudit stores normalised trial balances and the source fingerprint. It does not embed the original trial balance workbook.
+
+**Upgrade firm servers and all replicas to 0.4 before sharing a comparison.** Close older browser tabs and reopen the app after upgrading. A comparison uses portable format 1.1. Other engagements still export as 1.0. Back up each device before updating.
+
 ## Firm server evaluation
 
 The same server serves the built UI and an optional event log. SQLite is the default. See [firm storage](deployment/README.md) to configure PostgreSQL with row-level security. With no configuration, sync is disabled. Use one server per firm. Bind to loopback behind a TLS reverse proxy. Set the request size limit to 30 MB or greater. Configure AUDIT_USERS in the server environment, never in the repository. Generate a separate long random token for each account. Copy the engagement ID from Local workspace.
@@ -59,7 +81,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.3 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.4 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -77,6 +99,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
+- Run `python test/balance.py` against the production build for offline reconciliation, review, Excel export and the Python-to-Node format round trip. The two-replica check also covers concurrent trial balances.
 - Browser scenarios also cover workpapers and the vault (test/engagement.py), DuckDB (test/ledger.py), client uploads (test/portal.py, requires reportlab and port 4189) and evidence search (test/research.py, simulated Ollama responses).
 - This evaluation build has no ASA compliance certification. Sampling and methodology require independent validation. Review documentation and evidence with a qualified auditor using applicable [AUASB standards](https://standards.auasb.gov.au/).
 - See [format notes](specifications/README.md). Original code is Apache-2.0. DuckDB, Apache Arrow, parquet-wasm, JOSE, PDF.js, ExcelJS, Tesseract.js, Dexie, React, Lucide, Inter and other third-party work retain their own terms. See the generated third-party.txt, fonts and wasm licences in the build. Review transitive licences and OCR weights independently before distributing binaries.
