@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.sqlite*
+*.db*
+*.audit
+*.zip
+*.pdf
+*.xlsx
+.env*
+target/
+gen/
+__pycache__/
+.git

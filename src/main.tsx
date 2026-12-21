@@ -1,0 +1,1142 @@
+import { useState, useEffect, useRef, useMemo } from "react";
+import { createRoot } from "react-dom/client";
+import { useLiveQuery } from "dexie-react-hooks";
+import {
+  PanelLeft,
+  Layers,
+  Plus,
+  Cloud,
+  Files,
+  Table2,
+  ChartNoAxesCombined,
+  TriangleAlert,
+  History,
+  Settings,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Search,
+  ChevronDown,
+  Check,
+  X,
+  FolderOpen,
+  ClipboardCheck,
+  MessageSquare,
+  FileText,
+  BookOpen,
+  HardDrive,
+  Link2,
+  ArrowLeft,
+} from "lucide-react";
+import { db, save, seed, sync, type Connection } from "./store";
+import {
+  amount,
+  analyse,
+  current,
+  decimal,
+  event,
+  match,
+  money,
+  uuid,
+  type Box,
+  type Event,
+  type Row,
+  type Doc,
+  type Decision,
+} from "./core";
+import {
+  sheet,
+  columns,
+  listing,
+  restore,
+  download,
+  workbook,
+  snapshot,
+} from "./files";
+import { extract } from "./pdf";
+import { Viewer } from "./viewer";
+import "@fontsource-variable/inter";
+import "./style.css";
+if (
+  import.meta.env.PROD &&
+  "serviceWorker" in navigator &&
+  !("__TAURI_INTERNALS__" in window)
+)
+  navigator.serviceWorker.register("/sw.js");
+const nav = [
+  ["Workbench", Table2],
+  ["Documents", Files],
+  ["Exceptions", TriangleAlert],
+  ["Reviews", ClipboardCheck],
+  ["Analytics", ChartNoAxesCombined],
+  ["Planning", BookOpen],
+  ["Activity", History],
+] as const;
+const label = (e: Event) =>
+  e.payload.kind === "eng" ? e.payload.name + " · " + e.payload.period : "";
+const short = (date: string) =>
+  new Date(date).toLocaleDateString("en-AU", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+const profile = () => localStorage.getItem("profile") || "Local auditor";
+const connect = (id: string) =>
+  JSON.parse(
+    sessionStorage.getItem("sync" + id) || "null",
+  ) as Connection | null;
+const order = (a: Event, b: Event) =>
+  a.at.localeCompare(b.at) || a.id.localeCompare(b.id);
+function Modal({
+  title,
+  close,
+  children,
+}: {
+  title: string;
+  close: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current!.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} aria-label={title} onCancel={close}>
+      <header>
+        <b>{title}</b>
+        <button aria-label="Close" onClick={close}>
+          <X />
+        </button>
+      </header>
+      {children}
+    </dialog>
+  );
+}
+function App() {
+  const all = useLiveQuery(() => db.events.toArray());
+  const [eng, G] = useState(localStorage.getItem("eng") || ""),
+    [view, V] = useState("Workbench"),
+    [id, I] = useState(""),
+    [modal, M] = useState(""),
+    [busy, B] = useState(""),
+    [error, E] = useState(""),
+    [search, Q] = useState(""),
+    [filter, F] = useState("All"),
+    [side, H] = useState(innerWidth > 980),
+    [syncState, U] = useState(""),
+    [version, R] = useState(0),
+    [docId, D] = useState(""),
+    [page, L] = useState(0);
+  const [input, A] = useState<{
+    name: string;
+    rows: string[][];
+    map: number[];
+  }>();
+  const setup = useRef(false);
+  function select(key: string) {
+    G(key);
+    localStorage.setItem("eng", key);
+    go("Workbench");
+    M("");
+  }
+  function go(name: string) {
+    V(name);
+    I("");
+    D("");
+    Q("");
+    F("All");
+    L(0);
+    if (innerWidth < 981) H(false);
+  }
+  async function run(fn: () => Promise<unknown>, msg = "Working…") {
+    B(msg);
+    E("");
+    try {
+      await fn();
+    } catch (e) {
+      E(String(e));
+    } finally {
+      B("");
+    }
+  }
+  useEffect(() => {
+    if (!all || setup.current) return;
+    setup.current = true;
+    if (!all.length)
+      run(async () => select(await seed()), "Opening sample engagement…");
+    else if (!all.some((e) => e.eng === eng)) select(all[0].eng);
+  }, [all]);
+  useEffect(() => {
+    const c = connect(eng);
+    let live = true,
+      t: number;
+    if (!c) {
+      U("");
+      return;
+    }
+    async function poll() {
+      try {
+        await sync(eng, c!);
+        if (live) U("Synced");
+      } catch (e) {
+        if (live)
+          U(String(e).includes("403") ? "Access denied" : "Sync paused");
+      }
+      if (live) t = window.setTimeout(poll, 5000);
+    }
+    U("Syncing…");
+    poll();
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [eng, version]);
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key === "f" && !modal) {
+        const s = document.querySelector<HTMLInputElement>("#search");
+        if (s) {
+          e.preventDefault();
+          s.focus();
+        }
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [modal]);
+  const ev = useMemo(
+    () => all?.filter((e) => e.eng === eng).sort(order) || [],
+    [eng, all],
+  );
+  const { rows, docs, state, heads } = useMemo(() => current(ev), [ev]);
+  const selected = ev.find((e) => e.payload.kind === "eng");
+  const status = (r: Row) => state(r.id).status;
+  const exceptions = rows.filter((r) =>
+    ["Exception", "Rejected", "Conflict"].includes(
+      state(r.id).decision?.status || status(r),
+    ),
+  );
+  const list = (
+    view === "Exceptions"
+      ? exceptions
+      : view === "Reviews"
+        ? rows.filter((r) => state(r.id).decision)
+        : rows
+  ).filter(
+    (r) =>
+      (filter === "All" || status(r) === filter) &&
+      (r.invoice + " " + r.supplier + " " + r.description)
+        .toLowerCase()
+        .includes(search.toLowerCase()),
+  );
+  const row = list.find((r) => r.id === id) || list[page * 100],
+    doc = docs.find((d) => d.id === docId) || docs[0];
+  const plans = heads.get(eng) || [],
+    plan = plans[0]?.payload;
+  const batches = ev.filter((e) => e.payload.kind === "batch");
+  function append(
+    payload: Event["payload"],
+    target?: string,
+    parents?: string[],
+  ) {
+    return run(async () => {
+      await save([event(eng, payload, target, parents)]);
+      M("");
+    });
+  }
+  function pick(r: Row) {
+    I(r.id);
+    D("");
+  }
+  const saveMap = () => {
+    if (input)
+      localStorage.setItem(
+        "map" + JSON.stringify(input.rows[0]),
+        JSON.stringify(input.map),
+      );
+  };
+  const notice = error && (
+    <div role="alert">
+      {error}
+      <button onClick={() => E("")}>
+        <X />
+      </button>
+    </div>
+  );
+  return (
+    <div className="app">
+      {side && (
+        <aside>
+          <header>
+            <div className="logo">
+              <Layers />
+            </div>
+            OpenAudit
+            <button aria-label="Hide sidebar" onClick={() => H(false)}>
+              <PanelLeft />
+            </button>
+          </header>
+          <button className="client" onClick={() => M("Engagements")}>
+            <FolderOpen />
+            <span>
+              {selected?.payload.kind === "eng"
+                ? selected.payload.name
+                : "Engagement"}
+              <small>
+                {selected?.payload.kind === "eng" && selected.payload.period}
+              </small>
+            </span>
+            <ChevronDown />
+          </button>
+          <h4>Engagement</h4>
+          {nav.map(([name, Icon]) => (
+            <button
+              key={name}
+              aria-current={view === name}
+              onClick={() => go(name)}
+            >
+              <Icon />
+              {name}
+              {name === "Exceptions" && !!exceptions.length && (
+                <em>{exceptions.length}</em>
+              )}
+            </button>
+          ))}
+          <div className="grow" />
+          <button onClick={() => M("Sync")}>
+            {syncState ? <Cloud /> : <HardDrive />}
+            {syncState || "Local workspace"}
+          </button>
+          <button onClick={() => M("Settings")}>
+            <Settings />
+            Settings
+          </button>
+        </aside>
+      )}
+      <main>
+        <header className="bar">
+          {!side && (
+            <button aria-label="Show sidebar" onClick={() => H(true)}>
+              <PanelLeft />
+            </button>
+          )}
+          <button onClick={() => M("Import")}>
+            <ArrowDownToLine />
+            Import
+          </button>
+          <strong>{view === "Workbench" ? "Evidence Workbench" : view}</strong>
+          <button onClick={() => M("Export")}>
+            <ArrowUpFromLine />
+            Export
+          </button>
+        </header>
+        {!modal && notice}
+        {selected &&
+          (["Workbench", "Exceptions", "Reviews"].includes(view) ? (
+            <div className={"split " + (id ? "detail" : "")}>
+              <section className="listing">
+                <div className="heading">
+                  <h2>
+                    Transactions <em>{list.length}</em>
+                  </h2>
+                  <select
+                    aria-label="Filter status"
+                    value={filter}
+                    onChange={(e) => {
+                      F(e.target.value);
+                      L(0);
+                      I("");
+                    }}
+                  >
+                    {[
+                      "All",
+                      "Pending",
+                      "Matched",
+                      "Exception",
+                      "Rejected",
+                      "Reviewed",
+                      "Conflict",
+                    ].map((f) => (
+                      <option key={f} value={f}>
+                        {f === "All" ? "All statuses" : f}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <label className="search">
+                  <Search />
+                  <input
+                    id="search"
+                    placeholder="Search transactions"
+                    value={search}
+                    onChange={(e) => {
+                      Q(e.target.value);
+                      L(0);
+                      I("");
+                    }}
+                  />
+                </label>
+                <div className="cols">
+                  <span>Supplier</span>
+                  <span>Date</span>
+                  <span>Amount</span>
+                  <span>Status</span>
+                </div>
+                <div className="scroll">
+                  {list.slice(page * 100, page * 100 + 100).map((r) => (
+                    <button
+                      className="cols line"
+                      key={r.id}
+                      aria-current={r === row}
+                      onClick={() => pick(r)}
+                    >
+                      <span>
+                        {r.supplier}
+                        <small>{r.invoice || "No reference"}</small>
+                      </span>
+                      <span>{short(r.date)}</span>
+                      <span>{money(r.cents)}</span>
+                      <span className={"tag " + status(r)}>{status(r)}</span>
+                    </button>
+                  ))}
+                  {!list.length && (
+                    <div className="empty">
+                      {rows.length
+                        ? "No transactions in this view"
+                        : "Import a CSV or Excel listing to begin."}
+                    </div>
+                  )}
+                </div>
+                <footer>
+                  {list.length > 100 && (
+                    <>
+                      <button
+                        disabled={!page}
+                        onClick={() => {
+                          I("");
+                          L(page - 1);
+                        }}
+                      >
+                        Previous
+                      </button>
+                      <button
+                        disabled={page * 100 + 100 >= list.length}
+                        onClick={() => {
+                          I("");
+                          L(page + 1);
+                        }}
+                      >
+                        Next
+                      </button>
+                    </>
+                  )}
+                  <span className="grow" />
+                  Total AUD{" "}
+                  <b>{money(list.reduce((n, r) => n + BigInt(r.cents), 0n))}</b>
+                </footer>
+              </section>
+              <section className="detailPane">
+                {row ? (
+                  <>
+                    <button className="back" onClick={() => I("")}>
+                      <ArrowLeft />
+                      Transactions
+                    </button>
+                    <Inspect
+                      key={
+                        row.id +
+                        state(row.id)
+                          .versions.map((e) => e.id)
+                          .join() +
+                        docs.length
+                      }
+                      {...{ row, docs, ev, append }}
+                      info={state(row.id)}
+                      notes={() => M("Review")}
+                    />
+                  </>
+                ) : (
+                  <div className="empty">Select a transaction</div>
+                )}
+              </section>
+            </div>
+          ) : view === "Documents" ? (
+            <div className={"split " + (docId ? "detail" : "")}>
+              <section className="listing">
+                <h2>
+                  Invoices <em>{docs.length}</em>
+                </h2>
+                <div className="scroll">
+                  {docs.map((d) => (
+                    <button
+                      key={d.id}
+                      className="doc"
+                      aria-current={d === doc}
+                      onClick={() => D(d.id)}
+                    >
+                      <FileText />
+                      {d.name}
+                      <span className="grow" />
+                      {d.currency ? money(d.cents) : "Check total"}
+                    </button>
+                  ))}
+                  {!doc && "Import PDF invoices to begin."}
+                </div>
+              </section>
+              <section className="detailPane">
+                {doc && (
+                  <>
+                    <button className="back" onClick={() => D("")}>
+                      <ArrowLeft />
+                      Invoices
+                    </button>
+                    <Viewer
+                      key={doc.id}
+                      doc={doc}
+                      region={doc.region}
+                      set={() => {}}
+                    />
+                    <p>
+                      {doc.supplier} · {doc.date} · {doc.engine} · ABN{" "}
+                      {doc.abn || "—"} · GST {doc.gst || "—"}
+                    </p>
+                  </>
+                )}
+              </section>
+            </div>
+          ) : (
+            <div className="content">
+              {view === "Analytics" ? (
+                <>
+                  <h2>Transaction tests</h2>
+                  <p>
+                    Flags for investigation across {rows.length} imported
+                    transactions.
+                  </p>
+                  {analyse(rows)
+                    .filter((a) => a.flags.length)
+                    .map(({ r, flags }) => (
+                      <button
+                        className="doc"
+                        key={r.id}
+                        onClick={() => {
+                          go("Workbench");
+                          pick(r);
+                        }}
+                      >
+                        {r.supplier} · {r.invoice}
+                        <span className="grow" />
+                        {flags.join(", ")} · {money(r.cents)}
+                      </button>
+                    ))}
+                  <h2>Import reconciliation</h2>
+                  {batches.map(
+                    (e) =>
+                      e.payload.kind === "batch" && (
+                        <p key={e.id}>
+                          {e.payload.source} · {e.payload.count} rows ·{" "}
+                          {money(BigInt(e.payload.total))} ·{" "}
+                          {e.payload.rejected.length} rejected
+                          <br />
+                          {e.payload.rejected.join(" / ")}
+                        </p>
+                      ),
+                  )}
+                </>
+              ) : view === "Planning" ? (
+                <form
+                  key={plans.map((e) => e.id).join()}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const f = new FormData(e.currentTarget);
+                    append(
+                      {
+                        kind: "plan",
+                        risk: String(f.get("risk")),
+                        assertion: String(f.get("assertion")),
+                        procedure: String(f.get("procedure")),
+                        materiality: String(f.get("materiality")),
+                        conclusion: String(f.get("conclusion")),
+                      },
+                      eng,
+                      plans.map((e) => e.id),
+                    );
+                  }}
+                >
+                  <h2>Engagement plan</h2>
+                  {plans.length > 1 && (
+                    <>
+                      Conflicting versions. Reconcile before saving.
+                      {plans.map((p) => (
+                        <pre key={p.id}>
+                          {JSON.stringify(p.payload, null, 2)}
+                        </pre>
+                      ))}
+                    </>
+                  )}
+                  {(
+                    [
+                      "risk",
+                      "assertion",
+                      "procedure",
+                      "materiality",
+                      "conclusion",
+                    ] as const
+                  ).map((k) => (
+                    <label key={k}>
+                      {k[0].toUpperCase() + k.slice(1)}
+                      <textarea
+                        name={k}
+                        defaultValue={plan?.kind === "plan" ? plan[k] : ""}
+                      />
+                    </label>
+                  ))}
+                  <button className="primary">Save plan</button>
+                </form>
+              ) : (
+                <>
+                  <h2>Audit history</h2>
+                  {ev
+                    .slice()
+                    .reverse()
+                    .map((e) => (
+                      <details key={e.id}>
+                        <summary>
+                          {e.payload.kind} · {e.by} ·{" "}
+                          {new Date(e.at).toLocaleString()}
+                        </summary>
+                        <pre>
+                          {JSON.stringify(
+                            e,
+                            (k, v) => (k === "data" ? undefined : v),
+                            2,
+                          )}
+                        </pre>
+                      </details>
+                    ))}
+                </>
+              )}
+            </div>
+          ))}
+      </main>
+      {modal && (
+        <Modal title={modal} close={() => M("")}>
+          {notice}
+          {modal === "Engagements" && (
+            <>
+              {all
+                ?.filter((e) => e.payload.kind === "eng")
+                .map((e) => (
+                  <button key={e.id} onClick={() => select(e.eng)}>
+                    {label(e)}
+                  </button>
+                ))}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const f = new FormData(e.currentTarget),
+                    id = uuid();
+                  run(async () => {
+                    await save([
+                      event(
+                        id,
+                        {
+                          kind: "eng",
+                          name: String(f.get("name")),
+                          period: String(f.get("period")),
+                        },
+                        id,
+                      ),
+                    ]);
+                    select(id);
+                  });
+                }}
+              >
+                <input name="name" required placeholder="Client name" />
+                <input required name="period" placeholder="Reporting period" />
+                <button className="primary">
+                  <Plus />
+                  Create engagement
+                </button>
+              </form>
+            </>
+          )}
+          {modal === "Import" && (
+            <>
+              {[
+                "CSV or XLSX transactions",
+                "PDF invoices",
+                "Restore .audit file",
+              ].map((s, i) => (
+                <label key={s}>
+                  {s}
+                  <input
+                    type="file"
+                    multiple={i === 1}
+                    accept={[".csv,.xlsx", ".pdf", ".audit"][i]}
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || []);
+                      e.target.value = "";
+                      if (!files.length) return;
+                      run(async () => {
+                        const f = files[0];
+                        if (i === 0) {
+                          const rows = await sheet(f);
+                          if (rows.length < 2) throw Error("Missing rows");
+                          A({
+                            rows,
+                            name: f.name,
+                            map:
+                              JSON.parse(
+                                localStorage.getItem(
+                                  "map" + JSON.stringify(rows[0]),
+                                ) || "null",
+                              ) ||
+                              columns.map((c) =>
+                                rows[0].findIndex(
+                                  (h) =>
+                                    h?.trim().toLowerCase() === c.toLowerCase(),
+                                ),
+                              ),
+                          });
+                          M("Map columns");
+                          return;
+                        }
+                        if (i === 1) {
+                          const items: Event[] = [];
+                          for (const file of files) {
+                            B("Reading " + file.name);
+                            const value = await extract(file);
+                            if (
+                              docs.some((d) => d.hash === value.hash) ||
+                              items.some(
+                                (e) =>
+                                  e.payload.kind === "doc" &&
+                                  e.payload.value.hash === value.hash,
+                              )
+                            )
+                              throw Error("Duplicate PDF: " + file.name);
+                            items.push(event(eng, { kind: "doc", value }));
+                          }
+                          await save(items);
+                          go("Documents");
+                        } else {
+                          const items = await restore(f);
+                          if (all?.some((e) => e.eng === items[0].eng))
+                            throw Error(
+                              "Engagement already exists. Restore in a fresh profile.",
+                            );
+                          await save(items);
+                          select(items[0].eng);
+                        }
+                        M("");
+                      });
+                    }}
+                  />
+                </label>
+              ))}
+              <p>
+                Use synthetic data only. Unlabelled totals default to AUD.
+                Scanned first pages use local OCR.
+              </p>
+            </>
+          )}
+          {modal === "Map columns" && input && (
+            <>
+              {columns.map((c, i) => (
+                <label key={c}>
+                  {c}
+                  <select
+                    value={input.map[i]}
+                    onChange={(e) =>
+                      A({
+                        ...input,
+                        map: input.map.map((n, j) =>
+                          i === j ? Number(e.target.value) : n,
+                        ),
+                      })
+                    }
+                  >
+                    <option value={-1}>Unmapped</option>
+                    {input.rows[0].map((h, j) => (
+                      <option key={j} value={j}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              <button
+                className="primary"
+                disabled={[0, 2, 3].some((i) => input.map[i] < 0)}
+                onClick={() =>
+                  run(async () => {
+                    const items = listing(
+                      eng,
+                      input.name,
+                      input.rows,
+                      input.map,
+                    );
+                    saveMap();
+                    await save(items);
+                    M("");
+                    go("Analytics");
+                  })
+                }
+              >
+                Import {input.rows.length - 1} records
+              </button>
+            </>
+          )}
+          {modal === "Export" && (
+            <>
+              <p>
+                Contains original evidence and audit history. Store these
+                unencrypted files securely.
+              </p>
+              {["Excel evidence pack", "Portable audit file"].map((s, i) => (
+                <button
+                  key={s}
+                  onClick={() =>
+                    run(async () => {
+                      await download(
+                        "Engagement-" + eng + (i ? ".audit" : ".zip"),
+                        await (i ? snapshot(ev) : workbook(ev)),
+                      );
+                      M("");
+                    })
+                  }
+                >
+                  {s}
+                </button>
+              ))}
+            </>
+          )}
+          {modal === "Settings" && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                localStorage.setItem(
+                  "profile",
+                  String(new FormData(e.currentTarget).get("name")),
+                );
+                M("");
+              }}
+            >
+              <label>
+                Local preparer name
+                <input name="name" required defaultValue={profile()} />
+              </label>
+              <p>
+                OpenAudit 0.1 · Evaluation build for synthetic data. This name
+                is self-declared. Local storage is unencrypted.{" "}
+                <a href="/third-party.txt" target="_blank" rel="noreferrer">
+                  Third-party notices
+                </a>
+              </p>
+              <button className="primary">Save</button>
+            </form>
+          )}
+          {modal === "Sync" && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget),
+                  id = String(f.get("id")),
+                  c = {
+                    url: String(f.get("url")),
+                    token: String(f.get("token")),
+                  };
+                run(async () => {
+                  await sync(id, c);
+                  if (!(await db.events.where({ eng: id }).count()))
+                    throw Error("Engagement not found");
+                  sessionStorage.setItem("sync" + id, JSON.stringify(c));
+                  R(version + 1);
+                  select(id);
+                }, "Synchronising…");
+              }}
+            >
+              <p>
+                Connect this engagement or enter a team engagement ID to
+                download it. Local changes and original PDFs upload
+                automatically while connected.
+              </p>
+              <label>
+                Firm server
+                <input
+                  type="url"
+                  name="url"
+                  required
+                  defaultValue={connect(eng)?.url || location.origin}
+                />
+              </label>
+              <label>
+                Engagement ID
+                <input name="id" required defaultValue={eng} />
+              </label>
+              <label>
+                Access token
+                <input type="password" name="token" required />
+              </label>
+              <button className="primary">Connect and sync</button>
+              {connect(eng) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sessionStorage.removeItem("sync" + eng);
+                    R(version + 1);
+                    M("");
+                  }}
+                >
+                  Disconnect
+                </button>
+              )}
+            </form>
+          )}
+          {modal === "Review" && row && (
+            <>
+              <b>
+                {row.supplier} · {row.invoice}
+              </b>
+              {ev
+                .filter((e) => e.target === row.id && e.payload.kind !== "row")
+                .map((e) => (
+                  <p key={e.id}>
+                    {e.by} · {e.payload.kind}
+                    <br />
+                    {"text" in e.payload
+                      ? e.payload.text
+                      : e.payload.kind === "decision"
+                        ? e.payload.value.reason
+                        : ""}
+                  </p>
+                ))}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const text = String(
+                    new FormData(e.currentTarget).get("note"),
+                  );
+                  append(
+                    (e.nativeEvent as SubmitEvent).submitter?.id === "approve"
+                      ? {
+                          kind: "review",
+                          text,
+                          revision: state(row.id).versions[0].id,
+                        }
+                      : { kind: "note", text },
+                    row.id,
+                  );
+                }}
+              >
+                <textarea
+                  name="note"
+                  placeholder="Comment or extent of review"
+                  required
+                />
+                <button>Add comment</button>
+                {state(row.id).decision &&
+                  status(row) !== "Reviewed" &&
+                  state(row.id).versions[0].by !== profile() && (
+                    <button className="primary" id="approve">
+                      Approve revision
+                    </button>
+                  )}
+              </form>
+            </>
+          )}
+        </Modal>
+      )}
+      {busy && (
+        <div className="busy" role="status">
+          {busy}
+        </div>
+      )}
+    </div>
+  );
+}
+function Inspect({
+  row,
+  docs,
+  info,
+  append,
+  notes,
+}: {
+  row: Row;
+  docs: Doc[];
+  ev: Event[];
+  info: ReturnType<ReturnType<typeof current>["state"]>;
+  append: (p: Event["payload"], target: string, parents: string[]) => unknown;
+  notes: () => void;
+}) {
+  const ranked = useMemo(
+    () =>
+      docs
+        .map((d) => ({ d, ...match(row, d) }))
+        .sort((a, b) => b.score - a.score),
+    [row, docs],
+  );
+  const [links, K] = useState(info.decision?.links || []),
+    [key, D] = useState(links[0]?.doc || ranked[0]?.d.id),
+    [reason, N] = useState(""),
+    [details, T] = useState(false);
+  const candidate = ranked.find((x) => x.d.id === key),
+    d = candidate?.d;
+  const [region, S] = useState<Box | undefined>(
+    links.length ? links[0].region : d?.region,
+  );
+  function choose(id: string) {
+    D(id);
+    const link = links.find((l) => l.doc === id);
+    S(link ? link.region : docs.find((d) => d.id === id)?.region);
+  }
+  const others = links.filter((x) => x.doc !== key);
+  const warning =
+    candidate?.warning ||
+    (ranked.length > 1 &&
+    candidate?.score === ranked[1].score &&
+    ranked[0].score === candidate.score
+      ? "Multiple candidates"
+      : "");
+  function decide(status: Decision["status"]) {
+    append(
+      {
+        kind: "decision",
+        value: {
+          status,
+          reason: reason || "Agreed to invoice",
+          links: d ? [...others, { doc: key, region }] : [],
+        },
+      },
+      row.id,
+      info.versions.map((v) => v.id),
+    );
+  }
+  return (
+    <>
+      <div className="heading">
+        <h2>Evidence</h2>
+        <button title="Review and comments" onClick={notes}>
+          <MessageSquare />
+          Review
+        </button>
+      </div>
+      {candidate && d ? (
+        <>
+          <div className="choices">
+            <select
+              aria-label="Choose document"
+              value={key}
+              onChange={(e) => choose(e.target.value)}
+            >
+              {ranked.map(({ d, score }) => (
+                <option key={d.id} value={d.id}>
+                  {d.name} · {score}/100
+                </option>
+              ))}
+            </select>
+            <button
+              title="Keep this invoice linked while adding others"
+              aria-pressed={links.some((l) => l.doc === key)}
+              onClick={() =>
+                K(
+                  links.some((l) => l.doc === key)
+                    ? others
+                    : [...links, { doc: key, region }],
+                )
+              }
+            >
+              <Link2 />
+              {links.length || "Pin"}
+            </button>
+          </div>
+          <Viewer
+            key={key}
+            doc={d}
+            region={region}
+            set={(b) => {
+              S(b);
+              if (links.some((l) => l.doc === key))
+                K([...others, { doc: key, region: b }]);
+            }}
+          />
+          <button className="score" onClick={() => T(!details)}>
+            <strong>{candidate.score}/100</strong>
+            {warning ||
+              (candidate.score >= 90
+                ? "Strong suggestion"
+                : candidate.score >= 65
+                  ? "Possible match"
+                  : "Check evidence")}
+            <span className="grow" />
+            <ChevronDown />
+          </button>
+          {details && (
+            <p>
+              {candidate.checks
+                .map(
+                  ([name, ok, w]) => (ok ? "✓ " : "✗ ") + name + " (" + w + ")",
+                )
+                .join(" · ")}
+              <br />
+              {d.supplier} · {d.invoice} · {d.date} · {d.currency}{" "}
+              {d.currency && money(d.cents)}
+              <br />
+              Pinned invoices and the current PDF will be saved.
+            </p>
+          )}
+        </>
+      ) : (
+        <div className="empty">Import invoice PDFs to compare evidence.</div>
+      )}
+      {info.versions.length > 1 && (
+        <div className="conflict">
+          Reconcile both decisions before saving.
+          {info.versions.map((e) => (
+            <details key={e.id}>
+              <summary>{e.by}</summary>
+              <pre>{JSON.stringify(e.payload, null, 2)}</pre>
+            </details>
+          ))}
+        </div>
+      )}
+      <input
+        placeholder={info.decision?.reason || "Decision note"}
+        aria-label="Decision note"
+        value={reason}
+        onChange={(e) => N(e.target.value)}
+      />
+      <footer>
+        <button disabled={!reason.trim()} onClick={() => decide("Exception")}>
+          <TriangleAlert />
+          Flag
+        </button>
+        <button
+          disabled={!reason.trim() || !d}
+          onClick={() => decide("Rejected")}
+        >
+          Reject
+        </button>
+        <span className="grow" />
+        <button
+          className="primary"
+          disabled={
+            !d ||
+            !!(
+              (warning ||
+                info.versions.length > 1 ||
+                others.length ||
+                candidate!.score < 90) &&
+              !reason.trim()
+            )
+          }
+          onClick={() => decide("Matched")}
+        >
+          <Check />
+          {info.decision ? "Update match" : "Accept match"}
+        </button>
+      </footer>
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

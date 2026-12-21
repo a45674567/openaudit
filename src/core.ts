@@ -1,0 +1,211 @@
+import { z } from "zod";
+const id = z.uuid(),
+  str = z.string().max(10000),
+  num = z.number().int().safe();
+const box = z
+  .object({
+    page: num.min(1),
+    x: z.number().min(0),
+    y: z.number().min(0),
+    w: z.number().positive(),
+    h: z.number().positive(),
+  })
+  .refine((b) => b.x + b.w <= 1.00001 && b.y + b.h <= 1.00001);
+export type Box = z.infer<typeof box>;
+const fields = {
+  supplier: str,
+  invoice: str,
+  date: str,
+  cents: num,
+  currency: str,
+};
+const row = z.object({ ...fields, description: str, source: str, line: num });
+const doc = z.object({
+  ...fields,
+  name: str,
+  abn: str,
+  gst: str,
+  hash: z.string().regex(/^[a-f0-9]{64}$/),
+  data: z.string().max(28000000),
+  region: box.optional(),
+  engine: str,
+});
+const decision = z.object({
+  status: z.enum(["Matched", "Exception", "Rejected"]),
+  links: z.array(z.object({ doc: id, region: box.optional() })),
+  reason: str,
+});
+export const eventSchema = z.object({
+  id,
+  eng: id,
+  at: z.iso.datetime(),
+  by: str,
+  target: id,
+  parents: z.array(id),
+  payload: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("eng"), name: str, period: str }),
+    z.object({ kind: z.literal("row"), value: row }),
+    z.object({ kind: z.literal("doc"), value: doc }),
+    z.object({ kind: z.literal("decision"), value: decision }),
+    z.object({ kind: z.literal("note"), text: str }),
+    z.object({ kind: z.literal("review"), revision: id, text: str }),
+    z.object({
+      kind: z.literal("batch"),
+      source: str,
+      count: num,
+      total: str,
+      rejected: z.array(str),
+    }),
+    z.object({
+      kind: z.literal("plan"),
+      risk: str,
+      assertion: str,
+      procedure: str,
+      materiality: str,
+      conclusion: str,
+    }),
+  ]),
+});
+export type Event = z.infer<typeof eventSchema>;
+export type Row = z.infer<typeof row> & { id: string };
+export type Doc = z.infer<typeof doc> & { id: string };
+export type Decision = z.infer<typeof decision>;
+export const uuid = () => crypto.randomUUID();
+export function event(
+  eng: string,
+  payload: Event["payload"],
+  target: string = uuid(),
+  parents: string[] = [],
+  by = localStorage.getItem("profile") || "Local auditor",
+): Event {
+  return eventSchema.parse({
+    eng,
+    payload,
+    target,
+    parents,
+    by,
+    id: uuid(),
+    at: new Date().toISOString(),
+  });
+}
+export function current(events: Event[]) {
+  const rows: Row[] = [],
+    docs: Doc[] = [],
+    heads = new Map<string, Event[]>(),
+    approved = new Set<string>(),
+    superseded = new Set(
+      events.flatMap((e) =>
+        e.payload.kind === "plan" || e.payload.kind === "decision"
+          ? e.parents.map((id) => e.target + id)
+          : [],
+      ),
+    );
+  for (const e of events) {
+    const p = e.payload;
+    if (p.kind === "row") rows.push({ ...p.value, id: e.target });
+    if (p.kind === "doc") docs.push({ ...p.value, id: e.target });
+    if (p.kind === "review") approved.add(p.revision);
+    if (
+      (p.kind === "decision" || p.kind === "plan") &&
+      !superseded.has(e.target + e.id)
+    )
+      heads.set(e.target, [...(heads.get(e.target) || []), e]);
+  }
+  function state(id: string) {
+    const versions = heads.get(id) || [],
+      one = versions.length === 1 ? versions[0] : undefined;
+    const decision =
+      one?.payload.kind === "decision" ? one.payload.value : undefined;
+    return {
+      versions,
+      decision,
+      status:
+        versions.length > 1
+          ? "Conflict"
+          : one && approved.has(one.id)
+            ? "Reviewed"
+            : decision?.status || "Pending",
+    };
+  }
+  rows.sort((a, b) => a.source.localeCompare(b.source) || a.line - b.line);
+  return { rows, docs, state, heads };
+}
+export function amount(v: unknown) {
+  let s = String(v ?? "")
+    .trim()
+    .replace(/^\((.*)\)$/, "-$1")
+    .replace(/^(-?)\$\s*/, "$1");
+  if (!/^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(s))
+    throw Error("Invalid amount");
+  const [whole, frac = ""] = s.replaceAll(",", "").replace("-", "").split(".");
+  const n = Number(whole + frac.padEnd(2, "0")) * (s.startsWith("-") ? -1 : 1);
+  if (!Number.isSafeInteger(n)) throw Error("Amount too large");
+  return n;
+}
+export function decimal(n: number | bigint) {
+  const v = BigInt(n),
+    s = (v < 0n ? -v : v).toString().padStart(3, "0");
+  return (v < 0n ? "-" : "") + s.slice(0, -2) + "." + s.slice(-2);
+}
+export const money = (n: number | bigint) =>
+  decimal(n)
+    .replace(/\B(?=(\d{3})+\.)/g, ",")
+    .replace(/^(\-?)/, "$1$");
+export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+export function match(r: Row, d: Doc) {
+  const same = (a: string, b: string) => !!norm(a) && norm(a) === norm(b);
+  const checks: [string, boolean, number][] = [
+    ["Invoice number", same(r.invoice, d.invoice), 35],
+    [
+      "Amount",
+      r.cents === d.cents && r.currency === d.currency && !!d.currency,
+      30,
+    ],
+    ["Supplier", same(r.supplier, d.supplier), 20],
+    ["Date", !!r.date && r.date === d.date, 10],
+    [
+      "Description",
+      !!norm(d.supplier) && norm(r.description).includes(norm(d.supplier)),
+      5,
+    ],
+  ];
+  const score = checks.reduce((s, [, ok, w]) => s + (ok ? w : 0), 0);
+  return {
+    score,
+    checks,
+    warning:
+      r.currency !== d.currency
+        ? "Check currency or missing total"
+        : r.cents !== d.cents
+          ? "Amount differs"
+          : r.invoice && d.invoice && !checks[0][1]
+            ? "Invoice differs"
+            : "",
+  };
+}
+export function analyse(rows: Row[]) {
+  const seen = new Map<string, number>();
+  const key = (r: Row) =>
+    JSON.stringify([norm(r.supplier), norm(r.invoice), r.currency, r.cents]);
+  for (const r of rows) seen.set(key(r), (seen.get(key(r)) || 0) + 1);
+  return rows.map((r) => ({
+    r,
+    flags: [
+      norm(r.invoice) && seen.get(key(r))! > 1 ? "Duplicate" : "",
+      r.date && [0, 6].includes(new Date(r.date).getUTCDay()) ? "Weekend" : "",
+      r.cents && r.cents % 100000 === 0 ? "Round amount" : "",
+      r.cents < 0 ? "Credit" : "",
+    ].filter(Boolean),
+  }));
+}
+export function date(s: string) {
+  const m = s.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/);
+  const v = m
+    ? [m[3], m[2].padStart(2, "0"), m[1].padStart(2, "0")].join("-")
+    : s;
+  return /^\d{4}-\d\d-\d\d$/.test(v) &&
+    !isNaN(Date.parse(v)) &&
+    new Date(v).toISOString().startsWith(v)
+    ? v
+    : "";
+}

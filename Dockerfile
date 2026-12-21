@@ -1,0 +1,17 @@
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+FROM node:24-bookworm-slim
+WORKDIR /app
+COPY --from=build /app/dist dist/
+COPY --from=build /app/node_modules/zod node_modules/zod/
+COPY src/core.ts src/core.ts
+COPY server.mjs ./
+RUN mkdir /data && chown node /data
+USER node
+ENV HOST=0.0.0.0 AUDIT_DB=/data/audit.sqlite
+EXPOSE 4173
+CMD ["node","server.mjs"]

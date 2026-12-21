@@ -1,0 +1,137 @@
+import { useEffect, useState, useRef } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  Scan,
+  FileText,
+} from "lucide-react";
+import { type Box, type Doc } from "./core";
+import { render } from "./pdf";
+export function Viewer({
+  doc,
+  region,
+  set,
+}: {
+  doc: Doc;
+  region?: Box;
+  set: (b?: Box) => void;
+}) {
+  const [page, P] = useState(region?.page || 1),
+    [count, C] = useState(1),
+    [scale, S] = useState(100),
+    [err, E] = useState("");
+  const host = useRef<HTMLDivElement>(null),
+    start = useRef<number[]>([]);
+  useEffect(() => {
+    let valid = true;
+    E("");
+    host.current!.replaceChildren();
+    render(doc.data, page)
+      .then(({ canvas, count }) => {
+        if (valid) {
+          host.current!.replaceChildren(canvas);
+          C(count);
+        }
+      })
+      .catch((e) => E(String(e)));
+    return () => {
+      valid = false;
+    };
+  }, [page, doc]);
+  function point(e: React.PointerEvent) {
+    const r = e.currentTarget.getBoundingClientRect(),
+      unit = (n: number) => Math.min(1, Math.max(n, 0));
+    return [
+      unit((e.clientX - r.x) / r.width),
+      unit((e.clientY - r.y) / r.height),
+    ];
+  }
+  return (
+    <>
+      <div className="tools">
+        <FileText size={17} />
+        <strong>{doc.name}</strong>
+        <div className="grow" />
+        <button
+          aria-label="Previous page"
+          disabled={page === 1}
+          onClick={() => P(page - 1)}
+        >
+          <ChevronLeft />
+        </button>
+        {page} / {count}
+        <button
+          aria-label="Next page"
+          disabled={page >= count}
+          onClick={() => P(page + 1)}
+        >
+          <ChevronRight />
+        </button>
+        <i />
+        <button
+          aria-label="Zoom out"
+          onClick={() => S(Math.max(50, scale - 25))}
+        >
+          <Minus />
+        </button>
+        <button title="Reset zoom" onClick={() => S(100)}>
+          {scale}%
+        </button>
+        <button
+          aria-label="Zoom in"
+          onClick={() => S(Math.min(300, scale + 25))}
+        >
+          <Plus />
+        </button>
+      </div>
+      <div className="paper">
+        {err}
+        <div
+          style={{
+            width: scale + "%",
+            maxWidth: scale * 5.6,
+            position: "relative",
+            margin: "auto",
+            touchAction: "none",
+            cursor: "crosshair",
+          }}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            start.current = point(e);
+          }}
+          onPointerMove={(e) => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+            const [a, b] = start.current,
+              [x, y] = point(e),
+              w = Math.abs(a - x),
+              h = Math.abs(b - y);
+            if (w * h > 0.00001)
+              set({ x: Math.min(a, x), y: Math.min(b, y), w, h, page });
+          }}
+        >
+          <div ref={host} />
+          {region?.page === page && (
+            <mark
+              style={{
+                left: region.x * 100 + "%",
+                top: region.y * 100 + "%",
+                width: region.w * 100 + "%",
+                height: region.h * 100 + "%",
+              }}
+            />
+          )}
+        </div>
+      </div>
+      <div className="hint">
+        <Scan size={15} />
+        {region
+          ? "Highlighted on page " + region.page
+          : "Drag on the invoice to highlight evidence"}
+        <span className="grow" />
+        {region && <button onClick={() => set()}>Clear</button>}
+      </div>
+    </>
+  );
+}
