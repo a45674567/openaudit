@@ -654,6 +654,7 @@ export function Completion({ events, append }: Props) {
     balances,
     leads,
     misstatements,
+    estimates,
     reporting,
     closing,
     requests,
@@ -667,6 +668,19 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {!!estimates.cases.length && (
+        <section className="group">
+          <h3>Accounting estimates · ASA 540</h3>
+          {estimates.cases.map((c) => (
+            <p key={c.target}>
+              {c.versions[0].p.title} · {c.status}
+              {c.status !== "Conflict" &&
+                c.status !== "Retired" &&
+                " · " + c.versions[0].p.conclusion}
+            </p>
+          ))}
+        </section>
+      )}
       {!!reporting.group.length && (
         <section className="group">
           <h3>Reporting · {reporting.status}</h3>

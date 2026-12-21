@@ -1,3 +1,4 @@
+import { estimateData } from "./estimate-fixture.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
@@ -362,4 +363,39 @@ test("portable validator rejects mismatched reports, missing sources, altered am
     ),
     /requires format 1.8/,
   );
+});
+
+test("a report pins the complete reviewed estimate set including retired estimates", async () => {
+  const { eng, log, report, p, review, paper } = await fixture();
+  const base = [...log, report, review(report)];
+  const data = estimateData(paper.id);
+  const estimate = event(eng, data, uuid(), [], "Alex");
+  const current = [...base, estimate, review(estimate)];
+  const status = (events: Event[]) => readiness(events).reporting.status;
+  assert.equal(status(current), "Reassess");
+  const linked = event(
+    eng,
+    { ...p, estimates: [estimate.id] },
+    report.target,
+    [report.id],
+    "Alex",
+  );
+  const reviewed = await copy([...current, linked, review(linked)]);
+  assert.equal(status(reviewed), "Reviewed");
+  const retired = event(
+    eng,
+    { ...data, paper: null, retirement: "Duplicate" },
+    estimate.target,
+    [estimate.id],
+    "Alex",
+  );
+  assert.equal(status([...reviewed, retired, review(retired)]), "Reassess");
+  assert.equal(
+    status([...reviewed, event(eng, data, uuid(), [], "Alex")]),
+    "Reassess",
+  );
+  for (const ids of [[paper.id], [estimate.id, estimate.id], [uuid()]])
+    await assert.rejects(
+      copy([...current, { ...linked, payload: { ...p, estimates: ids } }]),
+    );
 });

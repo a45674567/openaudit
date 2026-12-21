@@ -1,3 +1,4 @@
+import { estimateState, matchesEstimates } from "./estimates.ts";
 import { closingStatus } from "./closing.ts";
 import { confirmations } from "./confirmations.ts";
 import { registerStatus, exposureOf, adjusted } from "./misstatements.ts";
@@ -186,6 +187,11 @@ export function readiness(events: Event[]) {
     totals,
     adjustedBalances,
   };
+  const estimates = estimateState(groups, byId, heads, approved, invalid);
+  if (estimates.blocked)
+    issues.push(
+      "Resolve and independently review accounting estimates and retirements.",
+    );
   const reports = groups.find((g) => g[0].payload.kind === "report") ?? [];
   function reportStatus() {
     if (!reports.length) return "Not started";
@@ -194,6 +200,8 @@ export function readiness(events: Event[]) {
       p = e.payload;
     if (p.kind !== "report" || !p.ready) return "Draft";
     if (
+      estimates.blocked ||
+      !matchesEstimates(p.estimates, estimates.ids) ||
       !leads.some((l) => l.status === "Reviewed" && l.group[0].id === p.lead) ||
       (register.length
         ? status !== "Reviewed" || register[0].id !== p.register
@@ -239,8 +247,11 @@ export function readiness(events: Event[]) {
     );
   if (!papers.length || reviewed !== papers.length)
     issues.push("Complete and independently review each workpaper.");
-  if (thresholds.length !== 1 || !approved.has(thresholds[0].id))
-    issues.push("Set and review materiality.");
+  const reviewedThreshold =
+    thresholds.length === 1 && approved.has(thresholds[0].id)
+      ? thresholds[0]
+      : undefined;
+  if (!reviewedThreshold) issues.push("Set and review materiality.");
   if (groups.some((g) => g.length > 1))
     issues.push("Resolve conflicting revisions.");
   if (outstanding)
@@ -277,6 +288,7 @@ export function readiness(events: Event[]) {
           e.payload.basis.every((v, i) => v === basis[i]),
       );
   return {
+    estimates,
     reporting,
     closing,
     requests,
@@ -288,6 +300,7 @@ export function readiness(events: Event[]) {
     balances,
     papers,
     thresholds,
+    reviewedThreshold,
     issues,
     invalid,
     reviewed,

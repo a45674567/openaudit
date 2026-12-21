@@ -1,10 +1,10 @@
-# OpenAudit 0.11 · Evidence Workbench
+# OpenAudit 0.12 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. It uses GNOME-inspired controls in React and a Tauri desktop shell. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.11 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.12 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -131,11 +131,23 @@ Choose **Finalisation** to assess both areas in a single revision. The shared da
 
 The Excel pack includes **Finalisation**, **Cash forecast** and **Subsequent events** sheets. The portable file retains the revision history. Sync automatically exchanges saved revisions with a configured firm server. If edits conflict, compare both assessments and reconcile them explicitly.
 
+## Test accounting estimates and fair values
+
+Use **Estimates** to document individual AUD measurements and compare the assumptions across estimates. This optional workflow supports selected procedures under [ASA 540](https://standards.auasb.gov.au/node/1020). Check the applicable standard and financial reporting framework. The form cannot assess the sufficiency of evidence, determine the correct fair value hierarchy or establish compliance.
+
+1. Submit a supporting workpaper, for example using the ASA 540 template. Create an estimate and link the exact revision. Record the measurement date, management’s recorded amount, method, assumptions, source reliability, contradictory evidence, risk assessment and any need for a specialist.
+2. Enter an independent **Point** or **Range**, or choose **Discounted cash flow** to calculate a point. For a range, support every amount between the inclusive bounds. The signed difference is recorded less the nearest supported amount, zero inside the range. Explain how the evidence supports the conclusion, including any difference from an independent point.
+3. For discounted cash flows, enter up to 50 signed annual AUD amounts, one per line. Assume year-end receipts and payments starting one year from measurement. Include any terminal proceeds in the final line. Enter the annual rate as a percentage and a positive shift in percentage points, both to two decimal places. All three rates must lie between 0% and 100%. For example, $110 in year one at 10% gives $100 today. Shifting the rate by 2.5 points gives $102.33 at 7.5% and $97.78 at 12.5%. These sensitivities alone cannot establish a supported range.
+4. Document uncertainty and disclosures. Pair a previous estimate with the actual outcome, or explain why no comparison is available. The directional review flags when the current difference and the prior estimate less outcome have the same nonzero sign. Revisit the circumstances at the original measurement date. Assess possible bias, other estimates and reporting implications separately. Record any identified misstatement in **Misstatements**. The app never posts an adjustment from this calculation.
+5. Obtain separate review of the workpaper and estimate. Changed supporting evidence requires reassessment. A retirement needs a reason and review. Conflicting edits remain available for comparison until a preparer saves a revision based on both. Changes also reopen a submitted report. In **Reporting → Revise report → Statements**, refresh sources, reconsider disclosures and the opinion, and submit for fresh review.
+
+The Excel evidence pack includes current revisions, workpaper links, judgements, annual flows and sensitivity scenarios. Follow the revision IDs to the report and review history. Keep the portable file for earlier revisions and conflicting branches.
+
 ## Financial statements and draft reporting
 
 **Reporting** is an optional workbench for synthetic, single-entity AUD examples under a fair presentation framework. It generates comparative statement extracts and selected report sections. Management retains responsibility for financial statement preparation. Evaluate independence and any restrictions on providing non-audit services before considering a real workflow.
 
-1. Reconcile a pre-closing trial balance in Analytics. Review the trial balance and comparative lead schedule. Finish review of the misstatement register and Finalisation if started. A draft can be saved before those steps. Choose the reviewed lead schedule in **Reporting → Statements**.
+1. Reconcile a pre-closing trial balance in Analytics. Review the trial balance and comparative lead schedule. Finish review of estimates, the misstatement register and Finalisation if started. A draft can be saved before those steps. Choose the reviewed lead schedule in **Reporting → Statements**.
 2. Classify every caption. Split captions in Lead schedules first if accounts need different classifications. Apply the same classification to both periods. Reviewed correcting journals for this trial balance flow through once. Already reflected and uncorrected entries do not change the balances. Revenue, other comprehensive income, liabilities and equity display with their credit signs reversed. Expenses and assets are debit-positive. The current result flows into closing equity. Use comparatives on the same pre-closing basis to avoid counting earnings twice.
 3. Enter signed operating, investing, financing and exchange movements and net owner transactions in each period, plus opening cash and equity for the comparative period. Enter explicit zeros. Use supporting records to establish classifications and document the tie-out. The current opening balances come from prior closing amounts. Both periods must reconcile exactly. If linked forecast opening cash differs from closing cash, revise Finalisation or explain the difference.
 4. Review **Disclosures**. Each topic needs a finding and a source reference, assessment or explanation for non-applicability. The eight starter topics do not exhaust reporting framework requirements. Assess deficiencies individually and together, and record misstatements separately.
@@ -145,7 +157,7 @@ The Excel pack includes **Finalisation**, **Cash forecast** and **Subsequent eve
 
 The Excel pack includes Reporting, Statement mapping, Financial statements, Disclosure checks and Draft report. The portable file retains revision history. Starting a reporting draft activates the reporting check in Completion. Reconcile competing drafts explicitly and obtain fresh review of the merged revision.
 
-**Upgrade firm servers and all replicas to 0.11 before sharing reporting records.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Engagements with reporting history export as format 1.8. Other engagements use 1.7 for finalisation, 1.6 for confirmation records or PDFs, 1.5 for misstatement registers, 1.4 for lead schedules, 1.3 for risk history, 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
+**Upgrade firm servers and all replicas to 0.12 before sharing estimates.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Engagements with estimate history export as format 1.9. Reporting history without estimates uses 1.8. Other engagements use 1.7 for finalisation, 1.6 for confirmation records or PDFs, 1.5 for misstatement registers, 1.4 for lead schedules, 1.3 for risk history, 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
 
 ## Firm server evaluation
 
@@ -164,7 +176,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.11 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.12 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -183,11 +195,12 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - To run the reporting walkthrough against the built server, use `OPENAUDIT_TEST_REGISTER=example.audit python test/leads.py` with an unused output path, then `python test/reporting.py example.audit`. The replica test also checks concurrent report drafts.
+- Run `python test/estimates.py` with Playwright, Chromium, openpyxl and the built server to check offline sensitivity, range validation, reviews, Excel, restore and stale workpaper handling.
 - Run `python test/closing.py` with Playwright, Chromium, openpyxl and the built server to check offline forecasts, post-issue facts, workpaper links, review and exports. The replica test covers concurrent first drafts.
 - Run `python test/confirmations.py` with the built server, Chromium, Playwright, openpyxl and reportlab to check offline requests, reply pages, reconciliation, review, Excel export and portable restore. The portal test covers reused client uploads. The replica test covers conflicting dispatch records.
 - Run `python test/leads.py` with the built server running to check offline mapping, movement flags, correcting journals, materiality, adjusted balances, independent review, Excel and portable exports and changed links. The two-replica test also covers concurrent schedule and register drafts.
 - Run `python test/risk.py` against the production build for offline risk assessment, linked workpapers, review, Excel export, portable restore and reassessment. Run `python test/replicas.py` to exercise concurrent offline risk edits and reconciliation across two browsers.
-- Run `python test/projections.py` to compare 128 projections against independent rational arithmetic. Run `python test/sampling.py` against the built server to check draft, review, export, restore and retirement.
+- Run `python test/projections.py` to compare 128 projections and 250 present values against independent rational arithmetic. Run `python test/sampling.py` against the built server to check draft, review, export, restore and retirement.
 - Run `python test/balance.py` against the production build for offline reconciliation, review, Excel export and the Python-to-Node format round trip. The two-replica check also covers concurrent trial balances.
 - Browser scenarios also cover workpapers and the vault (test/engagement.py), DuckDB (test/ledger.py), client uploads (test/portal.py, requires reportlab and port 4189) and evidence search (test/research.py, simulated Ollama responses).
 - This evaluation build has no ASA compliance certification. Sampling and methodology require independent validation. Review documentation and evidence with a qualified auditor using applicable [AUASB standards](https://standards.auasb.gov.au/).

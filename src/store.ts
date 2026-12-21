@@ -295,7 +295,7 @@ export async function sync(eng: string, c: Connection) {
       ? 4
       : e.payload.kind === "report"
         ? 3
-        : ["lead", "register", "confirmation", "closing"].includes(
+        : ["lead", "register", "confirmation", "closing", "estimate"].includes(
               e.payload.kind,
             )
           ? 2

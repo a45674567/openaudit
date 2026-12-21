@@ -80,6 +80,15 @@ const record = z.object({
   balance: ref,
   register: ref,
   closing: ref,
+  estimates: z
+    .array(z.uuid())
+    .min(1)
+    .max(10000)
+    .refine(
+      (ids) => ids.every((id, i) => !i || id > ids[i - 1]),
+      "Use unique sorted estimate revisions.",
+    )
+    .optional(),
   mapping: z
     .array(
       z.object({
@@ -126,9 +135,13 @@ export function reportTarget(eng: string) {
   return (parseInt(eng[0], 16) ^ 4).toString(16) + eng.slice(1);
 }
 export function reportRefs(p: Report) {
-  return [p.lead, p.balance, p.register, p.closing].filter(
-    (v): v is string => !!v,
-  );
+  return [
+    p.lead,
+    p.balance,
+    p.register,
+    p.closing,
+    ...(p.estimates ?? []),
+  ].filter((v): v is string => !!v);
 }
 export function opinionGuide(
   p: Pick<Report, "matter" | "pervasive">,
@@ -445,6 +458,17 @@ export function validateReport(e: Event, byId: Map<string, Event>) {
   const p = e.payload;
   if (p.kind !== "report" || e.target !== reportTarget(e.eng))
     throw Error("Invalid reporting target");
+  const targets = new Set<string>();
+  for (const id of p.estimates ?? []) {
+    const v = byId.get(id);
+    if (
+      v?.payload.kind !== "estimate" ||
+      !v.payload.ready ||
+      targets.has(v.target)
+    )
+      throw Error("Invalid report estimate reference");
+    targets.add(v.target);
+  }
   if (!p.lead && !reportRefs(p).length && !p.ready) return;
   const src = reportSources(p, byId);
   if (!src) throw Error("Invalid reporting sources");

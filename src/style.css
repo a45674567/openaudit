@@ -1364,3 +1364,72 @@ select[name="response"] {
     width: 35%;
   }
 }
+.estimates {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.estimates .heading,
+.estimates .doc {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.estimates .group :is(h2, h3, p) {
+  margin-block: 8px;
+}
+.estimates label {
+  margin: 12px 0;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.estimates small {
+  display: block;
+  color: var(--dim);
+  line-height: 1.55;
+  font-weight: 400;
+}
+.estimates .riskGrid label {
+  margin-block: 6px;
+}
+.estimates .flowInput {
+  font-family: monospace;
+  min-height: 112px;
+}
+.estimateResult {
+  background: var(--sub);
+  padding: 14px;
+  border-radius: 12px;
+  margin: 16px 0;
+}
+.estimateResult strong {
+  font-size: 1.15rem;
+}
+.estimateResult table {
+  width: 100%;
+  text-align: right;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 12px 0;
+  table-layout: fixed;
+}
+.estimateResult :is(td, th) {
+  padding: 9px 5px;
+  border-bottom: 1px solid var(--line);
+}
+.estimateResult :is(td, th):first-child {
+  text-align: left;
+}
+.estimateResult .baseRate {
+  background: var(--active);
+  font-weight: 650;
+}
+.estimates .direction {
+  color: light-dark(#993500, #ffaf7a);
+  font-weight: 600;
+}
+@media (max-width: 660px) {
+  .estimates .group,
+  .estimates .empty,
+  .estimateResult {
+    padding: 12px;
+  }
+}

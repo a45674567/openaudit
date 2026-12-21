@@ -1,3 +1,4 @@
+import { estimateData } from "./estimate-fixture.ts";
 import { reportData } from "./report-fixture.ts";
 import { reportTarget } from "../src/reporting.ts";
 import { assessment } from "./closing-fixture.ts";
@@ -394,6 +395,56 @@ test(
         403,
       );
       assert.equal((await send(0, [fixture.review(report)])).status, 200);
+      const estimate = event(
+        eng,
+        estimateData(fixture.paper.id),
+        uuid(),
+        [],
+        "Alice",
+      );
+      assert.equal((await send(0, [estimate])).status, 403);
+      for (const patch of [
+        { paper: other },
+        { paper: fixture.risk.id },
+        { rate: 100 },
+        { flows: ["NaN"] },
+        { conclusion: "Undecided" },
+      ])
+        assert.equal(
+          (
+            await send(1, [
+              {
+                ...estimate,
+                payload: { ...estimateData(fixture.paper.id), ...patch },
+              } as Event,
+            ])
+          ).status,
+          400,
+        );
+      assert.equal((await send(1, [estimate])).status, 200);
+      assert.equal((await send(1, [fixture.review(estimate)])).status, 403);
+      assert.equal(
+        (await send(0, [fixture.review(estimate, "Alice")])).status,
+        403,
+      );
+      assert.equal((await send(0, [fixture.review(estimate)])).status, 200);
+      const revised = event(
+        eng,
+        { ...draft, estimates: [estimate.id] },
+        report.target,
+        [report.id],
+        "Alice",
+      );
+      for (const id of [other, fixture.paper.id])
+        assert.equal(
+          (
+            await send(1, [
+              { ...revised, payload: { ...draft, estimates: [id] } },
+            ])
+          ).status,
+          400,
+        );
+      assert.equal((await send(1, [revised])).status, 200);
     } finally {
       proc.kill();
     }

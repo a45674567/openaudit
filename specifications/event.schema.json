@@ -786,6 +786,16 @@
                 }
               ]
             },
+            "estimates": {
+              "minItems": 1,
+              "maxItems": 10000,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
             "mapping": {
               "maxItems": 10000,
               "type": "array",
@@ -1170,6 +1180,255 @@
             "eligibility",
             "management",
             "auditor"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "estimate"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "date": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "level": {
+              "type": "string",
+              "enum": [
+                "Not applicable",
+                "Level 1",
+                "Level 2",
+                "Level 3"
+              ]
+            },
+            "recorded": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "method": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "assumptions": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "data": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "risk": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "approach": {
+              "type": "string",
+              "enum": [
+                "Point",
+                "Range",
+                "Discounted cash flow"
+              ]
+            },
+            "point": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lower": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "upper": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "flows": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(0|-?[1-9]\\d{0,37})$"
+              }
+            },
+            "rate": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "shift": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "support": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "uncertainty": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "disclosures": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "prior": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "outcome": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "retrospective": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "bias": {
+              "type": "string",
+              "enum": [
+                "Unassessed",
+                "No indicator",
+                "Possible bias"
+              ]
+            },
+            "biasReview": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "conclusion": {
+              "type": "string",
+              "enum": [
+                "Undecided",
+                "Reasonable",
+                "Misstated",
+                "Insufficient evidence"
+              ]
+            },
+            "response": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "paper": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ready": {
+              "type": "boolean"
+            },
+            "retirement": {
+              "type": "string",
+              "maxLength": 5000
+            }
+          },
+          "required": [
+            "kind",
+            "title",
+            "date",
+            "level",
+            "recorded",
+            "method",
+            "assumptions",
+            "data",
+            "risk",
+            "approach",
+            "point",
+            "lower",
+            "upper",
+            "flows",
+            "rate",
+            "shift",
+            "support",
+            "uncertainty",
+            "disclosures",
+            "prior",
+            "outcome",
+            "retrospective",
+            "bias",
+            "biasReview",
+            "conclusion",
+            "response",
+            "paper",
+            "ready",
+            "retirement"
           ],
           "additionalProperties": false
         },

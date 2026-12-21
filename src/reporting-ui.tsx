@@ -1,3 +1,4 @@
+import { matchesEstimates } from "./estimates";
 import { useState } from "react";
 import { Download, ScrollText } from "lucide-react";
 import { decimal, money, type Event } from "./core";
@@ -86,6 +87,7 @@ function attach(p: Report, id: string, a: Audit) {
       lead: null,
       balance: null,
       register: null,
+      estimates: undefined,
       closing: null,
       mapping: [],
     };
@@ -108,6 +110,7 @@ function attach(p: Report, id: string, a: Audit) {
     lead: schedule.id,
     balance: lead.balance,
     register,
+    estimates: a.estimates.ids.length ? a.estimates.ids : undefined,
     closing: closing?.id ?? null,
     mapping,
     periodEnd: c?.periodEnd ?? p.periodEnd,
@@ -238,12 +241,15 @@ function ReportPanel({
   const expected = attach(p, p.lead ?? "", a);
   const stale =
     p.lead &&
-    (expected.lead !== p.lead ||
+    (!matchesEstimates(p.estimates, a.estimates.ids) ||
+      expected.lead !== p.lead ||
       expected.register !== p.register ||
       expected.closing !== p.closing);
-  const blocked = [a.misstatements.status, a.closing.status].some(
-    (v) => !["Not started", "Reviewed"].includes(v),
-  );
+  const blocked =
+    a.estimates.blocked ||
+    [a.misstatements.status, a.closing.status].some(
+      (v) => !["Not started", "Reviewed"].includes(v),
+    );
   const src = reportSources(p, byId);
   const figures = src ? mappedFigures(p, src) : [];
   const sourceName = (id: string | null) => {
@@ -275,7 +281,7 @@ function ReportPanel({
       );
     if (ready && blocked)
       throw Error(
-        "Complete review of the register and finalisation before submitting.",
+        "Review the estimates, register and finalisation before submitting.",
       );
     const result = reportSchema.safeParse({ ...candidate, ready });
     if (!result.success) throw Error(result.error.issues[0].message);
@@ -396,8 +402,8 @@ function ReportPanel({
       )}
       {blocked && (
         <p>
-          Reporting needs the current misstatement register and finalisation
-          reviewed wherever started.
+          Reporting needs the current estimates, misstatement register and
+          finalisation reviewed wherever started.
         </p>
       )}
       {tab === "Statements" && (
@@ -445,6 +451,20 @@ function ReportPanel({
               Register · {p.register?.slice(0, 8) ?? "None linked"} ·
               Finalisation · {p.closing?.slice(0, 8) ?? "None linked"}
             </small>
+            {!!a.estimates.active.length && (
+              <details>
+                <summary>
+                  Current accounting estimates · {a.estimates.active.length}
+                </summary>
+                {a.estimates.active.map(({ e, p }) => (
+                  <p key={e.id}>
+                    {p.title} · {p.conclusion} · {p.bias}
+                    <br />
+                    {p.response}
+                  </p>
+                ))}
+              </details>
+            )}
             {src && (
               <>
                 <p>

@@ -47,3 +47,22 @@ for case in json.loads(cases):
     assert case['actual']==list(map(nearest,expected)),case
     assert case['limit']==(gross>=575),case
 print('128 projections agree with Python Fraction across all four sample designs.')
+
+# Evaluate each year independently of the backwards recurrence in the app.
+dcf = subprocess.check_output(["node","--input-type=module","-e","""
+import {presentValue} from './src/estimates.ts';
+const cases=[];
+for (let n=1;n<=50;n++){
+  for (const bp of [0,1,775,9999,10000]){
+    const flows=Array.from({length:n},(_,i)=>String((i%3===0?-1n:1n)*
+       (i===11?10n**36n:BigInt(17*n+301*i+1))));
+    cases.push([flows,bp,String(presentValue(flows,bp))]);
+  }
+}
+console.log(JSON.stringify(cases));
+"""],text=True)
+for flows,bp,result in json.loads(dcf):
+    rate=Fraction(10000+bp,10000)
+    total=sum(int(v)/rate**year for year,v in enumerate(flows,1))
+    assert int(result)==nearest(total),(flows,bp,result,total)
+print('250 present values agree with Python Fraction for 1 to 50 years.')

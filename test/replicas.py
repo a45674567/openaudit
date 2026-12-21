@@ -230,6 +230,29 @@ with sync_playwright() as pw:
         b.get_by_text("Agreed addressee",exact=False).wait_for(timeout=25000)
         assert b.locator(".reporting .conflict").count()==0
         print("Competing report drafts retained and reconciled.")
+        for page in (a,b):
+            page.get_by_role("button",name="Estimates",exact=True).click()
+        a.get_by_text("New estimate",exact=True).click()
+        a.locator("[name=title]").fill("Warranty")
+        a.get_by_text("Save estimate draft",exact=True).click()
+        b.locator(".estimates .doc").filter(has_text="Warranty").click(timeout=25000)
+        for page,method in ((a,"Past claims"),(b,"Claims by cohort")):
+            page.context.set_offline(True)
+            page.get_by_text("Revise estimate",exact=True).click()
+            page.locator("[name=method]").fill(method)
+            page.get_by_text("Save estimate draft",exact=True).click()
+            page.get_by_text("Revise estimate",exact=True).wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator(".estimates .conflict").wait_for(timeout=25000)
+            assert page.locator(".estimates article").count()==2
+        a.locator(".estimates article").filter(has_text="Claims by cohort").get_by_text("Use this estimate").click()
+        a.locator("[name=method]").fill("Reconciled assumptions")
+        a.get_by_text("Save estimate draft").click()
+        b.get_by_text("Reconciled assumptions",exact=False).wait_for(timeout=25000)
+        assert b.locator(".estimates .conflict").count()==0
+        print("Concurrent estimate methods reconciled after reconnecting.")
     finally:
         server.terminate()
         server.wait()

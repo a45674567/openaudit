@@ -178,6 +178,130 @@ export async function workbook(events: Event[]) {
       : v > 999999999999999n || v < -999999999999999n
         ? decimal(v)
         : Number(v) / 100;
+  if (audit.estimates.cases.length) {
+    const estimates = tab("Estimates", [
+      "Revision",
+      "Name",
+      "Status",
+      "Measurement date",
+      "Fair value level",
+      "Approach",
+      "Recorded AUD",
+      "Low or point AUD",
+      "High or point AUD",
+      "Difference AUD",
+      "Position",
+      "Prior AUD",
+      "Outcome AUD",
+      "Prior less outcome AUD",
+      "Repeated direction",
+      "Bias assessment",
+      "Conclusion",
+      "Workpaper revision",
+      "Preparer",
+      "Prepared",
+      "Reviewed by",
+      "Reviewed",
+      "Retirement reason",
+    ]);
+    const notes = tab("Estimate evidence", ["Revision", "Field", "Assessment"]);
+    const flows = tab("Estimate cash flows", [
+      "Revision",
+      "Year",
+      "Net cash flow AUD",
+    ]);
+    const scenarios = tab("Estimate sensitivity", [
+      "Revision",
+      "Scenario",
+      "Discount rate %",
+      "Present value AUD",
+      "Change from base AUD",
+    ]);
+    for (const [t, columns] of [
+      [estimates, [7, 8, 9, 10, 12, 13, 14]],
+      [flows, [3]],
+      [scenarios, [3, 4, 5]],
+    ] as const)
+      for (const i of columns) t.getColumn(i).numFmt = "#,##0.00";
+    overview.addRow([
+      "Accounting estimates (including retirements)",
+      audit.estimates.cases.length,
+    ]);
+    overview.addRow([
+      "Estimate review",
+      audit.estimates.blocked ? "Outstanding" : "Reviewed",
+    ]);
+    const approvals = new Map(
+      events.flatMap((e) =>
+        e.payload.kind === "review" ? [[e.payload.revision, e] as const] : [],
+      ),
+    );
+    const amount = (s: string | null) => excel(s === null ? null : BigInt(s));
+    for (const c of audit.estimates.cases)
+      for (const { e, p, status, result: r } of c.versions) {
+        const approval = approvals.get(e.id);
+        estimates.addRow([
+          e.id,
+          p.title,
+          status,
+          p.date,
+          p.level,
+          p.approach,
+          ...(p.retirement
+            ? Array(11).fill(null)
+            : [
+                excel(r.recorded),
+                excel(r.low),
+                excel(r.high),
+                excel(r.delta),
+                r.position,
+                amount(p.prior),
+                amount(p.outcome),
+                excel(r.retrospective),
+                r.retrospective === null || r.delta === null
+                  ? null
+                  : r.repeated,
+                p.bias,
+                p.conclusion,
+              ]),
+          p.paper,
+          e.by,
+          e.at,
+          approval?.by,
+          approval?.at,
+          p.retirement,
+        ]);
+        if (p.retirement) continue;
+        for (const [key, label] of Object.entries({
+          method: "Management method",
+          assumptions: "Assumptions",
+          data: "Source data",
+          risk: "Risk assessment",
+          support: "Independent evidence",
+          uncertainty: "Uncertainty",
+          disclosures: "Disclosures",
+          retrospective: "Retrospective review",
+          biasReview: "Bias review",
+          response: "Conclusion and treatment",
+        }))
+          notes.addRow([e.id, label, p[key as keyof typeof p]]);
+        if (
+          flows.rowCount + p.flows.length > 1048576 ||
+          notes.rowCount > 1048576
+        )
+          throw Error("Too many estimate rows for Excel.");
+        p.flows.forEach((v, i) => flows.addRow([e.id, i + 1, amount(v)]));
+        r.scenarios.forEach((s, i) =>
+          scenarios.addRow([
+            e.id,
+            ["Lower rate", "Base", "Higher rate"][i],
+            s.rate / 100,
+            excel(s.value),
+            excel(s.value - r.scenarios[1].value),
+          ]),
+        );
+      }
+  }
   if (audit.reporting.group.length) {
     const summary = tab("Reporting", ["Revision", "Field", "Value"]);
     const table = tab("Financial statements", [
@@ -244,6 +368,8 @@ export async function workbook(events: Event[]) {
             ["Reviewed", v.at],
             ["Review scope", v.payload.text],
           );
+      for (const id of p.estimates ?? [])
+        fields.push(["Estimate revision", id]);
       for (const row of fields) summary.addRow([e.id, ...row]);
       for (const c of p.checks)
         checks.addRow([e.id, c.topic, c.finding, c.reference]);

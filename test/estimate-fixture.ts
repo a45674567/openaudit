@@ -1,0 +1,35 @@
+import type { Estimate } from "../src/estimates.ts";
+
+export function estimateData(paper: string): Estimate {
+  return {
+    kind: "estimate",
+    title: "Deferred proceeds",
+    date: "2026-06-30",
+    level: "Level 3",
+    recorded: "10500",
+    method: "Discounted proceeds",
+    assumptions: "Collection after one year",
+    data: "Contract and bank rate",
+    risk: "Overvaluation from discount selection",
+    approach: "Discounted cash flow",
+    point: null,
+    lower: null,
+    upper: null,
+    flows: ["11000"],
+    rate: 1000,
+    shift: 250,
+    support: "Agreed cash flow to contract and rate to comparable debt.",
+    uncertainty: "Tested alternative discount rates.",
+    disclosures: "Checked note 7.",
+    prior: "10500",
+    outcome: "10000",
+    retrospective: "Reviewed prior variances.",
+    bias: "Possible bias",
+    biasReview: "Considered optimistic assumptions across contracts.",
+    conclusion: "Misstated",
+    response: "Discuss adjustment with management.",
+    paper,
+    ready: true,
+    retirement: "",
+  };
+}
