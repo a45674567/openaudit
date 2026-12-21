@@ -2,7 +2,6 @@
   "productName": "OpenAudit",
   "identifier": "org.openaudit.workbench",
   "version": "0.2.0",
-  "publisher":"OpenAudit contributors",
   "build": {
     "frontendDist": "../dist",
     "beforeBuildCommand": "npm run build",
@@ -21,6 +20,7 @@
     ]
   },
   "bundle": {
+    "publisher": "OpenAudit contributors",
     "active": true,
     "targets": "all",
     "icon": [
