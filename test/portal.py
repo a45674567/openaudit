@@ -1,0 +1,57 @@
+"""Temporary encrypted firm server and independent preparer and client profiles."""
+from playwright.sync_api import sync_playwright
+import json, os, secrets, shutil, subprocess, base64
+from reportlab.pdfgen.canvas import Canvas
+from tempfile import TemporaryDirectory
+from pathlib import Path
+
+with TemporaryDirectory() as folder, sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=shutil.which('chromium'))
+    staff=browser.new_page()
+    staff.goto('http://127.0.0.1:4173/')
+    staff.locator('mark').wait_for()
+    staff.get_by_text('Local workspace').click()
+    eng=staff.locator('[name=id]').input_value()
+    users=[dict(name=role,token=secrets.token_hex(20),role=role,engagements=[eng]) for role in ('preparer','client','reviewer')]
+    db=Path(folder)/'audit.sqlite'
+    env=dict(os.environ, AUDIT_USERS=json.dumps(users), PORT='4189', HOST='127.0.0.1',
+        AUDIT_ORIGINS='http://127.0.0.1:4173',AUDIT_DB=str(db),
+        AUDIT_DATA_KEY=base64.b64encode(secrets.token_bytes(32)).decode())
+    server=subprocess.Popen(['node','server.mjs'],env=env,stdout=subprocess.PIPE)
+    try:
+        assert server.stdout.readline()
+        origin='http://127.0.0.1:4189'
+        staff.locator('[name=url]').fill(origin)
+        staff.locator('[name=token]').fill(users[0]['token'])
+        staff.get_by_text('Connect and sync').click()
+        staff.get_by_text('Synced').wait_for(timeout=20000)
+        staff.get_by_role('button',name='Requests').click()
+        staff.locator('[name=recipient]').fill('client')
+        staff.locator('[name=title]').fill('Outstanding purchase invoice')
+        staff.locator('[name=due]').fill('2027-06-30')
+        staff.get_by_text('Create request').click()
+        staff.get_by_text('Outstanding purchase invoice').wait_for(timeout=8000)
+        c=browser.new_page()
+        c.goto(origin+'/#client')
+        c.locator('[name=token]').fill(users[1]['token'])
+        c.get_by_text('View requests').click()
+        assert c.request.post(origin+'/api/sync',headers={'Authorization':'Bearer '+users[1]['token']},data=dict(eng=eng,cursor=0,events=[])).status==403
+        path=Path(folder)/'Client.pdf'
+        canvas=Canvas(str(path))
+        canvas.drawString(120,400,'Total AUD $6.45')
+        canvas.save()
+        c.locator('[type=file]').set_input_files(path,timeout=9000)
+        c.get_by_text('Submitted',exact=False).wait_for(timeout=8000)
+        staff.get_by_role('button',name='Refresh').click()
+        staff.get_by_text('Import into evidence').click(timeout=8000)
+        staff.get_by_text('Received',exact=False).wait_for(timeout=8000)
+        staff.get_by_role('button',name='Documents').click()
+        staff.locator('.doc').filter(has_text='Client.pdf').wait_for(timeout=8000)
+        for path in Path(folder).glob('audit.sqlite*'):
+            data=path.read_bytes()
+            assert b'Outstanding purchase invoice' not in data and b'Northline' not in data
+        print('Client transfer, isolation and encrypted server storage passed')
+    finally:
+        server.terminate()
+        server.wait()
+        browser.close()

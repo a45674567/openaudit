@@ -1,14 +1,80 @@
 import Dexie, { type Table } from "dexie";
 import { event, eventSchema, uuid, type Event } from "./core";
 import { demoPDF, extract } from "./pdf";
+import { salt, seal, unseal, derive } from "./protection";
+type Sealed = { eng: string; id: string; data: Uint8Array<ArrayBuffer> };
+type Config = {
+  id: string;
+  salt: Uint8Array<ArrayBuffer>;
+  check: Uint8Array<ArrayBuffer>;
+};
+let key: CryptoKey | undefined;
+export const isUnlocked = () => !!key;
 export const db = new Dexie("openaudit") as Dexie & {
-  events: Table<Event, string>;
+  events: Table<Event | Sealed, string>;
+  config: Table<Config, string>;
+  receipts: Table<{ id: string; actor: string }, string>;
   outbox: Table<{ id: string; eng: string }, string>;
 };
 db.version(1).stores({ events: "id,eng", outbox: "id,eng" });
+db.version(2).stores({ config: "id" });
+db.version(3).stores({ receipts: "id" });
+async function lockEvent(e: Event, k = key): Promise<Event | Sealed> {
+  if (!k) return e;
+  return {
+    id: e.id,
+    eng: e.eng,
+    data: await seal(
+      k,
+      e.eng + e.id,
+      new TextEncoder().encode(JSON.stringify(e)),
+    ),
+  };
+}
+async function readEvent(stored: Event | Sealed): Promise<Event> {
+  if ("payload" in stored) return stored;
+  if (!key) throw Error("Workspace locked");
+  const raw = await unseal(key, stored.eng + stored.id, stored.data);
+  const e = eventSchema.parse(JSON.parse(new TextDecoder().decode(raw)));
+  if (e.id !== stored.id || e.eng !== stored.eng)
+    throw Error("Unexpected record");
+  return e;
+}
+export async function loadEvents() {
+  return Promise.all((await db.events.toArray()).map(readEvent));
+}
+export async function openVault(password: string) {
+  const config = await db.config.get("vault");
+  if (!config) throw Error("No vault configured");
+  const k = await derive(password, config.salt);
+  await unseal(k, "vault", config.check);
+  key = k;
+}
+export async function enableVault(password: string) {
+  const s = salt(),
+    k = await derive(password, s),
+    check = await seal(k, "vault", new Uint8Array());
+  const events = await loadEvents();
+  const encrypted = await Promise.all(events.map((e) => lockEvent(e, k)));
+  await db.transaction("rw", db.events, db.config, async () => {
+    if ((await db.events.count()) !== events.length)
+      throw Error("Workspace changed. Please retry.");
+    await db.config.add({ id: "vault", salt: s, check });
+    await db.events.bulkPut(encrypted);
+  });
+  key = k;
+  for (const field of Object.keys(localStorage))
+    if (field.startsWith("map[")) localStorage.removeItem(field);
+}
+async function checkVault() {
+  if (!key && (await db.config.get("vault")))
+    throw Error("Unlock the workspace before saving");
+}
 export async function save(events: Event[]) {
-  await db.transaction("rw", db.events, db.outbox, async () => {
-    await db.events.bulkAdd(events);
+  const data = await Promise.all(events.map((e) => lockEvent(e)));
+  await db.transaction("rw", db.events, db.outbox, db.config, async () => {
+    await checkVault();
+    await db.events.bulkAdd(data);
     await db.outbox.bulkAdd(events.map(({ id, eng }) => ({ id, eng })));
   });
 }
@@ -121,7 +187,12 @@ export async function seed() {
   await save(ev);
   return eng;
 }
-export type Connection = { url: string; token: string };
+export type Connection = {
+  url: string;
+  token: string;
+  role?: string;
+  name?: string;
+};
 export async function sync(eng: string, c: Connection) {
   const url = new URL(c.url || location.origin);
   if (
@@ -145,35 +216,70 @@ export async function sync(eng: string, c: Connection) {
     });
     if (!r.ok) throw Error("Sync failed (" + r.status + ")");
     return (await r.json()) as {
+      actors?: Record<string, string>;
       events: Event[];
       cursor: number;
       more: boolean;
     };
   };
   const pending = await db.outbox.where({ eng }).toArray();
-  const queue = (await db.events.bulkGet(pending.map((p) => p.id))).filter(
-    Boolean,
-  ) as Event[];
-  queue.sort((a, b) => a.at.localeCompare(b.at));
+  const queue = await Promise.all(
+    (await db.events.bulkGet(pending.map((p) => p.id))).map((e) => {
+      if (!e) throw Error("Missing outbound record");
+      return readEvent(e);
+    }),
+  );
+  queue.sort(
+    (a, b) =>
+      Number(a.payload.kind === "review") -
+        Number(b.payload.kind === "review") || a.at.localeCompare(b.at),
+  );
   const key = "cursor:" + url.origin + ":" + eng;
   let more = true;
   while (queue.length || more) {
-    const sent = queue.splice(0, 1),
+    // Keep related reviews after their authored revisions. Leave large blobs in individual requests.
+    let size = 0,
+      count = 0;
+    for (const e of queue) {
+      if (count === 256 || (count && e.payload.kind === "review")) break;
+      size += JSON.stringify(e).length;
+      if (count && size > 2000000) break;
+      count++;
+      if (size > 2000000 || e.payload.kind === "review") break;
+    }
+    const sent = queue.splice(0, count),
       res = await request({
         cursor: Number(localStorage.getItem(key)),
         events: sent,
       });
     const incoming = res.events.map((x) => eventSchema.parse(x));
     if (incoming.some((e) => e.eng !== eng)) throw Error("Wrong engagement");
-    await db.transaction("rw", db.events, db.outbox, async () => {
-      for (const e of incoming) {
-        const old = await db.events.get(e.id);
-        if (!old) await db.events.add(e);
-        else if (JSON.stringify(eventSchema.parse(old)) !== JSON.stringify(e))
-          throw Error("Event ID collision");
-      }
-      await db.outbox.bulkDelete(sent.map((e) => e.id));
-    });
+    const sealed = await Promise.all(incoming.map((e) => lockEvent(e)));
+    await db.transaction(
+      "rw",
+      db.events,
+      db.outbox,
+      db.config,
+      db.receipts,
+      async () => {
+        await checkVault();
+        if (res.actors)
+          await db.receipts.bulkPut(
+            Object.entries(res.actors).map(([id, actor]) => ({ id, actor })),
+          );
+        for (const [i, e] of incoming.entries()) {
+          const old = await db.events.get(e.id);
+          if (!old) await db.events.add(sealed[i]);
+          else if (
+            JSON.stringify(
+              eventSchema.parse(await Dexie.waitFor(readEvent(old))),
+            ) !== JSON.stringify(e)
+          )
+            throw Error("Event ID collision");
+        }
+        await db.outbox.bulkDelete(sent.map((e) => e.id));
+      },
+    );
     localStorage.setItem(key, String(res.cursor));
     more = res.more;
   }

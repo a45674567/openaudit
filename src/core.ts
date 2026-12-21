@@ -29,6 +29,7 @@ const doc = z.object({
   data: z.string().max(28000000),
   region: box.optional(),
   engine: str,
+  request: id.optional(),
 });
 const decision = z.object({
   status: z.enum(["Matched", "Exception", "Rejected"]),
@@ -46,6 +47,79 @@ export const eventSchema = z.object({
     z.object({ kind: z.literal("eng"), name: str, period: str }),
     z.object({ kind: z.literal("row"), value: row }),
     z.object({ kind: z.literal("doc"), value: doc }),
+    z
+      .object({
+        kind: z.literal("paper"),
+        title: str.trim().min(1),
+        standard: str,
+        owner: str,
+        risk: str,
+        assertion: str,
+        procedure: str,
+        result: str,
+        conclusion: str,
+        assessment: z.enum(["Low", "Moderate", "High", "Significant"]),
+        evidence: z.array(z.object({ row: id, revision: id })),
+        adjustment: num,
+        corrected: z.boolean(),
+        ready: z.boolean(),
+      })
+      .refine(
+        (p) =>
+          !p.ready ||
+          [
+            p.owner,
+            p.risk,
+            p.assertion,
+            p.procedure,
+            p.result,
+            p.conclusion,
+          ].every((v) => v.trim()),
+      ),
+    z.object({
+      kind: z.literal("threshold"),
+      basis: str.trim().min(1),
+      benchmark: num.positive(),
+      rate: num.positive().max(10000),
+      performance: num.positive().max(10000),
+      rationale: str.trim().min(1),
+    }),
+    z.object({
+      kind: z.literal("sample"),
+      method: z.enum(["Random", "Systematic", "Monetary unit", "Stratified"]),
+      seed: id,
+      population: z.string().regex(/^[0-9a-f]{64}$/),
+      size: num.positive(),
+      selected: z.array(id),
+      count: num.positive(),
+      rationale: str.trim().min(1),
+    }),
+    z.object({
+      kind: z.literal("resolution"),
+      source: id,
+      reason: str.trim().min(1),
+    }),
+    z.object({
+      kind: z.literal("ledger"),
+      source: str,
+      sourceHash: z.string().regex(/^[0-9a-f]{64}$/),
+      hash: z.string().regex(/^[0-9a-f]{64}$/),
+      data: z.string().max(28000000),
+      accepted: num,
+      rejected: num,
+      flagged: num,
+      imbalances: num,
+      debit: str,
+      credit: str,
+      engine: str,
+    }),
+    z.object({
+      kind: z.literal("checkpoint"),
+      basis: z.array(id),
+      summary: str.trim().min(1),
+      report: str.trim().min(1),
+      quality: str.trim().min(1),
+    }),
     z.object({ kind: z.literal("decision"), value: decision }),
     z.object({ kind: z.literal("note"), text: str }),
     z.object({ kind: z.literal("review"), revision: id, text: str }),
@@ -76,7 +150,9 @@ export function event(
   payload: Event["payload"],
   target: string = uuid(),
   parents: string[] = [],
-  by = localStorage.getItem("profile") || "Local auditor",
+  by = JSON.parse(sessionStorage.getItem("sync" + eng) || "null")?.name ||
+    localStorage.getItem("profile") ||
+    "Local auditor",
 ): Event {
   return eventSchema.parse({
     eng,
@@ -88,6 +164,9 @@ export function event(
     at: new Date().toISOString(),
   });
 }
+export function versioned(kind: string) {
+  return ["plan", "decision", "paper", "threshold"].includes(kind);
+}
 export function current(events: Event[]) {
   const rows: Row[] = [],
     docs: Doc[] = [],
@@ -95,9 +174,7 @@ export function current(events: Event[]) {
     approved = new Set<string>(),
     superseded = new Set(
       events.flatMap((e) =>
-        e.payload.kind === "plan" || e.payload.kind === "decision"
-          ? e.parents.map((id) => e.target + id)
-          : [],
+        versioned(e.payload.kind) ? e.parents.map((id) => e.target + id) : [],
       ),
     );
   for (const e of events) {
@@ -105,10 +182,7 @@ export function current(events: Event[]) {
     if (p.kind === "row") rows.push({ ...p.value, id: e.target });
     if (p.kind === "doc") docs.push({ ...p.value, id: e.target });
     if (p.kind === "review") approved.add(p.revision);
-    if (
-      (p.kind === "decision" || p.kind === "plan") &&
-      !superseded.has(e.target + e.id)
-    )
+    if (versioned(p.kind) && !superseded.has(e.target + e.id))
       heads.set(e.target, [...(heads.get(e.target) || []), e]);
   }
   function state(id: string) {
@@ -128,7 +202,7 @@ export function current(events: Event[]) {
     };
   }
   rows.sort((a, b) => a.source.localeCompare(b.source) || a.line - b.line);
-  return { rows, docs, state, heads };
+  return { rows, docs, state, heads, approved };
 }
 export function amount(v: unknown) {
   let s = String(v ?? "")

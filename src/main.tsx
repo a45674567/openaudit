@@ -1,3 +1,5 @@
+import { Research } from "./research";
+import { Ledger } from "./ledger-ui";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -27,7 +29,19 @@ import {
   Link2,
   ArrowLeft,
 } from "lucide-react";
-import { db, save, seed, sync, type Connection } from "./store";
+import { Client, Requests, identity } from "./requests";
+import { Inbox } from "lucide-react";
+import { Gate, Password, Lock, VaultSettings } from "./security";
+import { protect, unlockPackage } from "./protection";
+import {
+  isUnlocked,
+  loadEvents,
+  db,
+  save,
+  seed,
+  sync,
+  type Connection,
+} from "./store";
 import {
   amount,
   analyse,
@@ -53,6 +67,8 @@ import {
   snapshot,
 } from "./files";
 import { extract } from "./pdf";
+import { Papers, Completion, Sampling, Materiality } from "./engagement";
+import { NotebookPen, ShieldCheck, ListChecks } from "lucide-react";
 import { Viewer } from "./viewer";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -65,10 +81,15 @@ if (
 const nav = [
   ["Workbench", Table2],
   ["Documents", Files],
+  ["Requests", Inbox],
   ["Exceptions", TriangleAlert],
   ["Reviews", ClipboardCheck],
   ["Analytics", ChartNoAxesCombined],
+  ["Sampling", ListChecks],
+  ["Research", Search],
   ["Planning", BookOpen],
+  ["Workpapers", NotebookPen],
+  ["Completion", ShieldCheck],
   ["Activity", History],
 ] as const;
 const label = (e: Event) =>
@@ -112,7 +133,11 @@ function Modal({
   );
 }
 function App() {
-  const all = useLiveQuery(() => db.events.toArray());
+  const all = useLiveQuery(loadEvents);
+  const receipts = useLiveQuery(
+    async () =>
+      new Map((await db.receipts.toArray()).map((r) => [r.id, r.actor])),
+  );
   const [eng, G] = useState(localStorage.getItem("eng") || ""),
     [view, V] = useState("Workbench"),
     [id, I] = useState(""),
@@ -247,8 +272,18 @@ function App() {
     I(r.id);
     D("");
   }
+  const context = {
+    events: ev,
+    actor: connect(eng)?.name || profile(),
+    append,
+    pick: (r: Row) => {
+      go("Workbench");
+      pick(r);
+      L(Math.floor(rows.indexOf(r) / 100));
+    },
+  };
   const saveMap = () => {
-    if (input)
+    if (input && !isUnlocked())
       localStorage.setItem(
         "map" + JSON.stringify(input.rows[0]),
         JSON.stringify(input.map),
@@ -310,6 +345,7 @@ function App() {
             <Settings />
             Settings
           </button>
+          {isUnlocked() && <Lock />}
         </aside>
       )}
       <main>
@@ -489,12 +525,7 @@ function App() {
                       <ArrowLeft />
                       Invoices
                     </button>
-                    <Viewer
-                      key={doc.id}
-                      doc={doc}
-                      region={doc.region}
-                      set={() => {}}
-                    />
+                    <Viewer key={doc.id} doc={doc} region={doc.region} />
                     <p>
                       {doc.supplier} · {doc.date} · {doc.engine} · ABN{" "}
                       {doc.abn || "—"} · GST {doc.gst || "—"}
@@ -505,8 +536,19 @@ function App() {
             </div>
           ) : (
             <div className="content">
-              {view === "Analytics" ? (
+              {view === "Research" ? (
+                <Research key={eng} docs={docs} />
+              ) : view === "Requests" ? (
+                <Requests key={eng} c={connect(eng)} events={ev} eng={eng} />
+              ) : view === "Sampling" ? (
+                <Sampling key={eng} {...context} />
+              ) : view === "Workpapers" ? (
+                <Papers key={eng} {...context} />
+              ) : view === "Completion" ? (
+                <Completion {...context} />
+              ) : view === "Analytics" ? (
                 <>
+                  <Ledger key={eng} events={ev} append={append} />
                   <h2>Transaction tests</h2>
                   <p>
                     Flags for investigation across {rows.length} imported
@@ -543,55 +585,59 @@ function App() {
                   )}
                 </>
               ) : view === "Planning" ? (
-                <form
-                  key={plans.map((e) => e.id).join()}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const f = new FormData(e.currentTarget);
-                    append(
-                      {
-                        kind: "plan",
-                        risk: String(f.get("risk")),
-                        assertion: String(f.get("assertion")),
-                        procedure: String(f.get("procedure")),
-                        materiality: String(f.get("materiality")),
-                        conclusion: String(f.get("conclusion")),
-                      },
-                      eng,
-                      plans.map((e) => e.id),
-                    );
-                  }}
-                >
-                  <h2>Engagement plan</h2>
-                  {plans.length > 1 && (
-                    <>
-                      Conflicting versions. Reconcile before saving.
-                      {plans.map((p) => (
-                        <pre key={p.id}>
-                          {JSON.stringify(p.payload, null, 2)}
-                        </pre>
-                      ))}
-                    </>
-                  )}
-                  {(
-                    [
-                      "risk",
-                      "assertion",
-                      "procedure",
-                      "materiality",
-                      "conclusion",
-                    ] as const
-                  ).map((k) => (
-                    <label key={k}>
-                      {k[0].toUpperCase() + k.slice(1)}
-                      <textarea
-                        name={k}
-                        defaultValue={plan?.kind === "plan" ? plan[k] : ""}
-                      />
-                    </label>
-                  ))}
-                  <button className="primary">Save plan</button>
-                </form>
+                <>
+                  {" "}
+                  <Materiality key={eng} {...context} />
+                  <form
+                    key={plans.map((e) => e.id).join()}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const f = new FormData(e.currentTarget);
+                      append(
+                        {
+                          kind: "plan",
+                          risk: String(f.get("risk")),
+                          assertion: String(f.get("assertion")),
+                          procedure: String(f.get("procedure")),
+                          materiality: String(f.get("materiality")),
+                          conclusion: String(f.get("conclusion")),
+                        },
+                        eng,
+                        plans.map((e) => e.id),
+                      );
+                    }}
+                  >
+                    <h2>Engagement strategy · ASA 300</h2>
+                    {plans.length > 1 && (
+                      <>
+                        Conflicting versions. Reconcile before saving.
+                        {plans.map((p) => (
+                          <pre key={p.id}>
+                            {JSON.stringify(p.payload, null, 2)}
+                          </pre>
+                        ))}
+                      </>
+                    )}
+                    {(
+                      [
+                        "risk",
+                        "assertion",
+                        "procedure",
+                        "materiality",
+                        "conclusion",
+                      ] as const
+                    ).map((k) => (
+                      <label key={k}>
+                        {k[0].toUpperCase() + k.slice(1)}
+                        <textarea
+                          name={k}
+                          defaultValue={plan?.kind === "plan" ? plan[k] : ""}
+                        />
+                      </label>
+                    ))}
+                    <button className="primary">Save plan</button>
+                  </form>
+                </>
               ) : (
                 <>
                   <h2>Audit history</h2>
@@ -601,8 +647,10 @@ function App() {
                     .map((e) => (
                       <details key={e.id}>
                         <summary>
-                          {e.payload.kind} · {e.by} ·{" "}
-                          {new Date(e.at).toLocaleString()}
+                          {e.payload.kind} · {e.by}{" "}
+                          {receipts?.has(e.id) &&
+                            " (uploaded by " + receipts.get(e.id) + ")"}{" "}
+                          · {new Date(e.at).toLocaleString()}
                         </summary>
                         <pre>
                           {JSON.stringify(
@@ -666,13 +714,14 @@ function App() {
                 "CSV or XLSX transactions",
                 "PDF invoices",
                 "Restore .audit file",
+                "Restore encrypted .auditx file",
               ].map((s, i) => (
                 <label key={s}>
                   {s}
                   <input
                     type="file"
                     multiple={i === 1}
-                    accept={[".csv,.xlsx", ".pdf", ".audit"][i]}
+                    accept={[".csv,.xlsx", ".pdf", ".audit", ".auditx"][i]}
                     onChange={(e) => {
                       const files = Array.from(e.target.files || []);
                       e.target.value = "";
@@ -720,7 +769,16 @@ function App() {
                           await save(items);
                           go("Documents");
                         } else {
-                          const items = await restore(f);
+                          const items = await restore(
+                            i === 3
+                              ? await unlockPackage(
+                                  f,
+                                  document.querySelector<HTMLInputElement>(
+                                    "#backup-password",
+                                  )?.value || "",
+                                )
+                              : f,
+                          );
                           if (all?.some((e) => e.eng === items[0].eng))
                             throw Error(
                               "Engagement already exists. Restore in a fresh profile.",
@@ -734,6 +792,14 @@ function App() {
                   />
                 </label>
               ))}
+              <label>
+                Passphrase for encrypted backups
+                <input
+                  id="backup-password"
+                  type="password"
+                  autoComplete="off"
+                />
+              </label>
               <p>
                 Use synthetic data only. Unlabelled totals default to AUD.
                 Scanned first pages use local OCR.
@@ -793,6 +859,9 @@ function App() {
                 Contains original evidence and audit history. Store these
                 unencrypted files securely.
               </p>
+              <button onClick={() => M("Encrypted backup")}>
+                Encrypted backup
+              </button>
               {["Excel evidence pack", "Portable audit file"].map((s, i) => (
                 <button
                   key={s}
@@ -811,30 +880,45 @@ function App() {
               ))}
             </>
           )}
-          {modal === "Settings" && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                localStorage.setItem(
-                  "profile",
-                  String(new FormData(e.currentTarget).get("name")),
+          {modal === "Encrypted backup" && (
+            <Password
+              button="Save encrypted backup"
+              action={async (password) => {
+                await download(
+                  eng + ".auditx",
+                  await protect(await snapshot(ev), password),
                 );
                 M("");
               }}
-            >
-              <label>
-                Local preparer name
-                <input name="name" required defaultValue={profile()} />
-              </label>
-              <p>
-                OpenAudit 0.1 · Evaluation build for synthetic data. This name
-                is self-declared. Local storage is unencrypted.{" "}
-                <a href="/third-party.txt" target="_blank" rel="noreferrer">
-                  Third-party notices
-                </a>
-              </p>
-              <button className="primary">Save</button>
-            </form>
+            />
+          )}
+          {modal === "Settings" && (
+            <>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  localStorage.setItem(
+                    "profile",
+                    String(new FormData(e.currentTarget).get("name")),
+                  );
+                  M("");
+                }}
+              >
+                <label>
+                  Local preparer name
+                  <input name="name" required defaultValue={profile()} />
+                </label>
+                <p>
+                  OpenAudit 0.2 · Evaluation build for synthetic data. This name
+                  is self-declared.{" "}
+                  <a href="/third-party.txt" target="_blank" rel="noreferrer">
+                    Third-party notices
+                  </a>
+                </p>
+                <button className="primary">Save</button>
+              </form>
+              <VaultSettings />
+            </>
           )}
           {modal === "Sync" && (
             <form
@@ -847,6 +931,13 @@ function App() {
                     token: String(f.get("token")),
                   };
                 run(async () => {
+                  const account = await identity(c);
+                  if (
+                    account.role === "client" ||
+                    !account.engagements.includes(id)
+                  )
+                    throw Error("No staff access to this engagement");
+                  Object.assign(c, { name: account.name, role: account.role });
                   await sync(id, c);
                   if (!(await db.events.where({ eng: id }).count()))
                     throw Error("Engagement not found");
@@ -937,7 +1028,7 @@ function App() {
                 <button>Add comment</button>
                 {state(row.id).decision &&
                   status(row) !== "Reviewed" &&
-                  state(row.id).versions[0].by !== profile() && (
+                  state(row.id).versions[0].by !== context.actor && (
                     <button className="primary" id="approve">
                       Approve revision
                     </button>
@@ -1139,4 +1230,12 @@ function Inspect({
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  location.hash === "#client" ? (
+    <Client />
+  ) : (
+    <Gate>
+      <App />
+    </Gate>
+  ),
+);

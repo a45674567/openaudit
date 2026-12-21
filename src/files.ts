@@ -1,3 +1,4 @@
+import { readiness, levels } from "./audit";
 import Excel from "exceljs";
 import Papa from "papaparse";
 import JSZip from "jszip";
@@ -158,6 +159,109 @@ export async function workbook(events: Event[]) {
       "Revision",
     ]),
     imports = tab("Reconciliation", ["Source", "Rows", "AUD", "Rejected"]);
+  const audit = readiness(events);
+  if (audit.papers.length) {
+    const papers = tab("Workpapers", [
+      "Revision",
+      "Title",
+      "Reference",
+      "Owner",
+      "Risk",
+      "Assessment",
+      "Assertion",
+      "Procedure",
+      "Results",
+      "Conclusion",
+      "Misstatement AUD",
+      "Corrected",
+      "Status",
+      "Row ID",
+      "Decision revision",
+    ]);
+    for (const g of audit.papers)
+      for (const v of g) {
+        const p = v.payload;
+        if (p.kind !== "paper") continue;
+        for (const ref of p.evidence.length ? p.evidence : [undefined]) {
+          papers.addRow([
+            v.id,
+            p.title,
+            p.standard,
+            p.owner,
+            p.risk,
+            p.assessment,
+            p.assertion,
+            p.procedure,
+            p.result,
+            p.conclusion,
+            decimal(p.adjustment),
+            p.corrected,
+            audit.invalid.has(v.target)
+              ? "Reassess"
+              : !p.ready
+                ? "Draft"
+                : state(v.target).status,
+            ref?.row,
+            ref?.revision,
+          ]);
+        }
+      }
+    overview.addRows([
+      ["Uncorrected net AUD", decimal(audit.net)],
+      ["Uncorrected absolute AUD", decimal(audit.exposure)],
+    ]);
+  }
+  for (const v of audit.thresholds) {
+    const p = v.payload;
+    if (p.kind === "threshold") {
+      const l = levels(p.benchmark, p.rate, p.performance);
+      overview.addRows([
+        ["Materiality basis", p.basis],
+        ["Benchmark AUD", decimal(p.benchmark)],
+        ["Overall AUD", decimal(l.overall)],
+        ["Performance AUD", decimal(l.performance)],
+        ["Rationale", p.rationale],
+        ["Review", state(v.target).status],
+      ]);
+    }
+  }
+  if (events.some((e) => e.payload.kind === "sample")) {
+    const samples = tab("Samples", [
+      "Method",
+      "Population",
+      "Fingerprint",
+      "Seed",
+      "Rationale",
+      "Selection",
+      "Transaction ID",
+    ]);
+    for (const e of events) {
+      const p = e.payload;
+      if (p.kind === "sample")
+        p.selected.forEach((id, i) =>
+          samples.addRow([
+            p.method,
+            p.count,
+            p.population,
+            p.seed,
+            p.rationale,
+            i + 1,
+            id,
+          ]),
+        );
+    }
+  }
+  for (const e of audit.signed) {
+    const p = e.payload;
+    if (p.kind === "checkpoint")
+      overview.addRows([
+        ["Conclusion", p.summary],
+        ["Quality review", p.quality],
+        ["Reporting position", p.report],
+        ["Assessed by", e.by],
+        ["Assessment date", e.at],
+      ]);
+  }
   for (const e of events) {
     const p = e.payload;
     if (p.kind === "eng")
@@ -166,7 +270,11 @@ export async function workbook(events: Event[]) {
         ["Period", p.period],
         ["Procedure", "Agree transactions to invoices"],
       ]);
-    if (p.kind === "plan") overview.addRows(Object.entries(p));
+    if (
+      p.kind === "plan" &&
+      state(e.target).versions.some((v) => v.id === e.id)
+    )
+      overview.addRows(Object.entries(p));
     if (p.kind === "batch") {
       imports.addRow([
         p.source,

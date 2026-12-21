@@ -1,10 +1,12 @@
-# OpenAudit · Evidence Workbench
+# OpenAudit 0.2 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. It uses GNOME-inspired controls in React and a Tauri desktop shell. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
 
-Install Node.js 24 and use a recent Chromium-based browser.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.2 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+
+For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
 ```sh
 npm ci
@@ -21,8 +23,17 @@ For desktop builds install the [Tauri prerequisites](https://v2.tauri.app/start/
 1. Select Northline. Check the highlighted total against the listing. Open the match score for the five rules. Drag on the invoice to replace the region. Accept the suggestion, or enter a note to flag or reject. The score is a heuristic. Strong suggestions start at 90, possible at 65. Lower scores, conflicts and mismatches require reasons.
 2. Use the engagement selector to create a client and period. Import a UTF-8 CSV or the first sheet of an XLSX with headers. Map at least supplier, amount and date. Use AUD with at most two decimal places, ISO dates or DD/MM/YYYY. Import values only. Check the Analytics tab for rejected rows and reconcile totals independently. Mapping preferences are local.
 3. Import invoices as PDFs, up to 20 MB each. The extractor reads up to ten pages and uses bundled English Tesseract OCR on an image-only first page. It guesses the supplier from the heading and assumes AUD for unlabelled totals. Verify every field. For multiple documents, pin earlier invoices before choosing the last one. Saving includes that PDF and pinned invoices. One region per PDF per decision.
-4. Set your local name under Settings. Review opens comments and revision approval. A different profile name is required to approve. The history shows revisions, including superseded ones. A new decision invalidates the approval. A conflict requires inspecting the versions and saving a reconciled decision. Planning stores a single engagement-level procedure and risk.
-5. Export the Excel pack and **extract the ZIP before opening the workbook**. Keep the evidence folder next to it. Portable files restore into a profile without the same engagement. Import only trusted archives. Both export types are plaintext.
+4. Set your local name under Settings. Review opens comments and revision approval. A different profile name is required to approve. The history shows revisions, including superseded ones. A new decision invalidates the approval. A conflict requires inspecting the versions and saving a reconciled decision. Workpapers can link multiple saved testing decisions.
+5. Export the Excel pack and **extract the ZIP before opening the workbook**. Keep the evidence folder next to it. Portable files restore into a profile without the same engagement. Import only trusted archives. The workbook and .audit package are plaintext. Choose Encrypted backup to create an .auditx file. To restore, enter the backup passphrase in Import **before** selecting the encrypted file.
+
+## Engagement workflow
+
+- **Planning** records an overall strategy and a materiality calculation. Enter the benchmark and two auditor-selected percentages. Each calculation rounds to cents, half up. Have a second person review it.
+- **Workpapers** offers procedure starters with Australian standard references. Document the risk, assertion, planned work, findings, differences and conclusion. Attach the decisions actually tested. Submit, then have a separate reviewer document the extent of review. Changes to linked decisions invalidate the current assessment. Old revisions remain in Activity.
+- **Sampling** draws from accepted transaction rows, separate from general ledger files. It supports random and systematic selection, stratification by absolute amount at AUD 1,000 and monetary unit selection on positive values. Each selection saves the population fingerprint, seed and ordered references. Use Verify selection to check reproducibility. Monetary selections can repeat. Confirm the sampling approach and sample size independently.
+- **Analytics** runs DuckDB locally on a ledger CSV with the headers in the ledger example below. It retains the input fields as Parquet, reports rejects, account movements, monthly totals, journal imbalances and flags, and exports complete tables. Reopen saved import results to rerun the tests. Keep the original CSV independently. Limits are 150 MB CSV, 20 MB compressed source Parquet and available WebView memory. Use the Python tool for large jobs.
+- **Completion** lists unresolved issues and allows documenting reconciliation work. It records the overall conclusion, quality assessment and proposed reporting position against the current engagement revision. Changes supersede the assessment. It does not issue an opinion or lock the engagement.
+- **Research** searches PDFs locally. Search results link to the original page. For an optional draft response, use a local-only Ollama service with an installed model and an allowed app origin. Only clicking Ask local model sends excerpts and a question to the local service. Treat responses as unverified, including the numbered citations. Do not use a cloud-backed model.
 
 Example listing
 
@@ -46,12 +57,25 @@ Start with `npm start` or `docker compose up --build`. On the originating device
 
 The active engagement polls every five seconds. Changes queue locally while disconnected. Tokens last for the tab session, reconnect after reopening. The server stores PDF bytes inline. Failed transfers retry whole events. Revoke tokens by restarting with updated configuration. Revocation cannot remove cached data. Back up the database with SQLite's online backup API. Do not swap server databases under live replicas. HOST, PORT, AUDIT_DB and AUDIT_ORIGINS configure binding, storage and additional trusted origins (comma-separated replacement list including Tauri origins).
 
+## Client requests and access controls
+
+With sync connected, preparers and managers can create a PDF request using the exact name of a configured client account. Configure a separate account with role `client` and only the relevant engagement IDs. The client uses `https://your-server/#client` and their own token. Share credentials through a secure channel. Client accounts may read their own requests and submit a single PDF for each. Use Refresh on the staff side and import the document. The Received marker indicates local intake, not reviewer acceptance or completed sync. Treat uploads as untrusted input and run in isolation.
+
+For identity provider access tokens set AUDIT_ISSUER and AUDIT_JWKS to HTTPS URLs and AUDIT_AUDIENCE to the API audience. Supply the subject in each account's `sub` field instead of a token. This mode verifies bearer JWT signatures, issuer, audience and expiry with JOSE. Use your existing identity provider to obtain access tokens. The app has no browser login redirect or automatic token refresh. The server enforces roles and records the authenticated uploader separately from the self-declared author.
+
+## Storage and recovery
+
+Local event encryption is optional. Under Settings choose Encrypt local workspace. Back up first, close other tabs and keep the passphrase safe. Unlock after restart. Inactivity locks the vault after 15 minutes without a pointer press or keystroke. Stored events, ledger and PDF payloads use AES-256-GCM with random nonces. PBKDF2-SHA256 derives the local key from a passphrase with 600,000 iterations and a random salt. Encrypted exports use separate salts. IDs, profile, connection metadata, sync receipts and some preferences remain visible. Old plaintext backups and device remnants persist. Clearing browser data can delete all local work. Keys are not recoverable from the server.
+
+For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as base64 before first use of a **fresh** database. Keep it outside the source tree, back it up separately and restrict access to server configuration. It protects event and request bodies at rest. Routing and actor metadata remain visible. Existing unencrypted databases cannot be upgraded by setting this variable. Prefer full-disk encryption, HTTPS, encrypted backups and tested restoration. Enable the local vault separately on each device.
+
 ## Testing and limitations
 
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
-- This build uses shared TypeScript, IndexedDB and Node/SQLite. Rust wraps the desktop UI. PostgreSQL, OIDC, vault encryption, time-limited offline grants, protected audit trails, resumable object storage, server-enforced author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
-- In-app analytics are limited to purchase-list flags. Integrated ledger testing, statistical validation, detailed methodology, client portal and AI research remain future work. No ASA compliance claim. Review documentation and evidence with a qualified auditor using applicable [AUASB standards](https://standards.auasb.gov.au/).
-- See [format notes](specifications/README.md). Original code is Apache-2.0. PDF.js, ExcelJS, Tesseract.js, Dexie, React, Lucide, Inter and other third-party work retain their own terms. See the generated third-party.txt, fonts and wasm licences in the build. Review transitive licences and OCR weights independently before distributing binaries.
+- This build uses shared TypeScript, IndexedDB and Node/SQLite. Rust wraps the desktop UI. PostgreSQL, managed offline grants, tamper-resistant retention, resumable blob transfers, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
+- Browser scenarios also cover workpapers and the vault (test/engagement.py), DuckDB (test/ledger.py), client uploads (test/portal.py, requires reportlab and port 4189) and evidence search (test/research.py, simulated Ollama responses).
+- This evaluation build has no ASA compliance certification. Sampling and methodology require independent validation. Review documentation and evidence with a qualified auditor using applicable [AUASB standards](https://standards.auasb.gov.au/).
+- See [format notes](specifications/README.md). Original code is Apache-2.0. DuckDB, Apache Arrow, parquet-wasm, JOSE, PDF.js, ExcelJS, Tesseract.js, Dexie, React, Lucide, Inter and other third-party work retain their own terms. See the generated third-party.txt, fonts and wasm licences in the build. Review transitive licences and OCR weights independently before distributing binaries.
 
 ## Validate portable snapshots
 

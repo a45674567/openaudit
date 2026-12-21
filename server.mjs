@@ -3,7 +3,7 @@ import { createReadStream, statSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { resolve, extname } from "node:path";
 import { createHash } from "node:crypto";
-import { eventSchema } from "./src/core.ts";
+import { eventSchema, versioned } from "./src/core.ts";
 if (process.argv.includes("--help")) {
   console.log(
     "Usage: node server.mjs [--help] [--version]\nServe OpenAudit. Configure HOST, PORT, AUDIT_DB, AUDIT_USERS and AUDIT_ORIGINS in the environment.",
@@ -11,20 +11,31 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.1.0");
+  console.log("OpenAudit 0.2.0");
   process.exit();
 }
-const users = JSON.parse(process.env.AUDIT_USERS || "[]");
+import { authorize, storage } from "./access.mjs";
+import { clientService } from "./portal.mjs";
 const db = new DatabaseSync(process.env.AUDIT_DB || "audit.sqlite");
 db.exec(
   "PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS changes(seq INTEGER PRIMARY KEY,eng TEXT,id TEXT UNIQUE,actor TEXT,event TEXT);CREATE INDEX IF NOT EXISTS room ON changes(eng,seq)",
 );
-const get = db.prepare("SELECT actor,event FROM changes WHERE id=? AND eng=?");
+const protection = storage(db),
+  { encrypt, decrypt } = protection,
+  portal = clientService(db, protection);
+const existingRow = db.prepare(
+  "SELECT actor,event FROM changes WHERE id=? AND eng=?",
+);
+function get(id, eng) {
+  const record = existingRow.get(id, eng);
+  if (record) record.event = decrypt(record.event, eng + id + record.actor);
+  return record;
+}
 const put = db.prepare(
   "INSERT INTO changes(eng,id,actor,event) VALUES(?,?,?,?)",
 );
 const changes = db.prepare(
-  "SELECT seq,event FROM changes WHERE eng=? AND seq>? ORDER BY seq LIMIT 32",
+  "SELECT seq,id,actor,event FROM changes WHERE eng=? AND seq>? ORDER BY seq LIMIT 256",
 );
 const types = {
   ".txt": "text/plain",
@@ -44,7 +55,7 @@ createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
   try {
-    if (req.url !== "/api/sync") {
+    if (!["/api/sync", "/api/requests", "/api/profile"].includes(req.url)) {
       if (
         req.method !== "GET" ||
         !/^\/[a-zA-Z0-9_./-]*$/.test(req.url) ||
@@ -79,32 +90,40 @@ createServer(async (req, res) => {
       res.setHeader("Access-Control-Allow-Methods", "POST");
     }
     if (req.method === "OPTIONS") return reply(204);
-    const user = users.find(
-      (u) => u.token && req.headers.authorization === "Bearer " + u.token,
-    );
+    const user = await authorize(req.headers.authorization);
     if (!user || req.method !== "POST") return reply(403);
+    if (req.url === "/api/profile")
+      return reply(200, {
+        name: user.name,
+        role: user.role,
+        engagements: user.engagements,
+      });
+    if (user.role === "client" && req.url !== "/api/requests")
+      return reply(403);
     let size = 0,
       parts = [];
     for await (const chunk of req) {
       if ((size += chunk.length) > 30000000) return reply(413);
       parts.push(chunk);
     }
-    const { eng, cursor, events } = JSON.parse(Buffer.concat(parts));
+    const body = JSON.parse(Buffer.concat(parts));
+    if (req.url === "/api/requests") return portal(user, body, reply);
+    const { eng, cursor, events } = body;
     if (!user.engagements.includes(eng)) return reply(403);
     if (
       !Number.isSafeInteger(cursor) ||
       cursor < 0 ||
       !Array.isArray(events) ||
-      events.length > 1
+      events.length > 256
     )
       return reply(400);
+    const pending = [];
     for (const raw of events) {
       const e = eventSchema.parse(raw),
         p = e.payload;
       if (e.eng !== eng) return reply(400);
-      if (e.parents.length && !["plan", "decision"].includes(p.kind))
-        return reply(400);
-      const existing = get.get(e.id, eng);
+      if (e.parents.length && !versioned(p.kind)) return reply(400);
+      const existing = get(e.id, eng);
       if (existing) {
         if (existing.event !== JSON.stringify(e)) return reply(409);
         continue;
@@ -118,37 +137,58 @@ createServer(async (req, res) => {
       )
         return reply(403);
       if (p.kind === "review") {
-        const decision = get.get(p.revision, eng);
+        const decision = get(p.revision, eng);
         if (
           !decision ||
           decision.actor === user.name ||
           JSON.parse(decision.event).target !== e.target ||
-          JSON.parse(decision.event).payload.kind !== "decision"
+          !["paper", "decision", "threshold"].includes(
+            JSON.parse(decision.event).payload.kind,
+          ) ||
+          JSON.parse(decision.event).payload.ready === false
         )
           return reply(403);
       }
       if (
-        p.kind === "doc" &&
+        (p.kind === "doc" || p.kind === "ledger") &&
         createHash("sha256")
-          .update(Buffer.from(p.value.data, "base64"))
-          .digest("hex") !== p.value.hash
+          .update(Buffer.from((p.kind === "doc" ? p.value : p).data, "base64"))
+          .digest("hex") !== (p.kind === "doc" ? p.value : p).hash
       )
         return reply(400);
-      put.run(eng, e.id, user.name, JSON.stringify(e));
+      pending.push([
+        eng,
+        e.id,
+        user.name,
+        encrypt(JSON.stringify(e), eng + e.id + user.name),
+      ]);
     }
-    const out = [];
+    if (pending.length) {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        for (const row of pending) put.run(...row);
+        db.exec("COMMIT");
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
+    }
+    const out = [],
+      actors = {};
     let next = cursor,
       n = 0;
     for (const row of changes.iterate(eng, cursor)) {
-      out.push(JSON.parse(row.event));
+      out.push(JSON.parse(decrypt(row.event, eng + row.id + row.actor)));
+      actors[row.id] = row.actor;
       next = row.seq;
       n += row.event.length;
       if (n > 2000000) break;
     }
     reply(200, {
       events: out,
+      actors,
       cursor: next,
-      more: out.length === 32 || n > 2000000,
+      more: out.length === 256 || n > 2000000,
     });
   } catch {
     reply(400);

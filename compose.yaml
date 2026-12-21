@@ -5,6 +5,11 @@ services:
       - "127.0.0.1:4173:4173"
     environment:
       AUDIT_USERS: ${AUDIT_USERS:-[]}
+      AUDIT_ISSUER:
+      AUDIT_AUDIENCE:
+      AUDIT_JWKS:
+      AUDIT_DATA_KEY:
+      AUDIT_ORIGINS:
     volumes:
       - records:/data
 volumes:

@@ -13,12 +13,14 @@ export function Viewer({
   doc,
   region,
   set,
+  initialPage,
 }: {
   doc: Doc;
   region?: Box;
-  set: (b?: Box) => void;
+  set?: (b?: Box) => void;
+  initialPage?: number;
 }) {
-  const [page, P] = useState(region?.page || 1),
+  const [page, P] = useState(initialPage || region?.page || 1),
     [count, C] = useState(1),
     [scale, S] = useState(100),
     [err, E] = useState("");
@@ -94,8 +96,8 @@ export function Viewer({
             maxWidth: scale * 5.6,
             position: "relative",
             margin: "auto",
-            touchAction: "none",
-            cursor: "crosshair",
+            touchAction: set ? "none" : "auto",
+            cursor: set ? "crosshair" : "auto",
           }}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -108,7 +110,7 @@ export function Viewer({
               w = Math.abs(a - x),
               h = Math.abs(b - y);
             if (w * h > 0.00001)
-              set({ x: Math.min(a, x), y: Math.min(b, y), w, h, page });
+              set?.({ x: Math.min(a, x), y: Math.min(b, y), w, h, page });
           }}
         >
           <div ref={host} />
@@ -128,9 +130,11 @@ export function Viewer({
         <Scan size={15} />
         {region
           ? "Highlighted on page " + region.page
-          : "Drag on the invoice to highlight evidence"}
+          : set
+            ? "Drag on the invoice to highlight evidence"
+            : "Source document"}
         <span className="grow" />
-        {region && <button onClick={() => set()}>Clear</button>}
+        {region && set && <button onClick={() => set?.()}>Clear</button>}
       </div>
     </>
   );
