@@ -1,0 +1,96 @@
+"""Test the Windows components and the web side of the Swift bridge offline."""
+import shutil
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
+    errors = []
+
+    def workspace(agent, bridge=""):
+        page = browser.new_page(user_agent=f"Mozilla/5.0 ({agent}) AppleWebKit/537.36 Safari/537.36",
+                                viewport={"width":1320,"height":860})
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.set_default_timeout(15000)
+        if bridge:
+            page.add_init_script(bridge)
+        page.goto("http://127.0.0.1:4173")
+        page.locator("mark").wait_for()
+        if not bridge:
+            page.wait_for_function("!!navigator.serviceWorker.controller")
+        page.context.set_offline(True)
+        return page
+
+    win = workspace("Windows NT 10.0; Win64; x64")
+    def click(label):
+        win.get_by_role("button", name=label, exact=True).click()
+
+    assert win.locator('[data-shell="fluent"] nav .fui-Button').count()==19
+    assert win.locator('[aria-current=page]').inner_text()=="Workbench"
+    click("Import")
+    win.get_by_role("dialog", name="Import").wait_for()
+    click("Close")
+    search = win.get_by_label("Find a tool")
+    search.fill("esti")
+    assert win.locator("nav button").count()==1
+    search.press("Enter")
+    click("New estimate")
+    win.locator("[name=title]").fill("Unpublished edit")
+    click("Hide sidebar")
+    win.emulate_media(color_scheme="dark")
+    win.wait_for_function("getComputedStyle(document.querySelector('.windows')).getPropertyValue('--colorNeutralBackground1').trim().toLowerCase()==='#292929' || getComputedStyle(document.querySelector('.windows')).backgroundColor !== 'rgb(255, 255, 255)'")
+    win.set_viewport_size({"width":390,"height":780})
+    assert win.locator(".winBar").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    click("Show sidebar")
+    win.mouse.click(350,400)
+    assert win.locator("[name=title]").input_value()=="Unpublished edit"
+    click("Show sidebar")
+    click("Workbench")
+    win.emulate_media(forced_colors="active")
+    click("Show sidebar")
+    click("Settings")
+    click("Close")
+    win.set_viewport_size({"width":1320,"height":860})
+    win.emulate_media(forced_colors="none")
+    click("Export")
+    win.get_by_role("dialog", name="Export").wait_for()
+    click("Close")
+    win.reload()
+    win.locator('[data-shell="fluent"] mark').wait_for()
+    win.close()
+
+    mac = workspace("Macintosh; Intel Mac OS X 14_6", """
+        window.__TAURI_INTERNALS__ = {invoke: async (cmd,args)=>{
+          if(cmd !== "mac_shell") throw Error(cmd);
+          const first=!window.shell;
+          window.shell=JSON.parse(args.state);
+          if(first) window.dispatchEvent(new CustomEvent("openaudit-shell",{detail:"ready"}));
+        }}
+    """)
+    def send(action):
+        mac.evaluate("action => window.dispatchEvent(new CustomEvent('openaudit-shell',{detail:action}))",action)
+    mac.wait_for_function("window.shell?.canImport&&!window.shell.blocked")
+    assert mac.locator('[data-shell=swift] main').bounding_box()["x"]==232
+    assert mac.locator("aside").count()==0
+    assert mac.evaluate("window.shell.sections.flatMap(g=>g.items).length")==19
+    send("Estimates")
+    mac.wait_for_function("window.shell.view==='Estimates'")
+    send("Toggle")
+    mac.wait_for_function("!window.shell.side")
+    assert mac.locator("main").bounding_box()["x"]==0
+    send("Import")
+    mac.wait_for_function("window.shell.blocked")
+    send("Workbench")
+    send("Export")
+    mac.get_by_role("dialog",name="Import").wait_for()
+    mac.get_by_role("button",name="Close").click()
+    mac.wait_for_function("!window.shell.blocked")
+    send("Invalid command")
+    assert mac.locator(".estimates").count()==1
+    mac.close()
+    fallback = workspace("Macintosh; Intel Mac OS X 14_6",
+                         "window.__TAURI_INTERNALS__={invoke:async()=>{throw Error('offline')}}")
+    assert fallback.locator('[data-shell=standard] aside').count()==1
+    fallback.close()
+    assert not errors,errors
+    browser.close()
+    print("Fluent 2 navigation, offline reload, compact forms, native action guards and fallback passed.")

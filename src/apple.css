@@ -1,0 +1,68 @@
+.drawerScrim {
+  display: none;
+}
+@media (max-width: 980px) {
+  .app .drawerScrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: #0004;
+    border-radius: 0;
+    z-index: 2;
+  }
+}
+/* The two NSHostingViews sit above the WKWebView in point coordinates. */
+.app[data-shell="swift"] {
+  --accent: light-dark(#0064d2, #75bfff);
+  --active: light-dark(#dcecff, #163e66);
+  --side: light-dark(#f2f2f4, #323234);
+  --sub: light-dark(#0000000b, #ffffff10);
+  font:
+    13px -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  padding-top: 52px;
+}
+@media (min-width: 981px) {
+  .app[data-shell="swift"][data-side="true"] {
+    padding-left: 232px;
+  }
+}
+[data-shell="swift"] :is(button, select, textarea, input) {
+  border-radius: 6px;
+  min-height: 30px;
+}
+[data-shell="swift"] button.primary {
+  background: AccentColor;
+  color: AccentColorText;
+}
+[data-shell="swift"] .group {
+  border-radius: 10px;
+  box-shadow: none;
+}
+[data-shell="swift"] .line[aria-current="true"] {
+  background: Highlight;
+  color: HighlightText;
+}
+[data-shell="swift"] .line[aria-current="true"] :is(small, span:nth-child(2)) {
+  color: inherit;
+}
+[data-shell="swift"] dialog {
+  border-radius: 12px;
+}
+[data-shell="swift"] .content {
+  font-size: 14px;
+}
+@media (max-width: 980px) {
+  .app[data-shell="swift"] .drawerScrim {
+    left: 232px;
+  }
+  .app[data-shell="fluent"] .drawerScrim {
+    left: 240px;
+  }
+}
+@media (min-width: 981px) and (max-width: 1052px) {
+  [data-shell="swift"][data-side="true"] .split {
+    grid-template-columns: minmax(370px, 47fr) minmax(370px, 53fr);
+  }
+}

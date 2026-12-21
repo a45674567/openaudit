@@ -1,0 +1,320 @@
+.windows {
+  --base: var(--colorNeutralBackground1);
+  --side: var(--colorNeutralBackground3);
+  --ink: var(--colorNeutralForeground1);
+  --dim: var(--colorNeutralForeground2);
+  --line: var(--colorNeutralStroke2);
+  --sub: var(--colorNeutralBackground3);
+  --active: var(--colorBrandBackground2);
+  --accent: var(--colorBrandForeground1);
+  font-family: "Segoe UI Variable Text", "Segoe UI", var(--fontFamilyBase);
+}
+.windows aside {
+  width: 240px;
+  padding: 0 12px;
+  gap: 0;
+  overflow: hidden;
+  border: 0;
+  background: var(--side);
+}
+.windows aside header {
+  height: 54px;
+  padding-left: 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.windows .winLogo {
+  background: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+.windows .fui-Button svg,
+.windows .fui-ToolbarButton svg,
+.windows .winLogo svg,
+.windows .winSearch svg {
+  width: 20px;
+  height: 20px;
+}
+.windows aside .fui-Button {
+  min-height: 34px;
+  gap: 4px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.windows aside .winClient {
+  background: var(--base);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow2);
+  border-radius: var(--borderRadiusMedium);
+  padding: 10px;
+  font-weight: 600;
+  margin: 6px 0 14px;
+}
+.windows .winClient > span:not(.fui-Button__icon) {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.windows .winClient small {
+  margin-top: 0;
+}
+.windows .winClient > svg {
+  width: 16px;
+  height: 16px;
+}
+.windows .winSearch {
+  width: 100%;
+  flex: none;
+  max-width: 100%;
+}
+.windows .winSearch input {
+  background: none;
+  min-height: 30px;
+  padding: 0;
+}
+.windows .winSearch input:focus-visible {
+  outline: none;
+}
+.windows aside nav {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 10px;
+}
+.windows aside nav p {
+  padding: 0 10px;
+}
+.windows aside h4 {
+  margin: 15px 10px 5px;
+  font-weight: 600;
+  font-size: 12px;
+}
+.windows aside nav .fui-Button {
+  width: 100%;
+  position: relative;
+  padding-left: 12px;
+}
+.windows aside nav .fui-Button[aria-current="page"] {
+  background: var(--base);
+  color: var(--ink);
+  font-weight: 600;
+}
+.windows aside nav .fui-Button[aria-current="page"]::before,
+.windows .line[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: calc(50% - 9px);
+  height: 18px;
+  width: 3px;
+  background: var(--colorCompoundBrandBackground);
+  border-radius: 2px;
+}
+.windows aside nav .fui-Button[aria-current="page"] svg {
+  color: var(--accent);
+}
+.windows aside nav em {
+  background: var(--colorPaletteMarigoldBackground2);
+  color: var(--colorPaletteMarigoldForeground2);
+  padding: 0 7px;
+}
+.windows .winStatus {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  padding: 9px 0;
+}
+.windows .winStatus .fui-Button:first-child {
+  flex: 1;
+  font-size: 12px;
+  padding-inline: 4px;
+  gap: 0;
+}
+.windows .winBar {
+  background: var(--base);
+  padding: 0 14px 0 18px;
+  min-height: 54px;
+  border-bottom: 1px solid var(--line);
+  font-size: 17px;
+}
+.windows .winBar strong {
+  flex: 1;
+  font-weight: 600;
+}
+.windows .winBar .fui-Toolbar {
+  gap: 4px;
+  padding: 0;
+}
+.windows .winBar button {
+  font-size: 14px;
+  font-weight: 400;
+}
+.windows .winBar button:hover:not(:disabled),
+.windows aside button:hover:not(:disabled) {
+  background: var(--colorNeutralBackground1Hover);
+}
+.windows aside button:active:not(:disabled) {
+  background: var(--colorNeutralBackground1Pressed);
+}
+.windows
+  :where(button, input, textarea, select, .line, .tools, .hint, .search, .tag) {
+  border-radius: var(--borderRadiusMedium);
+}
+.windows
+  :is(main, dialog, .gate)
+  :is(
+    select,
+    textarea,
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="range"],
+      [type="file"],
+      #search
+    )
+  ),
+.windows .search {
+  background: var(--base);
+  border: 1px solid var(--colorNeutralStroke1);
+  border-bottom-color: var(--colorNeutralStrokeAccessible);
+  border-radius: 4px;
+  min-height: 32px;
+  padding-block: 6px;
+}
+.windows .search {
+  padding-block: 0;
+}
+.windows .search input {
+  min-height: 32px;
+  padding-block: 4px;
+}
+.windows .search:focus-within,
+.windows :is(main, dialog, .gate) :is(select, textarea, input):focus-visible {
+  box-shadow: inset 0 -2px 0 var(--colorCompoundBrandStroke);
+  outline: none;
+}
+.windows .search input:focus-visible {
+  box-shadow: none;
+}
+.windows :is(button, summary):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.windows button.primary {
+  border-radius: 4px;
+  background: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+  font-weight: 600;
+}
+.windows button.primary:hover:not(:disabled) {
+  background: var(--colorBrandBackgroundHover);
+  filter: none;
+}
+.windows button.primary:active:not(:disabled) {
+  background: var(--colorBrandBackgroundPressed);
+}
+.windows .line {
+  border-radius: 4px;
+  font-weight: 400;
+}
+.windows .line[aria-current="true"] {
+  color: var(--ink);
+  background: var(--active);
+}
+.windows .line:hover:not([aria-current="true"]) {
+  background: var(--colorNeutralBackground1Hover);
+}
+.windows h2 {
+  font-size: 20px;
+  line-height: 28px;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+.windows .tag {
+  border-radius: 4px;
+}
+.windows .tools {
+  border-radius: 6px 6px 0 0;
+}
+.windows .hint {
+  border-radius: 0 0 6px 6px;
+}
+.windows .group {
+  box-shadow: var(--shadow2);
+  border-radius: 8px;
+}
+.windows dialog {
+  box-shadow: var(--shadow64);
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.windows .estimateResult {
+  border-radius: 4px;
+}
+@media (min-width: 981px) and (max-width: 1080px) {
+  .windows aside {
+    width: 210px;
+    padding: 0 6px;
+  }
+  .windows .split {
+    grid-template-columns: minmax(380px, 47fr) minmax(380px, 53fr);
+  }
+}
+@media (max-width: 980px) {
+  .windows aside {
+    box-shadow: var(--shadow16);
+  }
+}
+@media (max-width: 560px) {
+  .windows .winBar {
+    padding: 0 8px;
+    font-size: 15px;
+    gap: 4px;
+  }
+  .windows
+    .winBar
+    button
+    > span:not(.fui-Button__icon, .fui-ToolbarButton__icon) {
+    display: none;
+  }
+  .windows .winBar button {
+    min-width: 32px;
+    padding-inline: 6px;
+  }
+}
+@media (forced-colors: active) {
+  .windows [aria-current="page"],
+  .windows .line[aria-current="true"] {
+    border: 2px solid Highlight;
+  }
+  .windows :is(input, button, select, textarea, summary):focus-visible {
+    outline: 2px solid Highlight !important;
+  }
+}
+.windows aside header,
+.windows aside nav .fui-Button,
+.windows aside .winStatus .fui-Button:first-child {
+  justify-content: flex-start;
+}
+.windows aside header .fui-Button {
+  margin-left: auto;
+}
+.windows .winSearch input {
+  padding-left: 6px;
+}
+.windows .winBar .fui-ToolbarButton {
+  gap: 0;
+}
+.windows .winStatus .fui-Button:first-child {
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+}
+.windows aside .winClient {
+  min-height: 60px;
+}

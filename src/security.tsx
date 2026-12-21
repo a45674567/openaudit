@@ -2,28 +2,33 @@ import { useState, useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, openVault, enableVault, isUnlocked } from "./store";
 import { LockKeyhole } from "lucide-react";
-export function Lock() {
-  const lock = () => {
-    sessionStorage.clear();
-    location.reload();
-  };
+export function lockWorkspace() {
+  sessionStorage.clear();
+  location.reload();
+}
+export function useVaultTimeout() {
   useEffect(() => {
+    if (!isUnlocked()) return;
     let timer: number;
     const renew = () => {
       clearTimeout(timer);
-      timer = window.setTimeout(lock, 15 * 60000);
+      timer = window.setTimeout(lockWorkspace, 15 * 60000);
     };
     renew();
+    window.addEventListener("openaudit-shell", renew);
     window.addEventListener("pointerdown", renew);
     window.addEventListener("keydown", renew);
     return () => {
       clearTimeout(timer);
+      window.removeEventListener("openaudit-shell", renew);
       window.removeEventListener("pointerdown", renew);
       window.removeEventListener("keydown", renew);
     };
   }, []);
+}
+export function Lock() {
   return (
-    <button onClick={lock}>
+    <button onClick={lockWorkspace}>
       <LockKeyhole />
       Lock workspace
     </button>

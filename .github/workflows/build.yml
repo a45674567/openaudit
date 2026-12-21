@@ -17,6 +17,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+      - name: Check native SwiftUI and WebKit integration
+        if: runner.os == 'macOS'
+        run: |
+          xcrun swiftc -swift-version 5 -parse-as-library src-tauri/macos/AuditShell.swift test/MacShell.swift -o "$RUNNER_TEMP/check-shell"
+          "$RUNNER_TEMP/check-shell"
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -77,6 +82,7 @@ jobs:
           docker compose up -d
           trap 'docker compose down' EXIT
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:4173/ -o /dev/null
+          python test/desktop.py
           python test/balance.py
           python test/sampling.py
           python test/risk.py

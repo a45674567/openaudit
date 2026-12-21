@@ -1,3 +1,13 @@
+import {
+  useMacShell,
+  windows,
+  destinations,
+  sections,
+  type Controls,
+  type Destination,
+} from "./desktop";
+import "./apple.css";
+type WindowsUI = typeof import("./windows");
 import { Estimates } from "./estimates-ui";
 import { Reporting } from "./reporting-ui";
 import { Finalisation } from "./closing-ui";
@@ -46,7 +56,14 @@ import {
 } from "lucide-react";
 import { Client, Requests, identity } from "./requests";
 import { Inbox } from "lucide-react";
-import { Gate, Password, Lock, VaultSettings } from "./security";
+import {
+  Gate,
+  Password,
+  Lock,
+  VaultSettings,
+  lockWorkspace,
+  useVaultTimeout,
+} from "./security";
 import { protect, unlockPackage } from "./protection";
 import {
   expired,
@@ -95,27 +112,27 @@ if (
   !("__TAURI_INTERNALS__" in window)
 )
   navigator.serviceWorker.register("/sw.js");
-const nav = [
-  ["Workbench", Table2],
-  ["Documents", Files],
-  ["Requests", Inbox],
-  ["Confirmations", Mail],
-  ["Exceptions", TriangleAlert],
-  ["Reviews", ClipboardCheck],
-  ["Analytics", ChartNoAxesCombined],
-  ["Lead schedules", FileSpreadsheet],
-  ["Sampling", ListChecks],
-  ["Research", Search],
-  ["Planning", BookOpen],
-  ["Risks", ShieldAlert],
-  ["Workpapers", NotebookPen],
-  ["Estimates", Calculator],
-  ["Misstatements", Scale],
-  ["Finalisation", CalendarCheck],
-  ["Reporting", ScrollText],
-  ["Completion", ShieldCheck],
-  ["Activity", History],
-] as const;
+const icons: Record<Destination, typeof Table2> = {
+  Workbench: Table2,
+  Documents: Files,
+  Requests: Inbox,
+  Confirmations: Mail,
+  Exceptions: TriangleAlert,
+  Reviews: ClipboardCheck,
+  Analytics: ChartNoAxesCombined,
+  "Lead schedules": FileSpreadsheet,
+  Sampling: ListChecks,
+  Research: Search,
+  Planning: BookOpen,
+  Risks: ShieldAlert,
+  Workpapers: NotebookPen,
+  Estimates: Calculator,
+  Misstatements: Scale,
+  Finalisation: CalendarCheck,
+  Reporting: ScrollText,
+  Completion: ShieldCheck,
+  Activity: History,
+};
 const label = (e: Event) =>
   e.payload.kind === "eng" ? e.payload.name + " · " + e.payload.period : "";
 const short = (date: string) =>
@@ -176,7 +193,8 @@ function OfflineStatus() {
     </p>
   );
 }
-function App() {
+function App({ win }: { win?: WindowsUI }) {
+  useVaultTimeout();
   const all = useLiveQuery(loadEvents);
   const grants = useLiveQuery(
     async () => new Map((await db.grants.toArray()).map((g) => [g.eng, g])),
@@ -387,77 +405,128 @@ function App() {
       </button>
     </div>
   );
+  const controls: Controls = {
+    state: {
+      view,
+      title: view === "Workbench" ? "Evidence Workbench" : view,
+      engagement:
+        selected?.payload.kind === "eng" ? selected.payload.name : "Engagement",
+      period: selected?.payload.kind === "eng" ? selected.payload.period : "",
+      sync: syncState || (grant ? "Offline copy" : "Local workspace"),
+      exceptions: exceptions.length,
+      side,
+      canImport: !locked && grant?.role !== "reviewer",
+      canExport: !locked,
+      blocked: !!(modal || busy),
+      vault: isUnlocked(),
+    },
+    send(action) {
+      const s = controls.state;
+      if (s.blocked) return;
+      if (action === "Toggle") H((v) => !v);
+      else if (action === "Lock" && s.vault) lockWorkspace();
+      else if (destinations.has(action)) go(action);
+      else if (
+        ["Sync", "Engagements", "Settings"].includes(action) ||
+        (action === "Import" && s.canImport) ||
+        (action === "Export" && s.canExport)
+      )
+        M(action);
+    },
+  };
+  const native = useMacShell(controls);
+  const { state: s } = controls;
   return (
-    <div className="app">
-      {side && (
-        <aside>
-          <header>
-            <div className="logo">
-              <Layers />
-            </div>
-            OpenAudit
-            <button aria-label="Hide sidebar" onClick={() => H(false)}>
-              <PanelLeft />
+    <div
+      className="app"
+      data-shell={native ? "swift" : win ? "fluent" : "standard"}
+      data-side={side}
+    >
+      {(native || win) && side && (
+        <button
+          className="drawerScrim"
+          aria-label="Dismiss sidebar"
+          onClick={() => H(false)}
+        />
+      )}
+      {native ? null : win ? (
+        <win.Sidebar {...controls} />
+      ) : (
+        side && (
+          <aside>
+            <header>
+              <div className="logo">
+                <Layers />
+              </div>
+              OpenAudit
+              <button aria-label="Hide sidebar" onClick={() => H(false)}>
+                <PanelLeft />
+              </button>
+            </header>
+            <button className="client" onClick={() => M("Engagements")}>
+              <FolderOpen />
+              <span>
+                {s.engagement}
+                <small>{s.period}</small>
+              </span>
+              <ChevronDown />
             </button>
-          </header>
-          <button className="client" onClick={() => M("Engagements")}>
-            <FolderOpen />
-            <span>
-              {selected?.payload.kind === "eng"
-                ? selected.payload.name
-                : "Engagement"}
-              <small>
-                {selected?.payload.kind === "eng" && selected.payload.period}
-              </small>
-            </span>
-            <ChevronDown />
-          </button>
-          <h4>Engagement</h4>
-          {nav.map(([name, Icon]) => (
-            <button
-              key={name}
-              aria-current={view === name}
-              onClick={() => go(name)}
-            >
-              <Icon />
-              {name}
-              {name === "Exceptions" && !!exceptions.length && (
-                <em>{exceptions.length}</em>
-              )}
+            <h4>Engagement</h4>
+            {sections.flatMap((group) =>
+              group.items.map(([name]) => {
+                const Icon = icons[name];
+                return (
+                  <button
+                    key={name}
+                    aria-current={view === name}
+                    onClick={() => go(name)}
+                  >
+                    <Icon />
+                    {name}
+                    {name === "Exceptions" && !!exceptions.length && (
+                      <em>{exceptions.length}</em>
+                    )}
+                  </button>
+                );
+              }),
+            )}
+            <div className="grow" />
+            <button onClick={() => M("Sync")}>
+              {syncState ? <Cloud /> : <HardDrive />}
+              {s.sync}
             </button>
-          ))}
-          <div className="grow" />
-          <button onClick={() => M("Sync")}>
-            {syncState ? <Cloud /> : <HardDrive />}
-            {syncState || (grant ? "Offline copy" : "Local workspace")}
-          </button>
-          <button onClick={() => M("Settings")}>
-            <Settings />
-            Settings
-          </button>
-          {isUnlocked() && <Lock />}
-        </aside>
+            <button onClick={() => M("Settings")}>
+              <Settings />
+              Settings
+            </button>
+            {isUnlocked() && <Lock />}
+          </aside>
+        )
       )}
       <main>
-        <header className="bar">
-          {!side && (
-            <button aria-label="Show sidebar" onClick={() => H(true)}>
-              <PanelLeft />
+        {native ? null : win ? (
+          <win.CommandBar {...controls} />
+        ) : (
+          <header className="bar">
+            {!side && (
+              <button aria-label="Show sidebar" onClick={() => H(true)}>
+                <PanelLeft />
+              </button>
+            )}
+            <button
+              disabled={locked || grant?.role === "reviewer"}
+              onClick={() => M("Import")}
+            >
+              <ArrowDownToLine />
+              Import
             </button>
-          )}
-          <button
-            disabled={locked || grant?.role === "reviewer"}
-            onClick={() => M("Import")}
-          >
-            <ArrowDownToLine />
-            Import
-          </button>
-          <strong>{view === "Workbench" ? "Evidence Workbench" : view}</strong>
-          <button disabled={locked} onClick={() => M("Export")}>
-            <ArrowUpFromLine />
-            Export
-          </button>
-        </header>
+            <strong>{s.title}</strong>
+            <button disabled={locked} onClick={() => M("Export")}>
+              <ArrowUpFromLine />
+              Export
+            </button>
+          </header>
+        )}
         {!modal && notice}
         {locked && grants && (
           <div className="gate group">
@@ -1084,7 +1153,7 @@ function App() {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.12 · Evaluation build for synthetic data. This
+                  OpenAudit 0.12.1 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
@@ -1420,12 +1489,17 @@ function Inspect({
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(
-  location.hash === "#client" ? (
-    <Client />
-  ) : (
-    <Gate>
-      <App />
-    </Gate>
-  ),
-);
+const root = createRoot(document.getElementById("root")!);
+function render(win?: WindowsUI) {
+  const content =
+    location.hash === "#client" ? (
+      <Client />
+    ) : (
+      <Gate>
+        <App win={win} />
+      </Gate>
+    );
+  root.render(win ? <win.Theme>{content}</win.Theme> : content);
+}
+if (windows) import("./windows").then(render, () => render());
+else render();
