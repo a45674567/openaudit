@@ -28,7 +28,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
            dict(name='Reviewer',role='reviewer',token=secrets.token_hex(30),engagements=[eng])]
     env=dict(os.environ,AUDIT_USERS=json.dumps(users),AUDIT_OFFLINE_HOURS='0.0015',
              PORT='4190',HOST='127.0.0.1',AUDIT_DB=str(Path(folder)/'test.sqlite'),
-             AUDIT_ORIGINS='http://127.0.0.1:4173',AUDIT_DATA_KEY=base64.b64encode(secrets.token_bytes(32)).decode())
+             AUDIT_ORIGINS='http://127.0.0.1:4173',AUDIT_DATA_KEY=os.environ.get("AUDIT_DATA_KEY") or base64.b64encode(secrets.token_bytes(32)).decode())
     server=subprocess.Popen(['node','server.mjs'],env=env,stdout=subprocess.PIPE)
     try:
         assert server.stdout.readline()

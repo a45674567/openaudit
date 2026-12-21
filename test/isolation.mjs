@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import { openDatabase } from "../database.mjs";
+import postgres from "postgres";
+if (process.env.OPENAUDIT_EPHEMERAL_DATABASE !== "1")
+  throw Error("Use bash test/postgres.sh for this fixture");
+const sql = postgres(process.env.AUDIT_POSTGRES);
+const rows = await sql`select * from changes`;
+assert.equal(rows.length, 0);
+const db = await openDatabase();
+const user = { role: "preparer", name: "Test" };
+const put = db.prepare(
+  "insert into changes(eng,id,actor,event) values(?,?,?,?)",
+);
+const read = db.prepare("select id from changes");
+await db.transaction("one", user, () =>
+  put.run("one", "only-one", "Test", "fixture"),
+);
+await db.transaction("two", user, () =>
+  put.run("two", "only-two", "Test", "fixture"),
+);
+await db.transaction("one", user, async () =>
+  assert.deepEqual(
+    (await read.all()).map((r) => r.id),
+    ["only-one"],
+  ),
+);
+await db.transaction("one", { ...user, role: "client" }, async () =>
+  assert.equal((await read.all()).length, 0),
+);
+await assert.rejects(
+  db.transaction("two", user, () =>
+    put.run("one", "invalid", "Test", "fixture"),
+  ),
+  /row-level security/,
+);
+await sql.end();
+console.log("PostgreSQL read and write isolation passed");
+process.exit(0);

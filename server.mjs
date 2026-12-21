@@ -1,7 +1,7 @@
 import { draftIndex } from "./merge.mjs";
 import { createServer } from "node:http";
 import { createReadStream, statSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
+import { openDatabase } from "./database.mjs";
 import { resolve, extname } from "node:path";
 import { createHash } from "node:crypto";
 import { eventSchema, versioned } from "./src/core.ts";
@@ -18,18 +18,18 @@ if (process.argv.includes("--version")) {
 import { authorize, storage } from "./access.mjs";
 import { transfers } from "./transfer.mjs";
 import { clientService } from "./portal.mjs";
-const db = new DatabaseSync(process.env.AUDIT_DB || "audit.sqlite");
+const db = await openDatabase();
 db.exec(
   "PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS changes(seq INTEGER PRIMARY KEY,eng TEXT,id TEXT UNIQUE,actor TEXT,event TEXT);CREATE INDEX IF NOT EXISTS room ON changes(eng,seq)",
 );
-const protection = storage(db),
+const protection = await storage(db),
   { encrypt, decrypt } = protection,
   portal = clientService(db, protection);
 const existingRow = db.prepare(
   "SELECT actor,event FROM changes WHERE id=? AND eng=?",
 );
-function get(id, eng) {
-  const record = existingRow.get(id, eng);
+async function get(id, eng) {
+  const record = await existingRow.get(id, eng);
   if (record) record.event = decrypt(record.event, eng + id + record.actor);
   return record;
 }
@@ -120,111 +120,12 @@ createServer(async (req, res) => {
       parts.push(chunk);
     }
     const body = JSON.parse(Buffer.concat(parts));
-    if (req.url === "/api/requests") return portal(user, body, reply);
-    if (req.url === "/api/transfer") return files.handle(user, body, reply);
-    const { eng, cursor, events } = body;
-    if (!user.engagements.includes(eng)) return reply(403, { denied: true });
-    if (
-      !Number.isSafeInteger(cursor) ||
-      cursor < 0 ||
-      !Array.isArray(events) ||
-      events.length > 256
-    )
-      return reply(400);
-    const pending = [],
-      buckets = [],
-      drafts = [];
-    for (const raw of events) {
-      const e = eventSchema.parse(raw),
-        p = e.payload;
-      if (e.eng !== eng) return reply(400);
-      if (e.parents.length && !versioned(p.kind)) return reply(400);
-      if (body.chunked) {
-        const bucket = files.hydrate(e, user);
-        if (bucket) {
-          if (events.length !== 1) return reply(400);
-          buckets.push(bucket);
-        }
-      }
-      const existing = get(e.id, eng);
-      if (existing) {
-        if (existing.event !== JSON.stringify(e)) return reply(409);
-        continue;
-      }
-      if (
-        user.role !== "manager" &&
-        !(
-          (user.role === "preparer" && p.kind !== "review") ||
-          (user.role === "reviewer" && ["review", "note"].includes(p.kind))
-        )
-      )
-        return reply(403);
-      if (p.kind === "review") {
-        const decision = get(p.revision, eng);
-        if (
-          !decision ||
-          decision.actor === user.name ||
-          JSON.parse(decision.event).target !== e.target ||
-          !["paper", "decision", "threshold"].includes(
-            JSON.parse(decision.event).payload.kind,
-          ) ||
-          JSON.parse(decision.event).payload.ready === false
-        )
-          return reply(403);
-      }
-      if (
-        (p.kind === "doc" || p.kind === "ledger") &&
-        createHash("sha256")
-          .update(Buffer.from((p.kind === "doc" ? p.value : p).data, "base64"))
-          .digest("hex") !== (p.kind === "doc" ? p.value : p).hash
-      )
-        return reply(400);
-      if (["paper", "plan"].includes(p.kind)) drafts.push(e);
-      pending.push([
-        eng,
-        e.id,
-        user.name,
-        encrypt(JSON.stringify(e), eng + e.id + user.name),
-      ]);
-    }
-    if (pending.length) {
-      db.exec("BEGIN IMMEDIATE");
-      try {
-        for (const row of pending) put.run(...row);
-        if (drafts.length) merge(eng, drafts);
-        db.exec("COMMIT");
-      } catch (e) {
-        db.exec("ROLLBACK");
-        throw e;
-      }
-    }
-    for (const bucket of buckets) files.discard(bucket);
-    const blobs = {},
-      out = [],
-      actors = {};
-    let next = cursor,
-      n = 0;
-    for (const row of changes.iterate(eng, cursor)) {
-      const change = JSON.parse(decrypt(row.event, eng + row.id + row.actor));
-      if (body.chunked) files.split(change, blobs);
-      out.push(change);
-      actors[row.id] = row.actor;
-      next = row.seq;
-      n += row.event.length;
-      if (n > 2000000) break;
-    }
-    reply(200, {
-      events: out,
-      blobs,
-      grant: {
-        role: user.role,
-        name: user.name,
-        seconds: Math.floor(offlineHours * 3600),
-      },
-      actors,
-      cursor: next,
-      more: out.length === 256 || n > 2000000,
-    });
+    if (typeof body.eng !== "string" || !user.engagements.includes(body.eng))
+      return reply(403, { denied: true });
+    const result = await db.transaction(body.eng, user, () =>
+      dispatch(req.url, user, body),
+    );
+    reply(result.status, result.data);
   } catch {
     reply(400);
   }
@@ -233,3 +134,105 @@ createServer(async (req, res) => {
   process.env.HOST || "127.0.0.1",
   () => console.log("OpenAudit server ready"),
 );
+
+async function dispatch(url, user, body) {
+  const reply = (status, data = {}) => ({ status, data });
+  if (url === "/api/requests") return portal(user, body, reply);
+  if (url === "/api/transfer") return files.handle(user, body, reply);
+  const { eng, cursor, events } = body;
+
+  if (
+    !Number.isSafeInteger(cursor) ||
+    cursor < 0 ||
+    !Array.isArray(events) ||
+    events.length > 256
+  )
+    return reply(400);
+  const pending = [],
+    buckets = [],
+    drafts = [];
+  for (const raw of events) {
+    const e = eventSchema.parse(raw),
+      p = e.payload;
+    if (e.eng !== eng) return reply(400);
+    if (e.parents.length && !versioned(p.kind)) return reply(400);
+    if (body.chunked) {
+      const bucket = await files.hydrate(e, user);
+      if (bucket) {
+        if (events.length !== 1) return reply(400);
+        buckets.push(bucket);
+      }
+    }
+    const existing = await get(e.id, eng);
+    if (existing) {
+      if (existing.event !== JSON.stringify(e)) return reply(409);
+      continue;
+    }
+    if (
+      user.role !== "manager" &&
+      !(
+        (user.role === "preparer" && p.kind !== "review") ||
+        (user.role === "reviewer" && ["review", "note"].includes(p.kind))
+      )
+    )
+      return reply(403);
+    if (p.kind === "review") {
+      const decision = await get(p.revision, eng);
+      if (
+        !decision ||
+        decision.actor === user.name ||
+        JSON.parse(decision.event).target !== e.target ||
+        !["paper", "decision", "threshold"].includes(
+          JSON.parse(decision.event).payload.kind,
+        ) ||
+        JSON.parse(decision.event).payload.ready === false
+      )
+        return reply(403);
+    }
+    if (
+      (p.kind === "doc" || p.kind === "ledger") &&
+      createHash("sha256")
+        .update(Buffer.from((p.kind === "doc" ? p.value : p).data, "base64"))
+        .digest("hex") !== (p.kind === "doc" ? p.value : p).hash
+    )
+      return reply(400);
+    if (["paper", "plan"].includes(p.kind)) drafts.push(e);
+    pending.push([
+      eng,
+      e.id,
+      user.name,
+      encrypt(JSON.stringify(e), eng + e.id + user.name),
+    ]);
+  }
+  if (pending.length) {
+    for (const row of pending) await put.run(...row);
+    if (drafts.length) await merge(eng, drafts);
+  }
+  for (const bucket of buckets) await files.discard(bucket);
+  const blobs = {},
+    out = [],
+    actors = {};
+  let next = cursor,
+    n = 0;
+  for await (const row of changes.iterate(eng, cursor)) {
+    const change = JSON.parse(decrypt(row.event, eng + row.id + row.actor));
+    if (body.chunked) files.split(change, blobs);
+    out.push(change);
+    actors[row.id] = row.actor;
+    next = row.seq;
+    n += row.event.length;
+    if (n > 2000000) break;
+  }
+  return reply(200, {
+    events: out,
+    blobs,
+    grant: {
+      role: user.role,
+      name: user.name,
+      seconds: Math.floor(offlineHours * 3600),
+    },
+    actors,
+    cursor: next,
+    more: out.length === 256 || n > 2000000,
+  });
+}

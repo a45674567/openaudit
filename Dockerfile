@@ -9,8 +9,9 @@ WORKDIR /app
 COPY --from=build /app/dist dist/
 COPY --from=build /app/node_modules/zod node_modules/zod/
 COPY --from=build /app/node_modules/jose node_modules/jose/
+COPY --from=build /app/node_modules/postgres node_modules/postgres/
 COPY --chown=node:node src/core.ts src/core.ts
-COPY --chown=node:node server.mjs portal.mjs access.mjs transfer.mjs merge.mjs ./
+COPY --chown=node:node server.mjs portal.mjs access.mjs transfer.mjs merge.mjs database.mjs ./
 RUN mkdir /data && chown node /data
 USER node
 ENV HOST=0.0.0.0 AUDIT_DB=/data/audit.sqlite

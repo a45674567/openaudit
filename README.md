@@ -44,7 +44,7 @@ Northline,INV-1048,4850.00,2026-06-18,Fit-out,AUD
 
 ## Firm server evaluation
 
-The same server serves the built UI and an optional append-only SQLite event log. With no configuration, sync is disabled. Use one server per firm. Bind to loopback behind a TLS reverse proxy. Set the request size limit to 30 MB or greater. Configure AUDIT_USERS in the server environment, never in the repository. Generate a separate long random token for each account. Copy the engagement ID from Local workspace.
+The same server serves the built UI and an optional event log. SQLite is the default. See [firm storage](deployment/README.md) to configure PostgreSQL with row-level security. With no configuration, sync is disabled. Use one server per firm. Bind to loopback behind a TLS reverse proxy. Set the request size limit to 30 MB or greater. Configure AUDIT_USERS in the server environment, never in the repository. Generate a separate long random token for each account. Copy the engagement ID from Local workspace.
 
 ```json
 [
@@ -76,7 +76,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 ## Testing and limitations
 
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
-- This build uses shared TypeScript, IndexedDB and Node/SQLite. Rust wraps the desktop UI. PostgreSQL, tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
+- This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - Browser scenarios also cover workpapers and the vault (test/engagement.py), DuckDB (test/ledger.py), client uploads (test/portal.py, requires reportlab and port 4189) and evidence search (test/research.py, simulated Ollama responses).
 - This evaluation build has no ASA compliance certification. Sampling and methodology require independent validation. Review documentation and evidence with a qualified auditor using applicable [AUASB standards](https://standards.auasb.gov.au/).
 - See [format notes](specifications/README.md). Original code is Apache-2.0. DuckDB, Apache Arrow, parquet-wasm, JOSE, PDF.js, ExcelJS, Tesseract.js, Dexie, React, Lucide, Inter and other third-party work retain their own terms. See the generated third-party.txt, fonts and wasm licences in the build. Review transitive licences and OCR weights independently before distributing binaries.

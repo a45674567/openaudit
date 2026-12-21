@@ -46,7 +46,7 @@ export async function authorize(header = "") {
     return;
   }
 }
-export function storage(db) {
+export async function storage(db) {
   const key = process.env.AUDIT_DATA_KEY
     ? Buffer.from(process.env.AUDIT_DATA_KEY, "base64")
     : null;
@@ -78,20 +78,20 @@ export function storage(db) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY,value TEXT)",
   );
-  const check = db
+  const check = await db
     .prepare("SELECT value FROM settings WHERE name='protection'")
     .get();
   if (check) {
     if (decrypt(check.value, "protection") !== "OpenAudit")
       throw Error("Incorrect database key or mode");
   } else {
-    if (key && db.prepare("SELECT 1 FROM changes LIMIT 1").get())
+    if (key && (await db.prepare("SELECT 1 FROM changes LIMIT 1").get()))
       throw Error(
         "An encrypted server needs a fresh database. Restore from verified backups.",
       );
-    db.prepare("INSERT INTO settings VALUES('protection',?)").run(
-      encrypt("OpenAudit", "protection"),
-    );
+    await db
+      .prepare("INSERT INTO settings VALUES('protection',?)")
+      .run(encrypt("OpenAudit", "protection"));
   }
   return { encrypt, decrypt };
 }

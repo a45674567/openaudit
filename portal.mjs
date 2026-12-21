@@ -29,7 +29,7 @@ export function clientService(db, { encrypt, decrypt }) {
   const list = db.prepare(
     "SELECT id,recipient,detail FROM requests WHERE eng=? ORDER BY rowid DESC",
   );
-  return (user, body, reply) => {
+  return async (user, body, reply) => {
     const p = schema.parse(body),
       client = user.role === "client",
       eng = p.eng;
@@ -37,8 +37,7 @@ export function clientService(db, { encrypt, decrypt }) {
     if (p.action === "list")
       return reply(
         200,
-        list
-          .all(eng)
+        (await list.all(eng))
           .filter((r) => !client || r.recipient === user.name)
           .map((r) => ({
             id: r.id,
@@ -49,23 +48,27 @@ export function clientService(db, { encrypt, decrypt }) {
     if (p.action === "request") {
       if (!["manager", "preparer"].includes(user.role)) return reply(403);
       const id = randomUUID();
-      db.prepare("INSERT INTO requests VALUES(?,?,?,?,NULL)").run(
-        id,
-        eng,
-        p.recipient,
-        encrypt(
-          JSON.stringify({
-            title: p.title,
-            due: p.due,
-            by: user.name,
-            status: "Requested",
-          }),
-          eng + id,
-        ),
-      );
+      await db
+        .prepare(
+          "INSERT INTO requests(id,eng,recipient,detail,body) VALUES(?,?,?,?,NULL)",
+        )
+        .run(
+          id,
+          eng,
+          p.recipient,
+          encrypt(
+            JSON.stringify({
+              title: p.title,
+              due: p.due,
+              by: user.name,
+              status: "Requested",
+            }),
+            eng + id,
+          ),
+        );
       return reply(200, { id });
     }
-    const r = db
+    const r = await db
       .prepare("SELECT * FROM requests WHERE eng=? AND id=?")
       .get(eng, p.id);
     if (!r || (client && r.recipient !== user.name)) return reply(403);
@@ -87,7 +90,7 @@ export function clientService(db, { encrypt, decrypt }) {
         pdf.toString("base64") !== p.data
       )
         return reply(400);
-      db.prepare("UPDATE requests SET detail=?,body=? WHERE id=?").run(
+      await db.prepare("UPDATE requests SET detail=?,body=? WHERE id=?").run(
         encrypt(
           JSON.stringify({
             ...detail,
@@ -106,7 +109,7 @@ export function clientService(db, { encrypt, decrypt }) {
         detail.status !== "Submitted"
       )
         return reply(403);
-      db.prepare("UPDATE requests SET detail=? WHERE id=?").run(
+      await db.prepare("UPDATE requests SET detail=? WHERE id=?").run(
         encrypt(
           JSON.stringify({
             ...detail,

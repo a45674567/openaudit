@@ -40,14 +40,14 @@ export function transfers(db, { encrypt, decrypt }, get) {
   const clean = db.prepare(
     "DELETE FROM transfer_parts WHERE updated < unixepoch()-86400",
   );
-  function handle(user, body, reply) {
+  async function handle(user, body, reply) {
     const p = action.parse(body);
     if (!user.engagements.includes(p.eng)) return reply(403);
     const bucket = collection(p.eng, p.id, user.name, p.hash);
     if (p.action === "status") {
       if (user.role === "reviewer") return reply(403);
-      clean.run();
-      return reply(200, { parts: list.all(bucket).map((r) => r.part) });
+      await clean.run();
+      return reply(200, { parts: (await list.all(bucket)).map((r) => r.part) });
     }
     const start = p.part * width;
     if (start >= p.length) return reply(400);
@@ -55,21 +55,21 @@ export function transfers(db, { encrypt, decrypt }, get) {
       if (user.role === "reviewer") return reply(403);
       if (p.data.length !== Math.min(width, p.length - start))
         return reply(400);
-      upsert.run(bucket, p.part, encrypt(p.data, bucket + ":" + p.part));
+      await upsert.run(bucket, p.part, encrypt(p.data, bucket + ":" + p.part));
       return reply(200, { ok: true });
     }
-    const row = get(p.id, p.eng);
+    const row = await get(p.id, p.eng);
     if (!row) return reply(404);
     const field = dataOf(JSON.parse(row.event).payload);
     if (!field || field.hash !== p.hash || field.data.length !== p.length)
       return reply(409);
     return reply(200, { data: field.data.slice(start, start + width) });
   }
-  function hydrate(e, user) {
+  async function hydrate(e, user) {
     const field = dataOf(e.payload);
     if (!field || field.data) return null;
     const bucket = collection(e.eng, e.id, user.name, field.hash);
-    const segments = parts.all(bucket);
+    const segments = await parts.all(bucket);
     if (!segments.length || segments.some((s, i) => s.part !== i))
       throw Error("Incomplete transfer");
     field.data = segments

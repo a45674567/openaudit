@@ -54,25 +54,25 @@ export function draftIndex(db, get, insert) {
   );
   const record = db.prepare("INSERT INTO drafts VALUES(?,?,?)");
   const refs = db.prepare("SELECT id FROM drafts WHERE eng=? AND target=?");
-  return (eng, edits) => {
+  return async (eng, edits) => {
     const targets = new Set();
     for (const e of edits) {
-      record.run(eng, e.target, e.id);
+      await record.run(eng, e.target, e.id);
       targets.add(e.target);
     }
     for (const target of targets) {
-      const variants = refs
-        .all(eng, target)
-        .map((r) => JSON.parse(get(r.id, eng).event));
+      const variants = [];
+      for (const r of await refs.all(eng, target))
+        variants.push(JSON.parse((await get(r.id, eng)).event));
       const retired = new Set(variants.flatMap((e) => e.parents));
       const heads = variants.filter((e) => !retired.has(e.id));
       if (heads.length !== 2 || heads[0].parents.length !== 1) continue;
-      const base = get(heads[0].parents[0], eng);
+      const base = await get(heads[0].parents[0], eng);
       if (!base) continue;
       const merged = combine(JSON.parse(base.event), ...heads);
       if (merged) {
-        insert(merged);
-        record.run(eng, target, merged.id);
+        await insert(merged);
+        await record.run(eng, target, merged.id);
       }
     }
   };
