@@ -68,7 +68,8 @@ import {
   snapshot,
 } from "./files";
 import { extract } from "./pdf";
-import { Papers, Completion, Sampling, Materiality } from "./engagement";
+import {Sampling} from "./sampling-ui";
+import { Papers, Completion, Materiality } from "./engagement";
 import { NotebookPen, ShieldCheck, ListChecks } from "lucide-react";
 import { Viewer } from "./viewer";
 import "@fontsource-variable/inter";
@@ -980,7 +981,7 @@ function App() {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.4 · Evaluation build for synthetic data. This name
+                  OpenAudit 0.5 · Evaluation build for synthetic data. This name
                   is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

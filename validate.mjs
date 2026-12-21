@@ -6,7 +6,7 @@ if (args.includes("--help"))
   console.log(
     "Usage: openaudit-validate [OPTION] FILE...\nVerify portable engagement structure, links and file fingerprints.\n  --help     display this help and exit\n  --version  display version and exit",
   );
-else if (args.includes("--version")) console.log("openaudit-validate 0.4.0");
+else if (args.includes("--version")) console.log("openaudit-validate 0.5.0");
 else if (!args.length) {
   console.error("openaudit-validate: missing operand. Try --help.");
   process.exitCode = 2;

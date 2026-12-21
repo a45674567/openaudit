@@ -49,6 +49,36 @@ export const eventSchema = z.object({
     .optional(),
   payload: z.discriminatedUnion("kind", [
     balance,
+    z
+      .object({
+        kind: z.literal("evaluation"),
+        members: z.array(id).min(1).max(100000),
+        tests: z
+          .array(
+            z.object({
+              row: id,
+              revision: id.optional(),
+              audited: num.nullable(),
+              finding: z.string().trim().max(1000),
+            }),
+          )
+          .max(2000),
+        tolerance: num.positive().nullable(),
+        assessment: str.trim(),
+        conclusion: str.trim(),
+        scope: z.boolean(),
+        ready: z.boolean(),
+        retired: z.boolean(),
+      })
+      .refine((p) =>
+        p.retired
+          ? p.ready && !p.scope && !p.tests.length && !!p.conclusion
+          : !p.ready ||
+            (!!p.tolerance &&
+              !!p.assessment &&
+              !!p.conclusion &&
+              p.tests.every((t) => t.audited !== null && !!t.revision)),
+      ),
     z.object({ kind: z.literal("eng"), name: str, period: str }),
     z.object({ kind: z.literal("row"), value: row }),
     z.object({ kind: z.literal("doc"), value: doc }),
@@ -170,7 +200,14 @@ export function event(
   });
 }
 export function versioned(kind: string) {
-  return ["plan", "decision", "paper", "threshold", "balance"].includes(kind);
+  return [
+    "plan",
+    "decision",
+    "paper",
+    "threshold",
+    "balance",
+    "evaluation",
+  ].includes(kind);
 }
 export function current(events: Event[]) {
   const rows: Row[] = [],

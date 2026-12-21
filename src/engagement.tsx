@@ -1,3 +1,4 @@
+import { project, populationRows } from "./sampling";
 import { compare } from "./balance";
 import { useState } from "react";
 import {
@@ -9,9 +10,9 @@ import {
   type Event,
   type Row,
 } from "./core";
-import { draw, levels, readiness, type Append, type Item } from "./audit";
+import { levels, readiness, type Append, type Item } from "./audit";
 import { Plus, ChevronLeft, ShieldCheck } from "lucide-react";
-type Props = {
+export type Props = {
   events: Event[];
   append: Append;
   pick: (row: Row) => void;
@@ -526,14 +527,69 @@ export function Materiality(props: Props) {
   );
 }
 export function Completion({ events, append }: Props) {
-  const { issues, signed, checkpoints, basis, net, exposure, balances } =
-    readiness(events);
+  const {
+    issues,
+    signed,
+    checkpoints,
+    basis,
+    net,
+    exposure,
+    balances,
+    evaluations,
+    samplingScope,
+  } = readiness(events);
   return (
     <>
       <h2>Completion review</h2>
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {evaluations.length > 0 && (
+        <section className="group">
+          <h3>Sample evaluations</h3>
+          <p>
+            {samplingScope
+              ? "Reviewed sampling scope applies to untouched rows. All tested decisions still require review."
+              : "Full transaction review remains in scope."}{" "}
+            Projections are separate from workpaper adjustments.
+          </p>
+          {evaluations.flatMap(({ group, status }) =>
+            group.map((e) => {
+              const p = e.payload,
+                s = events.find((v) => v.id === e.target)?.payload;
+              if (p.kind !== "evaluation" || s?.kind !== "sample") return null;
+              const result =
+                status === "Reviewed"
+                  ? project(
+                      populationRows(
+                        p.members,
+                        new Map(events.map((v) => [v.id, v])),
+                      ),
+                      s,
+                      p.tests,
+                      p.tolerance!,
+                    )
+                  : null;
+              return (
+                <details key={e.id}>
+                  <summary>
+                    {s.method} · {s.size} of {s.count} · {status}
+                  </summary>
+                  {result && (
+                    <p>
+                      Projected net {money(result.net)} · Projected absolute{" "}
+                      {money(result.gross)} · Tolerance {money(p.tolerance!)}
+                      {result.atLimit ? " · At or above tolerance" : ""}
+                    </p>
+                  )}
+                  <p>{p.assessment}</p>
+                  <p>{p.conclusion}</p>
+                </details>
+              );
+            }),
+          )}
+        </section>
+      )}
       {balances.length > 0 && (
         <section className="group">
           <h3>Trial balances</h3>
@@ -680,111 +736,6 @@ export function Completion({ events, append }: Props) {
               </details>
             ),
         )}
-    </>
-  );
-}
-export function Sampling({ events, append, pick }: Props) {
-  const { rows, state } = current(events),
-    map = new Map(rows.map((r) => [r.id, r])),
-    [error, set] = useState("");
-  return (
-    <>
-      <h2>Sample selection</h2>
-      <p>
-        {rows.length} accepted rows, ordered by stable ID. Check completeness
-        and rejected items before selection. Monetary unit draws can repeat.
-        Stratification splits absolute amounts at AUD 1,000.
-      </p>
-      <form
-        className="group"
-        onSubmit={async (f) => {
-          f.preventDefault();
-          const data = new FormData(f.currentTarget);
-          try {
-            set("");
-            const s = await draw(
-              rows,
-              String(data.get("method")) as Item<"sample">["method"],
-              Number(data.get("size")),
-              uuid(),
-            );
-            await append({
-              kind: "sample",
-              ...s,
-              rationale: String(data.get("reason")),
-            });
-          } catch (e) {
-            set(String(e));
-          }
-        }}
-      >
-        <label>
-          Method
-          <select name="method">
-            {["Random", "Systematic", "Stratified", "Monetary unit"].map(
-              (m) => (
-                <option key={m}>{m}</option>
-              ),
-            )}
-          </select>
-        </label>
-        <label>
-          Number of selections
-          <input type="number" name="size" min="1" max={rows.length} required />
-        </label>
-        <label>
-          Population, purpose and sample size justification
-          <textarea required name="reason" />
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <button disabled={!rows.length} className="primary">
-          Draw sample
-        </button>
-      </form>
-      {events
-        .slice()
-        .reverse()
-        .map((e) => {
-          const s = e.payload;
-          if (s.kind !== "sample") return null;
-          return (
-            <details key={e.id}>
-              <summary>
-                {s.method} · {s.size} of {s.count} · {e.by}
-              </summary>
-              <p>{s.rationale}</p>
-              <p>
-                Seed {s.seed}
-                <br />
-                Population {s.population}
-              </p>
-              <button
-                onClick={async () => {
-                  const check = await draw(rows, s.method, s.size, s.seed);
-                  alert(
-                    check.population === s.population &&
-                      check.selected.join() === s.selected.join()
-                      ? "Sample verified"
-                      : "Population or selections differ",
-                  );
-                }}
-              >
-                Verify selection
-              </button>
-              {s.selected.map((id, i) => {
-                const r = map.get(id);
-                return (
-                  r && (
-                    <button className="doc" key={i} onClick={() => pick(r)}>
-                      {r.supplier} · {r.invoice} · {money(r.cents)} ·{" "}
-                      {state(r.id).status}
-                    </button>
-                  )
-                );
-              })}
-            </details>
-          );
-        })}
     </>
   );
 }

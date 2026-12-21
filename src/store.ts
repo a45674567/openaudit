@@ -291,7 +291,11 @@ export async function sync(eng: string, c: Connection) {
   );
   // A reconciliation references a ledger by event ID, including after offline restoration.
   const order = (e: Event) =>
-    e.payload.kind === "review" ? 2 : e.payload.kind === "balance" ? 1 : 0;
+    e.payload.kind === "review"
+      ? 2
+      : ["balance", "evaluation"].includes(e.payload.kind)
+        ? 1
+        : 0;
   queue.sort((a, b) => order(a) - order(b) || a.at.localeCompare(b.at));
   const cursorKey = "cursor:" + url.origin + ":" + eng;
   let more = true;

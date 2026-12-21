@@ -13,6 +13,11 @@ with sync_playwright() as pw:
             page.get_by_role('button', name="Analytics").click()
             page.locator('input[accept=".csv"]').set_input_files("examples/ledger.csv")
             page.locator(".balance").wait_for()
+            page.get_by_role('button', name="Sampling").click()
+            page.locator('[name=size]').fill("1")
+            page.locator('[name=reason]').fill("Sample evaluation conflict")
+            page.get_by_text("Draw sample").click()
+            page.locator(".content summary").first.wait_for()
             page.get_by_role('button', name="Workbench").click()
         page.get_by_text('Local workspace').click()
     eng = a.locator('[name=id]').input_value()
@@ -66,6 +71,25 @@ with sync_playwright() as pw:
         b.get_by_text("Conclusion · Agreed final balances").wait_for(timeout=18000)
         assert b.locator('.balance .conflict').count()==0
         print('Concurrent offline comparisons reconciled on both devices.')
+        for page,amount in ((a,'10.90'),(b,'10.95')):
+            page.context.set_offline(True)
+            page.get_by_role('button',name='Sampling').click()
+            page.locator('.content summary').first.click()
+            page.get_by_label('Audited AUD').fill(amount)
+            page.get_by_text('Save evaluation draft').click()
+            page.get_by_text('Revise evaluation').wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator('.evaluation .conflict').wait_for(timeout=20000)
+            assert page.locator('.evaluation table').count()==2
+        a.locator('.evaluation section.group').filter(has_text='10.95').get_by_text('Use this revision').click()
+        a.locator('[name=assessment]').fill("Compared both versions")
+        a.get_by_text('Save evaluation draft').click()
+        b.get_by_text("Compared both versions").wait_for(timeout=20000)
+        assert b.locator('.evaluation .conflict').count()==0
+        assert '10.95' in b.locator('.evaluation table').inner_text()
+        print('Both sample drafts retained and explicitly reconciled.')
     finally:
         server.terminate()
         server.wait()

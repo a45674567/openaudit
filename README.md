@@ -1,10 +1,10 @@
-# OpenAudit 0.4 · Evidence Workbench
+# OpenAudit 0.5 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. It uses GNOME-inspired controls in React and a Tauri desktop shell. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.4 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.5 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -42,6 +42,18 @@ Supplier,Invoice,Amount,Date,Description,Currency
 Northline,INV-1048,4850.00,2026-06-18,Fit-out,AUD
 ```
 
+## Evaluate a sample
+
+1. Open **Sampling** and draw a sample from accepted AUD transactions. Document your design, size and population assessment. Selections alone do not change the coverage required by Completion. Evaluation supports up to 2,000 selections from 100,000 rows. Use **Verify selection** to replay the draw.
+2. Expand the sample. Open a transaction to record its evidence decision in the workbench. Save an evaluation draft before leaving the form. To continue, return to Sampling, expand the draw and choose **Revise evaluation**. An item hit multiple times needs only one tested amount.
+3. Enter each audited value and explain every difference, exception or rejection. Enter your own positive tolerable misstatement in AUD, then choose **Preview projection**. The estimate covers the whole population. Never add the observed amount to it or add projections from overlapping samples.
+4. Document sampling risk, causes, follow-up work and your conclusion. Submit for a separate reviewer. A new decision revision invalidates the evaluation. Additional imported rows require a new draw. Retire superseded work with a reason and independent review. Competing offline submissions are retained for explicit reconciliation.
+5. Export the Excel evidence pack for **Samples**, **Sample evaluations** and **Sample findings**. The worksheets link each revision to its draw, transaction and testing decision. Superseded submissions remain in Activity and the portable archive.
+
+Full transaction review is the default. The optional sampling coverage setting excludes only untouched transactions outside the union of the reviewed samples. All active evaluations must opt in, be independently reviewed, and fall below their respective tolerances. All existing testing decisions still need separate review and exceptions need linked workpaper follow-up. Drafts, conflicts, unreviewed retirements and stale assessments block completion.
+
+For a synthetic example, a single randomly selected invoice recorded at $100 but verified at $99 has a $1 observed overstatement. If the population has 12 invoices, the point estimate is $12. A tolerance of $12 triggers the warning. This example illustrates arithmetic only. The software provides no confidence interval, allowance for sampling risk, sample size recommendation or automatic audit opinion. It does not identify or exclude anomalies. Confirm the assumptions and treatment of errors independently. See the [projection formulas](specifications/README.md#sample-evaluations-in-12).
+
 ## Reconcile a trial balance
 
 1. Under **Analytics**, import [the sample ledger](examples/ledger.csv) or reopen a saved ledger. The comparison uses every accepted ledger account even though the ledger preview displays only 100 rows.
@@ -62,7 +74,7 @@ account,opening,closing
 
 The difference is closing less opening less debits plus credits. The calculation uses integer cents. A ledger account absent from the trial balance is always an exception. A trial balance account without postings is flagged if its balance changed. Approval documents the review and cannot establish population completeness. Retain the original files separately. OpenAudit stores normalised trial balances and the source fingerprint. It does not embed the original trial balance workbook.
 
-**Upgrade firm servers and all replicas to 0.4 before sharing a comparison.** Close older browser tabs and reopen the app after upgrading. A comparison uses portable format 1.1. Other engagements still export as 1.0. Back up each device before updating.
+**Upgrade firm servers and all replicas to 0.5 before sharing evaluations.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Engagements containing sample evaluations export as portable format 1.2. Earlier engagements retain format 1.1 for trial balances or 1.0 otherwise.
 
 ## Firm server evaluation
 
@@ -81,7 +93,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.4 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.5 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -99,6 +111,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
+- Run `python test/projections.py` to compare 128 projections against independent rational arithmetic. Run `python test/sampling.py` against the built server to check draft, review, export, restore and retirement.
 - Run `python test/balance.py` against the production build for offline reconciliation, review, Excel export and the Python-to-Node format round trip. The two-replica check also covers concurrent trial balances.
 - Browser scenarios also cover workpapers and the vault (test/engagement.py), DuckDB (test/ledger.py), client uploads (test/portal.py, requires reportlab and port 4189) and evidence search (test/research.py, simulated Ollama responses).
 - This evaluation build has no ASA compliance certification. Sampling and methodology require independent validation. Review documentation and evidence with a qualified auditor using applicable [AUASB standards](https://standards.auasb.gov.au/).
@@ -128,6 +141,6 @@ journal,account,posting_date,debit,credit,entered_by,entry_type
 
 Use unique journal identifiers across periods, ISO dates and unsigned decimal amounts with up to two places. Use 0 on the opposite side. The standalone DuckDB tool writes Parquet files for accepted records, rejected records, account movements, journal imbalances, flagged entries and optional selections. Flags include manual postings, weekends, missing users, round amounts and repeated lines within a journal. The report includes input and output fingerprints, totals, counts, versions and sample parameters. Empty, rejected or unbalanced populations return a nonzero exit status and withhold selection.
 
-Random sampling selects ledger lines without replacement. Systematic selection uses a random start over the source-ordered population. Use `--method systematic` for this option. Supply the recorded `--seed` with identical input and software versions to replay. Determine the appropriate population, method and sample size independently. These are exploratory tools. Formal sampling validation, misstatement projection and monetary unit sampling are outstanding. This command operates separately from the workbench.
+Random sampling selects ledger lines without replacement. Systematic selection uses a random start over the source-ordered population. Use `--method systematic` for this option. Supply the recorded `--seed` with identical input and software versions to replay. Determine the appropriate population, method and sample size independently. These are exploratory tools. The standalone command does not perform projection or monetary unit sampling. Those are available in the workbench for transaction listings. Formal sampling validation remains outstanding.
 
 Run `python test/interop.py` for format interoperability. Run `python test/transfers.py` with reportlab and port 4190 available to exercise interrupted uploads, downloads and lease expiry. Additional browser checks with the built server running are `python test/imports.py` (also requires Pillow and DejaVu Sans) and `python test/replicas.py` (uses loopback port 4188).

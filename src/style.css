@@ -661,3 +661,50 @@ dialog p {
 .balance label {
   margin-top: 14px;
 }
+.evaluation {
+  overflow-wrap: anywhere;
+}
+.evaluation form,
+.sampleItem {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sampleItems {
+  max-height: 48vh;
+  overflow: auto;
+}
+.sampleItem {
+  display: grid;
+  gap: 10px;
+  align-items: end;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 2px;
+}
+.sampleItem button {
+  white-space: normal;
+  text-align: left;
+  justify-content: start;
+}
+.sampleItem label {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 800px) {
+  .sampleItem {
+    grid-template-columns: 130px minmax(0, 1fr);
+  }
+  .sampleItem button {
+    grid-column: 1/-1;
+  }
+}
+.evaluation .ledger :is(td, th):first-child {
+  text-align: left;
+}
+.evaluation .ledger td:last-child {
+  white-space: normal;
+  min-width: 100px;
+}
+.projection {
+  border-radius: 12px;
+  background: var(--sub);
+  padding: 12px;
+}

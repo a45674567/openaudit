@@ -17,7 +17,7 @@ SECTIONS = {
     'doc':'evidence/index.json', 'decision':'evidence/decisions.json',
     'paper':'workpapers/index.json', 'review':'reviews/approvals.json',
     'note':'reviews/comments.json', 'resolution':'reviews/resolutions.json',
-    'sample':'sampling/index.json', 'checkpoint':'reporting/assessments.json',
+    'evaluation':'sampling/evaluations.json', 'sample':'sampling/index.json', 'checkpoint':'reporting/assessments.json',
 }
 LIMIT = 200_000_000
 
@@ -40,6 +40,7 @@ def check(engagement, events, blobs):
     required = {}
     roots = []
     ledgers = {e['id']:e['payload']['hash'] for e in events if e['payload']['kind']=='ledger'}
+    lookup = {e['id']:e for e in events}
     for e in events:
         if e['eng'] != engagement:
             raise ValueError('Foreign engagement')
@@ -48,6 +49,23 @@ def check(engagement, events, blobs):
             roots.append(e['target'])
         if p['kind']=='balance' and ledgers.get(e['target'])!=p['ledgerHash']:
             raise ValueError('Invalid linked ledger')
+        if p['kind']=='evaluation':
+            sample = lookup[e['target']]['payload']
+            records = [lookup[k] for k in p['members']]
+            if sample['kind']!='sample' or any(r['payload']['kind']!='row' for r in records):
+                raise ValueError('Invalid sample references')
+            population = sorted([r['target'],r['payload']['value']['cents'],r['payload']['value']['currency']] for r in records)
+            if len(population)!=sample['count'] or sha256(encode(population)).hexdigest()!=sample['population']:
+                raise ValueError('Incorrect sample population')
+            selected = set(sample['selected'])
+            tests = p['tests']
+            if not p['retired'] and (len(tests)!=len(selected) or {t['row'] for t in tests}!=selected):
+                raise ValueError('Inconsistent selection')
+            for t in tests:
+                if t.get('revision'):
+                    source = lookup[t['revision']]
+                    if source['payload']['kind']!='decision' or source['target']!=t['row']:
+                        raise ValueError('Invalid evidence revision')
         if p['kind'] == 'doc':
             required['evidence/originals/'+e['target']+'.pdf'] = p['value']['hash']
         if p['kind'] == 'ledger':
@@ -64,7 +82,7 @@ def read(source):
                 any(f.compress_type != ZIP_STORED or '..' in f.filename or f.filename.startswith('/') for f in files)):
             raise ValueError('Invalid ZIP structure')
         manifest = json.loads(archive.read('manifest.json'))
-        if manifest['version'] not in ('0.1','0.2','1.0','1.1'):
+        if manifest['version'] not in ('0.1','0.2','1.0','1.1','1.2'):
             raise ValueError('Unsupported version')
         if names-{'manifest.json'} != set(manifest['files']):
             raise ValueError('Incomplete manifest')
@@ -74,9 +92,11 @@ def read(source):
             if sha256(data[path]).hexdigest() != digest:
                 raise ValueError('Invalid fingerprint')
     events = [json.loads(s) for s in data.pop('audit-trail.jsonl').splitlines()]
-    if manifest['version']!='1.1' and any(e['payload']['kind']=='balance' for e in events):
+    if manifest['version']!='1.2' and any(e['payload']['kind']=='evaluation' for e in events):
+        raise ValueError('Sample evaluation requires format 1.2')
+    if manifest['version'] not in ('1.1','1.2') and any(e['payload']['kind']=='balance' for e in events):
         raise ValueError('Trial balance requires format 1.1')
-    if manifest['version'] in ('1.0','1.1'):
+    if manifest['version'] in ('1.0','1.1','1.2'):
         for path, ids in index(events).items():
             if json.loads(data.pop(path)) != ids:
                 raise ValueError('Inconsistent index')
@@ -91,6 +111,8 @@ def write(destination, events, blobs):
     data.update({k:encode(v) for k,v in index(events).items()})
     data['audit-trail.jsonl'] = b'\n'.join(map(encode, events))
     version = '1.1' if any(e['payload']['kind']=='balance' for e in events) else '1.0'
+    if any(e['payload']['kind']=='evaluation' for e in events):
+        version = '1.2'
     manifest = {'version':version, 'engagement':engagement,
                 'files':{k:sha256(v).hexdigest() for k,v in data.items()}}
     data['manifest.json'] = encode(manifest)
@@ -112,7 +134,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?')
     parser.add_argument('--write', type=Path, help='write a new archive, or an example without a source')
-    parser.add_argument('--version', action='version', version='OpenAudit format 1.1')
+    parser.add_argument('--version', action='version', version='OpenAudit format 1.2')
     options = parser.parse_args()
     if not (options.source or options.write):
         parser.error('Provide a snapshot or --write FILE')

@@ -1,14 +1,14 @@
-# OpenAudit portable format 1.1
+# OpenAudit portable format 1.2
 
-Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0" or "1.1", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
+Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1" or "1.2", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
 
 See event.schema.json for payloads. Amounts are integer cents and batch totals decimal strings of cents. Region x, y, w, h are normalised to the rendered page, origin top left, pages start at one. Decision links point to document target IDs. Concurrent revisions are those whose event IDs are not listed as parents on later decisions for that target. A resolution lists all conflicting parents. Reviews point to specific event IDs. Neither timestamps nor array order resolve conflicts.
 
 The server accepts POST /api/sync with bearer authentication and JSON containing eng, cursor (initially zero) and events (up to 256). It returns events, cursor and more. Apply all events durably before advancing the cursor. Retry the same event ID after an interruption. Server change cursors are local to a database and excluded from portable files.
 
-Readers import versions 0.1, 0.2, 1.0 and 1.1. Saving writes 1.1 if there is a trial balance and otherwise writes 1.0. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
+Readers import versions 0.1, 0.2, 1.0, 1.1 and 1.2. Saving writes 1.2 for evaluations, otherwise 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
 
-## Version 1.0 and 1.1 indexes
+## Version 1.x indexes
 
 For each event kind present, include one UTF-8 JSON array of its event IDs in audit-trail order at the path below. Include each index fingerprint in the manifest. The event log remains authoritative. Readers reject missing or inconsistent indexes, duplicate event IDs, broken parents, cycles and unsupported format versions. Leave original files unchanged. To extend a record, store JSON values under reverse-domain keys within its optional top-level `extensions` object. Readers preserve these across round trips. Other unrecognised fields are outside the extension contract.
 
@@ -28,9 +28,28 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | note | reviews/comments.json |
 | resolution | reviews/resolutions.json |
 | sample | sampling/index.json |
+| evaluation (1.2) | sampling/evaluations.json |
 | checkpoint | reporting/assessments.json |
 
 Use `python specifications/portable.py --write example.audit` to create a minimal example. Run `python specifications/portable.py engagement.audit --write migrated.audit` to verify hashes and rewrite an archive without Node or OpenAudit. The Python implementation performs structural checks. Run `node validate.mjs migrated.audit` for schema and reference checks. The ZIP writer is limited to 200 MB total, 20 MB per embedded document or ledger. This profile does not target large ZIP64 archives.
+
+## Sample evaluations in 1.2
+
+An evaluation targets a sample **event ID**. Its members are the original population row **event IDs**. The sample selection itself references row **target IDs**. Replay the original population against the stored method, seed, size, SHA-256 fingerprint and ordered selections before accepting an evaluation. Submit the source, rows and testing decisions to the server before the evaluation. Submit any approval in a subsequent request.
+
+Each distinct selected item has one test with its row target ID, audited amount in signed integer cents, finding and decision revision ID. Drafts permit incomplete tests. A submitted evaluation requires all decisions, audited amounts, explanations for differences and non-matches, positive tolerable misstatement, sampling risk assessment and conclusion. A retirement has a reason in conclusion and an empty tests array. Approval is independent and bound to one revision. A replacement lists the revisions it reconciles as parents. Recompute estimates instead of storing overrides.
+
+For each distinct selected item, error equals recorded cents less audited cents. Positive means overstatement. Observed amounts count each distinct item once. Multiply each error by its weight to estimate the population total.
+
+| Method | Weight for one distinct item |
+|---|---|
+| Random or systematic | Population count divided by draw count |
+| Stratified | Stratum count divided by draws in that stratum. Split by absolute recorded amount below AUD 1,000 versus at least AUD 1,000. |
+| Monetary unit | Total recorded population value times hit count divided by the product of draw count and recorded item value. All recorded amounts must be strictly positive. |
+
+Sum positive contributions for projected overstatement and the magnitude of negative contributions for understatement. Net is their difference, absolute is their sum. The implementation uses exact fractions through aggregation. It compares the unrounded absolute estimate with tolerance and rounds displayed totals individually to cents, halfway away from zero. Consequently displayed components can differ from a rounded total by one cent. At or above tolerance, reduced transaction coverage is unavailable. Projections are point estimates only and remain separate from workpaper adjustments.
+
+A revised or conflicting testing decision, or growth in the immutable population, makes an evaluation stale. Approval never transfers to a new revision. Only when every active evaluation is reviewed and opts into sampling coverage may Completion exclude untouched rows outside the reviewed selections. Drafts and pending retirements block completion. Retiring requires separate review. An evaluation may cover at most 100,000 population rows and the editor supports up to 2,000 draws.
 
 ## Trial balance comparison in 1.1
 
@@ -50,6 +69,6 @@ Paper events retain the risk, assertion, work performed, adjustment, conclusion 
 
 Ledger events store their input fields in Parquet. The manifest and ledger event fingerprint must agree. The original CSV fingerprint is distinct from the Parquet fingerprint. The general ledger and transaction populations are independent.
 
-The 0.2 sample fingerprint is SHA-256 of compact UTF-8 JSON arrays [UUID,cents,currency] ordered by UUID. The draw function in src/audit.ts specifies the random stream, selection ordering and allocation. Persisted selections are ordered UUIDs with replacement possible for monetary unit testing. This is an experimental algorithm without professional validation.
+The 0.2 sample fingerprint is SHA-256 of compact UTF-8 JSON arrays [UUID,cents,currency] ordered by UUID. The draw function in src/sampling.ts specifies the random stream, selection ordering and allocation. Persisted selections are ordered UUIDs with replacement possible for monetary unit testing. This is an experimental algorithm without professional validation.
 
 The optional .auditx envelope contains the ASCII prefix OpenAudit-1, a random 16-byte salt, a 12-byte nonce and AES-256-GCM ciphertext with the 16-byte tag appended. The prefix is authenticated additional data. Derive the key from the UTF-8 passphrase using PBKDF2-SHA256 with 600,000 iterations. The decrypted content is an ordinary .audit file. The CLI validator accepts plaintext snapshots.

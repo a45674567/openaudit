@@ -1,3 +1,4 @@
+import { draw } from "../src/sampling.ts";
 import { hash, encode } from "../src/bytes.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -130,6 +131,62 @@ test(
       assert.equal((await send(1, [comparison])).status, 200);
       assert.equal((await send(1, [approval])).status, 403);
       assert.equal((await send(0, [approval])).status, 200);
+      const value = {
+        source: "example.csv",
+        line: 2,
+        description: "",
+        cents: 100,
+        invoice: "INV",
+        currency: "AUD",
+        date: "2026-06-01",
+        supplier: "ABC",
+      };
+      const row = event(eng, { kind: "row", value }, d.target, [], "Alice");
+      const sample = event(
+        eng,
+        {
+          kind: "sample",
+          ...(await draw([{ ...value, id: row.target }], "Random", 1, uuid())),
+          rationale: "Test",
+        },
+        uuid(),
+        [],
+        "Alice",
+      );
+      const data = {
+        kind: "evaluation" as const,
+        tests: [
+          { row: d.target, revision: d.id, audited: 90, finding: "Check" },
+        ],
+        assessment: "Test",
+        conclusion: "Agreed",
+        members: [row.id],
+        tolerance: 100,
+        ready: true,
+        retired: false,
+        scope: false,
+      };
+      const evaluated = event(eng, data, sample.id, [], "Alice");
+      const reviewed = event(
+        eng,
+        { kind: "review", revision: evaluated.id, text: "Checked" },
+        sample.id,
+        [],
+        "Bob",
+      );
+      assert.equal((await send(1, [evaluated])).status, 400);
+      assert.equal((await send(1, [row, sample])).status, 200);
+      assert.equal(
+        (
+          await send(1, [
+            { ...evaluated, payload: { ...data, members: [d.id] } },
+          ])
+        ).status,
+        400,
+      );
+      assert.equal((await send(1, [evaluated])).status, 200);
+      assert.equal((await send(1, [reviewed])).status, 403);
+      assert.equal((await send(0, [reviewed])).status, 200);
     } finally {
       proc.kill();
     }

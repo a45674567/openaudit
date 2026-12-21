@@ -1,5 +1,6 @@
-import { current, type Event, type Row } from "./core.ts";
-import { hash } from "./bytes.ts";
+import { current, type Event } from "./core.ts";
+export { draw } from "./sampling.ts";
+import { evaluationStatus } from "./sampling.ts";
 
 export type Payload = Event["payload"];
 export type Item<K extends Payload["kind"]> = Extract<Payload, { kind: K }>;
@@ -48,12 +49,39 @@ export function readiness(events: Event[]) {
       for (const l of p.evidence) addressed.add(l.row);
     }
   }
+  const byId = new Map(events.map((e) => [e.id, e]));
+  const evaluations = groups
+    .filter((g) => g[0].payload.kind === "evaluation")
+    .map((group) => ({
+      group,
+      status: evaluationStatus(group, byId, rows.length, state, approved),
+    }));
+  const scoped = new Set<string>();
+  // A second evaluation must never bypass an unresolved or full-scope assessment.
+  const active = evaluations.filter((item) => item.status !== "Retired");
+  const samplingScope =
+    active.length > 0 &&
+    active.every(({ group, status }) => {
+      const p = group[0].payload;
+      return status === "Reviewed" && p.kind === "evaluation" && p.scope;
+    });
+  if (samplingScope)
+    for (const { group } of active) {
+      const p = group[0].payload;
+      if (p.kind === "evaluation") for (const t of p.tests) scoped.add(t.row);
+    }
+  // Explicit scope only excludes untouched rows. Every existing decision still needs review.
   const outstanding = rows.filter(
     (r) =>
-      state(r.id).status !== "Reviewed" ||
-      (state(r.id).decision?.status !== "Matched" && !addressed.has(r.id)),
+      (!samplingScope || scoped.has(r.id) || state(r.id).versions.length > 0) &&
+      (state(r.id).status !== "Reviewed" ||
+        (state(r.id).decision?.status !== "Matched" && !addressed.has(r.id))),
   ).length;
   const issues: string[] = [];
+  if (evaluations.some((v) => !["Reviewed", "Retired"].includes(v.status)))
+    issues.push(
+      "Complete or retire each saved sample evaluation and obtain independent review.",
+    );
   const reconciled = new Set(
     events.flatMap((e) =>
       e.payload.kind === "resolution" ? [e.payload.source] : [],
@@ -104,6 +132,8 @@ export function readiness(events: Event[]) {
           e.payload.basis.every((v, i) => v === basis[i]),
       );
   return {
+    evaluations,
+    samplingScope,
     balances,
     papers,
     thresholds,
@@ -116,86 +146,4 @@ export function readiness(events: Event[]) {
     signed,
     checkpoints,
   };
-}
-export async function draw(
-  rows: Row[],
-  method: Item<"sample">["method"],
-  size: number,
-  seed: string,
-) {
-  const ordered = [...rows].sort((a, b) =>
-    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-  );
-  const n = ordered.length;
-  if (!Number.isSafeInteger(size) || size < 1 || size > n)
-    throw Error("Choose a size within the population.");
-  const encode = (s: string) => new TextEncoder().encode(s);
-  const population = await hash(
-    encode(JSON.stringify(ordered.map((r) => [r.id, r.cents, r.currency]))),
-  );
-  // Use deterministic random integers with rejection to avoid rounding bias.
-  let block = 0,
-    words: bigint[] = [];
-  async function below(bound: bigint) {
-    const range = 1n << 64n,
-      limit = range - (range % bound);
-    if (bound <= 0n || bound > range) throw Error("Population out of range");
-    while (true) {
-      if (!words.length) {
-        const buffer = await crypto.subtle.digest(
-          "SHA-256",
-          encode(seed + ":" + block++),
-        );
-        const v = new DataView(buffer);
-        words = [0, 8, 16, 24].map((offset) => v.getBigUint64(offset));
-      }
-      const value = words.shift()!;
-      if (value < limit) return value % bound;
-    }
-  }
-  async function shuffle(values: Row[], count: number) {
-    for (let i = 0; i < count; i++) {
-      const j = i + Number(await below(BigInt(values.length - i)));
-      [values[i], values[j]] = [values[j], values[i]];
-    }
-    return values.slice(0, count).map((r) => r.id);
-  }
-  let selected: string[] = [];
-  if (method === "Random") selected = await shuffle(ordered, size);
-  else if (method === "Stratified") {
-    const bins = [
-      ordered.filter((r) => Math.abs(r.cents) < 100000),
-      ordered.filter((r) => Math.abs(r.cents) >= 100000),
-    ].filter((a) => a.length);
-    if (size < bins.length)
-      throw Error("Include at least one item per occupied stratum.");
-    const first = Math.min(
-      bins[0].length,
-      Math.max(
-        1,
-        size - (bins[1]?.length || 0),
-        Math.min(size - 1, Math.round((size * bins[0].length) / n)),
-      ),
-    );
-    selected = await shuffle(bins[0], first);
-    if (bins[1]) selected.push(...(await shuffle(bins[1], size - first)));
-  } else {
-    const weights = ordered.map((r) =>
-      method === "Systematic" ? 1n : BigInt(r.cents),
-    );
-    if (weights.some((w) => w <= 0n))
-      throw Error(
-        "Monetary unit selection requires a strictly positive population.",
-      );
-    const total = weights.reduce((a, b) => a + b),
-      start = await below(total);
-    let i = 0,
-      cumulative = weights[0];
-    for (let j = 0; j < size; j++) {
-      const pos = (start + BigInt(j) * total) / BigInt(size);
-      while (pos >= cumulative) cumulative += weights[++i];
-      selected.push(ordered[i].id);
-    }
-  }
-  return { method, size, seed, population, selected, count: n };
 }

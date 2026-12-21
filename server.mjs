@@ -1,3 +1,4 @@
+import { validateEvaluation } from "./src/sampling.ts";
 import { matchesLedger } from "./src/balance.ts";
 import { draftIndex } from "./merge.mjs";
 import { createServer } from "node:http";
@@ -13,7 +14,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.4.0");
+  console.log("OpenAudit 0.5.0");
   process.exit();
 }
 import { authorize, storage } from "./access.mjs";
@@ -136,6 +137,35 @@ createServer(async (req, res) => {
   () => console.log("OpenAudit server ready"),
 );
 
+// Fetch only the referenced population and decisions, in bounded SQL batches.
+async function checkEvaluation(e) {
+  const p = e.payload;
+  const ids = [
+    ...new Set([
+      e.target,
+      ...p.members,
+      ...p.tests.flatMap((t) => (t.revision ? [t.revision] : [])),
+    ]),
+  ];
+  const byId = new Map();
+  for (let offset = 0; offset < ids.length; offset += 256) {
+    const slice = ids.slice(offset, offset + 256);
+    const records = await db
+      .prepare(
+        "SELECT id,actor,event FROM changes WHERE eng=? AND id IN (" +
+          slice.map(() => "?").join(",") +
+          ")",
+      )
+      .all(e.eng, ...slice);
+    for (const row of records)
+      byId.set(
+        row.id,
+        JSON.parse(decrypt(row.event, e.eng + row.id + row.actor)),
+      );
+  }
+  await validateEvaluation(e, byId);
+}
+
 async function dispatch(url, user, body) {
   const reply = (status, data = {}) => ({ status, data });
   if (url === "/api/requests") return portal(user, body, reply);
@@ -177,6 +207,7 @@ async function dispatch(url, user, body) {
       )
     )
       return reply(403);
+    if (p.kind === "evaluation") await checkEvaluation(e);
     if (p.kind === "balance") {
       const saved = await get(e.target, eng);
       const ledger = saved && JSON.parse(saved.event).payload;
@@ -189,9 +220,9 @@ async function dispatch(url, user, body) {
       const decision = JSON.parse(record.event);
       if (
         decision.target !== e.target ||
-        (decision.payload.kind === "balance" &&
+        (["balance", "evaluation"].includes(decision.payload.kind) &&
           (!p.text.trim() || e.by === decision.by)) ||
-        !["paper", "decision", "threshold", "balance"].includes(
+        !["paper", "decision", "threshold", "balance", "evaluation"].includes(
           decision.payload.kind,
         ) ||
         decision.payload.ready === false

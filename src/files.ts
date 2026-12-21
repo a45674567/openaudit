@@ -1,3 +1,4 @@
+import { project, hits } from "./sampling";
 import { compare } from "./balance";
 import { readiness, levels } from "./audit";
 import Excel from "exceljs";
@@ -332,6 +333,7 @@ export async function workbook(events: Event[]) {
       "Rationale",
       "Selection",
       "Transaction ID",
+      "Sample ID",
     ]);
     for (const e of events) {
       const p = e.payload;
@@ -345,9 +347,143 @@ export async function workbook(events: Event[]) {
             p.rationale,
             i + 1,
             id,
+            e.id,
           ]),
         );
     }
+  }
+  if (audit.evaluations.length) {
+    const summaries = tab("Sample evaluations", [
+      "Sample ID",
+      "Revision",
+      "Status",
+      "Method",
+      "Draws",
+      "Distinct items",
+      "Observed net AUD",
+      "Observed absolute AUD",
+      "Projected over AUD",
+      "Projected under AUD",
+      "Projected net AUD",
+      "Projected absolute AUD",
+      "Tolerance AUD",
+      "At or above tolerance",
+      "Use for coverage",
+      "Sampling risk and response",
+      "Conclusion",
+      "Prepared by",
+      "Prepared at",
+      "Reviewer",
+      "Review date",
+    ]);
+    const tests = tab("Sample findings", [
+      "Revision",
+      "Transaction ID",
+      "Supplier",
+      "Invoice",
+      "Hits",
+      "Recorded AUD",
+      "Audited AUD",
+      "Difference AUD",
+      "Projection weight",
+      "Finding",
+      "Decision revision",
+    ]);
+    const byId = new Map(events.map((e) => [e.id, e]));
+    const listing = new Map(rows.map((r) => [r.id, r]));
+    function cell(cents: bigint | number | undefined | null) {
+      if (cents == null) return null;
+      return cents > 999999999999999n || cents < -999999999999999n
+        ? decimal(cents)
+        : Number(cents) / 100;
+    }
+    for (const { group, status } of audit.evaluations)
+      for (const e of group) {
+        const p = e.payload,
+          s = byId.get(e.target)?.payload;
+        if (p.kind !== "evaluation" || s?.kind !== "sample") continue;
+        const selected = hits(s);
+        const r =
+          p.ready &&
+          !p.retired &&
+          ["Reviewed", "Awaiting review"].includes(status)
+            ? project(rows, s, p.tests, p.tolerance!)
+            : undefined;
+        const weights = new Map(r?.lines.map((l) => [l.row.id, l.weight]));
+        const reviewer = events.find(
+          (v) => v.payload.kind === "review" && v.payload.revision === e.id,
+        );
+        summaries.addRow([
+          e.target,
+          e.id,
+          p.retired && status === "Awaiting review"
+            ? "Retirement pending"
+            : status,
+          s.method,
+          s.size,
+          selected.size,
+          ...[
+            r?.observed,
+            r?.observedAbsolute,
+            r?.over,
+            r?.under,
+            r?.net,
+            r?.gross,
+            p.tolerance,
+          ].map(cell),
+          r?.atLimit,
+          audit.samplingScope && status === "Reviewed" && p.scope,
+          p.assessment,
+          p.conclusion,
+          e.by,
+          e.at,
+          reviewer?.by,
+          reviewer?.at,
+        ]);
+        for (const t of p.tests) {
+          const row = listing.get(t.row)!;
+          if (tests.rowCount >= 1048576)
+            throw Error("Too many sample findings for one Excel sheet.");
+          tests.addRow([
+            e.id,
+            t.row,
+            row.supplier,
+            row.invoice,
+            selected.get(t.row),
+            cell(row.cents),
+            cell(t.audited),
+            cell(
+              t.audited === null ? null : BigInt(row.cents) - BigInt(t.audited),
+            ),
+            weights.get(t.row),
+            t.finding,
+            t.revision,
+          ]);
+        }
+      }
+    for (const [first, last, table] of [
+      [7, 13, summaries],
+      [6, 8, tests],
+    ] as const) {
+      for (let i = first; i <= last; i++)
+        table.getColumn(i).numFmt = "#,##0.00;[Red](#,##0.00);0.00";
+      table.autoFilter = {
+        from: { row: 1, column: 1 },
+        to: { row: table.rowCount, column: table.columnCount },
+      };
+    }
+    overview.addRows([
+      [
+        "Transaction coverage",
+        audit.samplingScope
+          ? "Reviewed sampling scope"
+          : "Full transaction review",
+      ],
+      [
+        "Sample estimates",
+        "Point estimates only. Do not add to observed errors or workpaper adjustments.",
+      ],
+    ]);
   }
   for (const e of audit.signed) {
     const p = e.payload;
