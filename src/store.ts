@@ -289,11 +289,11 @@ export async function sync(eng: string, c: Connection) {
       return readEvent(e);
     }),
   );
-  // A reconciliation references a ledger by event ID, including after offline restoration.
+  // Send source records and risk assessments before dependent work, then reviews.
   const order = (e: Event) =>
     e.payload.kind === "review"
       ? 2
-      : ["balance", "evaluation"].includes(e.payload.kind)
+      : ["balance", "evaluation", "paper"].includes(e.payload.kind)
         ? 1
         : 0;
   queue.sort((a, b) => order(a) - order(b) || a.at.localeCompare(b.at));

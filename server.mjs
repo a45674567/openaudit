@@ -1,3 +1,4 @@
+import { matchesRisk } from "./src/risk.ts";
 import { validateEvaluation } from "./src/sampling.ts";
 import { matchesLedger } from "./src/balance.ts";
 import { draftIndex } from "./merge.mjs";
@@ -14,7 +15,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.5.0");
+  console.log("OpenAudit 0.6.0");
   process.exit();
 }
 import { authorize, storage } from "./access.mjs";
@@ -207,6 +208,11 @@ async function dispatch(url, user, body) {
       )
     )
       return reply(403);
+    if (p.kind === "paper" && p.response) {
+      const assessment = await get(p.response.revision, eng);
+      if (!assessment || !matchesRisk(p, JSON.parse(assessment.event)))
+        return reply(400);
+    }
     if (p.kind === "evaluation") await checkEvaluation(e);
     if (p.kind === "balance") {
       const saved = await get(e.target, eng);
@@ -220,11 +226,17 @@ async function dispatch(url, user, body) {
       const decision = JSON.parse(record.event);
       if (
         decision.target !== e.target ||
-        (["balance", "evaluation"].includes(decision.payload.kind) &&
+        ((["balance", "evaluation", "risk"].includes(decision.payload.kind) ||
+          decision.payload.response) &&
           (!p.text.trim() || e.by === decision.by)) ||
-        !["paper", "decision", "threshold", "balance", "evaluation"].includes(
-          decision.payload.kind,
-        ) ||
+        ![
+          "paper",
+          "decision",
+          "threshold",
+          "balance",
+          "evaluation",
+          "risk",
+        ].includes(decision.payload.kind) ||
         decision.payload.ready === false
       )
         return reply(403);

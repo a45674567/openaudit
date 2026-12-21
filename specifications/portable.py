@@ -15,7 +15,7 @@ SECTIONS = {
     'threshold':'planning/materiality.json', 'row':'financials/transactions.json',
     'batch':'financials/imports.json', 'ledger':'financials/ledgers.json', 'balance':'financials/trial-balances.json',
     'doc':'evidence/index.json', 'decision':'evidence/decisions.json',
-    'paper':'workpapers/index.json', 'review':'reviews/approvals.json',
+    'risk':'planning/risks.json', 'paper':'workpapers/index.json', 'review':'reviews/approvals.json',
     'note':'reviews/comments.json', 'resolution':'reviews/resolutions.json',
     'evaluation':'sampling/evaluations.json', 'sample':'sampling/index.json', 'checkpoint':'reporting/assessments.json',
 }
@@ -49,6 +49,15 @@ def check(engagement, events, blobs):
             roots.append(e['target'])
         if p['kind']=='balance' and ledgers.get(e['target'])!=p['ledgerHash']:
             raise ValueError('Invalid linked ledger')
+        if p['kind']=='paper' and 'response' in p:
+            link = p['response']
+            risk = lookup[link['revision']]
+            r = risk['payload']
+            if (risk['target']!=link['risk'] or r['kind']!='risk' or not r['ready'] or r['retirement'] or
+                    p['assessment']!=r['assessment'] or p['risk']!=r['description'] or
+                    not any(step['id']==link['step'] and step['assertion']==p['assertion']
+                            and step['procedure']==p['procedure'] for step in r['steps'])):
+                raise ValueError('Invalid audit programme link')
         if p['kind']=='evaluation':
             sample = lookup[e['target']]['payload']
             records = [lookup[k] for k in p['members']]
@@ -82,7 +91,7 @@ def read(source):
                 any(f.compress_type != ZIP_STORED or '..' in f.filename or f.filename.startswith('/') for f in files)):
             raise ValueError('Invalid ZIP structure')
         manifest = json.loads(archive.read('manifest.json'))
-        if manifest['version'] not in ('0.1','0.2','1.0','1.1','1.2'):
+        if manifest['version'] not in ('0.1','0.2','1.0','1.1','1.2','1.3'):
             raise ValueError('Unsupported version')
         if names-{'manifest.json'} != set(manifest['files']):
             raise ValueError('Incomplete manifest')
@@ -92,11 +101,13 @@ def read(source):
             if sha256(data[path]).hexdigest() != digest:
                 raise ValueError('Invalid fingerprint')
     events = [json.loads(s) for s in data.pop('audit-trail.jsonl').splitlines()]
-    if manifest['version']!='1.2' and any(e['payload']['kind']=='evaluation' for e in events):
+    if manifest['version']!='1.3' and any(e['payload']['kind']=='risk' for e in events):
+        raise ValueError('Risk register requires format 1.3')
+    if manifest['version'] not in ('1.2','1.3') and any(e['payload']['kind']=='evaluation' for e in events):
         raise ValueError('Sample evaluation requires format 1.2')
-    if manifest['version'] not in ('1.1','1.2') and any(e['payload']['kind']=='balance' for e in events):
+    if manifest['version'] not in ('1.1','1.2','1.3') and any(e['payload']['kind']=='balance' for e in events):
         raise ValueError('Trial balance requires format 1.1')
-    if manifest['version'] in ('1.0','1.1','1.2'):
+    if manifest['version'] in ('1.0','1.1','1.2','1.3'):
         for path, ids in index(events).items():
             if json.loads(data.pop(path)) != ids:
                 raise ValueError('Inconsistent index')
@@ -113,6 +124,8 @@ def write(destination, events, blobs):
     version = '1.1' if any(e['payload']['kind']=='balance' for e in events) else '1.0'
     if any(e['payload']['kind']=='evaluation' for e in events):
         version = '1.2'
+    if any(e['payload']['kind']=='risk' for e in events):
+        version = '1.3'
     manifest = {'version':version, 'engagement':engagement,
                 'files':{k:sha256(v).hexdigest() for k,v in data.items()}}
     data['manifest.json'] = encode(manifest)
@@ -134,7 +147,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?')
     parser.add_argument('--write', type=Path, help='write a new archive, or an example without a source')
-    parser.add_argument('--version', action='version', version='OpenAudit format 1.2')
+    parser.add_argument('--version', action='version', version='OpenAudit format 1.3')
     options = parser.parse_args()
     if not (options.source or options.write):
         parser.error('Provide a snapshot or --write FILE')

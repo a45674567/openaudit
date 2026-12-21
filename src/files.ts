@@ -259,6 +259,125 @@ export async function workbook(events: Event[]) {
       };
     }
   }
+  if (audit.risks.length) {
+    const register = tab("Risk register", [
+      "Risk ID",
+      "Revision",
+      "Area",
+      "Description",
+      "Assertions",
+      "Likelihood",
+      "Magnitude",
+      "Assessed risk",
+      "Fraud",
+      "Assessment rationale",
+      "Controls and reliance",
+      "Risk owner",
+      "Prepared by",
+      "Date",
+      "Status",
+      "Reviewed procedures",
+      "Planned procedures",
+      "Uncovered assertions",
+      "Retirement reason",
+      "Reviewer",
+      "Reviewed on",
+    ]);
+    const procedures = tab("Audit programme", [
+      "Risk ID",
+      "Risk revision",
+      "Area",
+      "Assertion",
+      "Procedure ID",
+      "Method",
+      "Planned procedure",
+      "Assigned to",
+      "Timing",
+      "Stage",
+      "Workpaper revision",
+      "Workpaper",
+      "Linked risk revision",
+      "Reviewer",
+    ]);
+    const reviewsById = new Map(
+      events.flatMap((e) =>
+        e.payload.kind === "review" ? [[e.payload.revision, e] as const] : [],
+      ),
+    );
+    for (const { e, risk: r, status, steps, done, gaps } of audit.risks) {
+      const reviewer = reviewsById.get(e.id);
+      register.addRow([
+        e.target,
+        e.id,
+        r.area,
+        r.description,
+        r.assertions.join(", "),
+        r.likelihood,
+        r.magnitude,
+        r.assessment,
+        r.fraud,
+        r.rationale,
+        r.controls,
+        r.owner,
+        e.by,
+        e.at,
+        status,
+        done,
+        steps.length,
+        gaps.join(", "),
+        r.retirement,
+        reviewer?.by,
+        reviewer?.at,
+      ]);
+      for (const { step, linked, stage } of steps) {
+        for (const paper of linked.length ? linked : [undefined]) {
+          const p = paper?.payload.kind === "paper" ? paper.payload : null;
+          procedures.addRow([
+            e.target,
+            e.id,
+            r.area,
+            step.assertion,
+            step.id,
+            step.method,
+            step.procedure,
+            step.owner,
+            step.timing,
+            stage,
+            paper?.id,
+            p?.title,
+            p?.response?.revision,
+            paper && reviewsById.get(paper.id)?.by,
+          ]);
+        }
+      }
+      for (const assertion of gaps)
+        procedures.addRow([
+          e.target,
+          e.id,
+          r.area,
+          assertion,
+          null,
+          null,
+          null,
+          null,
+          null,
+          r.retirement ? "Retired" : "Missing procedure",
+        ]);
+    }
+    for (const t of [register, procedures])
+      t.autoFilter = {
+        from: { row: 1, column: 1 },
+        to: { row: t.rowCount, column: t.columnCount },
+      };
+    overview.addRows([
+      ["Registered risks", new Set(audit.risks.map((r) => r.e.target)).size],
+      [
+        "Risks needing work",
+        new Set(audit.risks.filter((r) => !r.complete).map((r) => r.e.target))
+          .size,
+      ],
+    ]);
+  }
   if (audit.papers.length) {
     const papers = tab("Workpapers", [
       "Revision",
@@ -276,6 +395,9 @@ export async function workbook(events: Event[]) {
       "Status",
       "Row ID",
       "Decision revision",
+      "Risk ID",
+      "Risk revision",
+      "Procedure ID",
     ]);
     for (const g of audit.papers)
       for (const v of g) {
@@ -302,6 +424,9 @@ export async function workbook(events: Event[]) {
                 : state(v.target).status,
             ref?.row,
             ref?.revision,
+            p.response?.risk,
+            p.response?.revision,
+            p.response?.step,
           ]);
         }
       }

@@ -1,3 +1,4 @@
+import type { PaperStart, ResponseLink } from "./risk";
 import { project, populationRows } from "./sampling";
 import { compare } from "./balance";
 import { useState } from "react";
@@ -135,20 +136,40 @@ export function Sign({
     </section>
   );
 }
-export function Papers(props: Props) {
+export function Papers(props: Props & { start?: PaperStart }) {
   const { events, actor, append, pick } = props,
     { rows, state } = current(events),
-    { papers, reviewed, invalid, exposure, net } = readiness(events);
-  const [target, set] = useState(""),
+    { papers, reviewed, invalid, exposure, net, risks } = readiness(events);
+  const initial = papers.find((g) => g[0].target === props.start?.target)?.[0]
+    .payload;
+  const existing = initial?.kind === "paper" ? initial : undefined;
+  const [response, bind] = useState<ResponseLink | undefined>(
+    existing?.response ?? props.start?.response,
+  );
+  const choices = risks
+    .filter(
+      (r) => r.status !== "Conflict" && r.risk.ready && !r.risk.retirement,
+    )
+    .flatMap((r) => r.steps.map((step) => ({ ...step, risk: r.risk })));
+  const selected = choices.find(
+    (v) =>
+      v.response.revision === response?.revision &&
+      v.response.step === response?.step,
+  );
+  const stale = !!response && !selected;
+  const [target, set] = useState(props.start?.target ?? ""),
     [index, choose] = useState(0),
     [query, search] = useState("");
   const group = papers.find((g) => g[0].target === target) || [],
     e = group[index] || group[0],
     p = e?.payload.kind === "paper" ? e.payload : undefined;
   const [tpl, change] = useState(3),
-    [links, link] = useState<string[]>([]);
+    [links, link] = useState<string[]>(
+      existing?.evidence.map((l) => l.row) ?? [],
+    );
   function edit(id: string, data?: Item<"paper">, i = 0) {
     set(id);
+    bind(data?.response);
     choose(i);
     link(data?.evidence.map((l) => l.row) || []);
     search("");
@@ -191,7 +212,9 @@ export function Papers(props: Props) {
                 {g.length > 1
                   ? "Conflict"
                   : invalid.has(e.target)
-                    ? "Evidence changed"
+                    ? p.response
+                      ? "Reassess links"
+                      : "Evidence changed"
                     : state(e.target).status === "Reviewed"
                       ? "Reviewed"
                       : p.ready
@@ -239,11 +262,11 @@ export function Papers(props: Props) {
       )}
       {invalid.has(target) && (
         <p role="alert">
-          Review changed evidence before saving. Saving updates references to
-          current decisions.
+          Review changed evidence and programme links. Saving updates references
+          to current decisions.
         </p>
       )}
-      {!p && (
+      {!p && !response && (
         <label>
           Procedure template
           <select value={tpl} onChange={(v) => change(Number(v.target.value))}>
@@ -272,15 +295,22 @@ export function Papers(props: Props) {
               "Enter an AUD amount with at most two decimal places.",
             );
           }
+          if (stale)
+            return alert(
+              "Select a current programme procedure or explicitly detach the workpaper.",
+            );
           const data: Item<"paper"> = {
             kind: "paper",
+            response,
             title: read("title"),
             owner: read("owner"),
             standard: read("standard"),
-            risk: read("risk"),
-            assertion: read("assertion"),
-            assessment: read("assessment") as Item<"paper">["assessment"],
-            procedure: read("procedure"),
+            risk: selected?.risk.description ?? read("risk"),
+            assertion: selected?.step.assertion ?? read("assertion"),
+            assessment:
+              selected?.risk.assessment ??
+              (read("assessment") as Item<"paper">["assessment"]),
+            procedure: selected?.step.procedure ?? read("procedure"),
             result: read("result"),
             conclusion: read("conclusion"),
             adjustment,
@@ -319,46 +349,122 @@ export function Papers(props: Props) {
           <input
             required
             name="title"
-            defaultValue={p?.title ?? templates[tpl][1]}
+            defaultValue={
+              p?.title ??
+              (selected
+                ? selected.risk.area + " · " + selected.step.assertion
+                : templates[tpl][1])
+            }
           />
         </label>
         <label>
           Assigned to
-          <input name="owner" defaultValue={p?.owner ?? actor} />
+          <input
+            name="owner"
+            defaultValue={p?.owner ?? selected?.step.owner ?? actor}
+          />
         </label>
         <label>
           Methodology reference
           <input
             name="standard"
-            defaultValue={p?.standard ?? templates[tpl][0]}
+            defaultValue={
+              p?.standard ?? (selected ? "ASA 315 / 330" : templates[tpl][0])
+            }
           />
         </label>
-        <label>
-          Identified risk
-          <textarea name="risk" defaultValue={p?.risk} />
-        </label>
-        <label>
-          Risk assessment
-          <select name="assessment" defaultValue={p?.assessment || "Moderate"}>
-            {["Low", "Moderate", "High", "Significant"].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Financial statement assertion
-          <input
-            name="assertion"
-            defaultValue={p?.assertion ?? templates[tpl][2]}
-          />
-        </label>
-        <label>
-          Audit procedure
-          <textarea
-            name="procedure"
-            defaultValue={p?.procedure ?? templates[tpl][3]}
-          />
-        </label>
+        {(choices.length > 0 || response) && (
+          <label>
+            Audit programme link
+            <select
+              name="response"
+              value={
+                selected
+                  ? selected.response.revision + selected.response.step
+                  : stale
+                    ? "stale"
+                    : ""
+              }
+              onChange={(e) =>
+                bind(
+                  choices.find(
+                    (x) =>
+                      x.response.revision + x.response.step === e.target.value,
+                  )?.response,
+                )
+              }
+            >
+              <option value="">Standalone workpaper</option>
+              {stale && (
+                <option disabled value="stale">
+                  Reassessment required
+                </option>
+              )}
+              {choices.map(({ response: ref, risk, step }) => (
+                <option
+                  key={ref.revision + ref.step}
+                  value={ref.revision + ref.step}
+                >
+                  {risk.area} · {step.assertion} · {step.procedure.slice(0, 80)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {stale && (
+          <p role="alert">
+            The linked assessment changed, was retired or has conflicting
+            versions. Select the current procedure or detach this workpaper by
+            choosing Standalone workpaper.
+          </p>
+        )}
+        {selected ? (
+          <div className="programmeLink">
+            <strong>
+              {selected.risk.area} · {selected.risk.assessment} risk
+            </strong>
+            <p>{selected.risk.description}</p>
+            <strong>
+              {selected.step.assertion} · {selected.step.method}
+            </strong>
+            <p>{selected.step.procedure}</p>
+            <small>
+              {selected.step.owner} · {selected.step.timing}
+            </small>
+          </div>
+        ) : (
+          <>
+            <label>
+              Identified risk
+              <textarea name="risk" defaultValue={p?.risk} />
+            </label>
+            <label>
+              Risk assessment
+              <select
+                name="assessment"
+                defaultValue={p?.assessment || "Moderate"}
+              >
+                {["Low", "Moderate", "High", "Significant"].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Financial statement assertion
+              <input
+                name="assertion"
+                defaultValue={p?.assertion ?? templates[tpl][2]}
+              />
+            </label>
+            <label>
+              Audit procedure
+              <textarea
+                name="procedure"
+                defaultValue={p?.procedure ?? templates[tpl][3]}
+              />
+            </label>
+          </>
+        )}
         <h3>Supporting decisions · {linked.length}</h3>
         <input
           placeholder="Find tested transactions"
@@ -416,8 +522,8 @@ export function Papers(props: Props) {
           Conclusion
           <textarea name="conclusion" defaultValue={p?.conclusion} />
         </label>
-        <button>Save draft</button>
-        <button id="submit" className="primary">
+        <button disabled={stale}>Save draft</button>
+        <button disabled={stale} id="submit" className="primary">
           Submit for review
         </button>
       </form>
@@ -536,6 +642,7 @@ export function Completion({ events, append }: Props) {
     exposure,
     balances,
     evaluations,
+    risks,
     samplingScope,
   } = readiness(events);
   return (
@@ -544,6 +651,35 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {risks.length > 0 && (
+        <section className="group">
+          <h3>Risk and assertion coverage</h3>
+          {risks.map(({ risk: r, status, steps, e, done, gaps }) => (
+            <details key={e.id}>
+              <summary>
+                {r.area} · {status}
+                {!r.retirement &&
+                  " · Procedures reviewed · " + done + " of " + steps.length}
+              </summary>
+              <p>{r.description}</p>
+              {r.retirement ? (
+                <p>{r.retirement}</p>
+              ) : (
+                <>
+                  {steps.map(({ step, stage }) => (
+                    <p key={step.id}>
+                      {step.assertion} · {stage} · {step.procedure}
+                    </p>
+                  ))}
+                  {gaps.map((a) => (
+                    <p key={a}>{a} needs a procedure.</p>
+                  ))}
+                </>
+              )}
+            </details>
+          ))}
+        </section>
+      )}
       {evaluations.length > 0 && (
         <section className="group">
           <h3>Sample evaluations</h3>

@@ -1,3 +1,4 @@
+import { riskSchema, responseSchema, ratings } from "./risk.ts";
 import { balance } from "./balance.ts";
 import { z } from "zod";
 const id = z.uuid(),
@@ -49,6 +50,7 @@ export const eventSchema = z.object({
     .optional(),
   payload: z.discriminatedUnion("kind", [
     balance,
+    riskSchema,
     z
       .object({
         kind: z.literal("evaluation"),
@@ -85,6 +87,7 @@ export const eventSchema = z.object({
     z
       .object({
         kind: z.literal("paper"),
+        response: responseSchema.optional(),
         title: str.trim().min(1),
         standard: str,
         owner: str,
@@ -93,7 +96,7 @@ export const eventSchema = z.object({
         procedure: str,
         result: str,
         conclusion: str,
-        assessment: z.enum(["Low", "Moderate", "High", "Significant"]),
+        assessment: z.enum(ratings),
         evidence: z.array(z.object({ row: id, revision: id })),
         adjustment: num,
         corrected: z.boolean(),
@@ -204,6 +207,7 @@ export function versioned(kind: string) {
     "plan",
     "decision",
     "paper",
+    "risk",
     "threshold",
     "balance",
     "evaluation",

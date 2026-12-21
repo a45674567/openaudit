@@ -1,12 +1,12 @@
-# OpenAudit portable format 1.2
+# OpenAudit portable format 1.3
 
-Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1" or "1.2", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
+Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2" or "1.3", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
 
 See event.schema.json for payloads. Amounts are integer cents and batch totals decimal strings of cents. Region x, y, w, h are normalised to the rendered page, origin top left, pages start at one. Decision links point to document target IDs. Concurrent revisions are those whose event IDs are not listed as parents on later decisions for that target. A resolution lists all conflicting parents. Reviews point to specific event IDs. Neither timestamps nor array order resolve conflicts.
 
 The server accepts POST /api/sync with bearer authentication and JSON containing eng, cursor (initially zero) and events (up to 256). It returns events, cursor and more. Apply all events durably before advancing the cursor. Retry the same event ID after an interruption. Server change cursors are local to a database and excluded from portable files.
 
-Readers import versions 0.1, 0.2, 1.0, 1.1 and 1.2. Saving writes 1.2 for evaluations, otherwise 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
+Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2 and 1.3. Saving writes 1.3 for any risk history, otherwise 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
 
 ## Version 1.x indexes
 
@@ -17,6 +17,7 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | eng | engagement.json |
 | plan | planning/strategy.json |
 | threshold | planning/materiality.json |
+| risk (1.3) | planning/risks.json |
 | batch | financials/imports.json |
 | ledger | financials/ledgers.json |
 | balance (1.1) | financials/trial-balances.json |
@@ -32,6 +33,16 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | checkpoint | reporting/assessments.json |
 
 Use `python specifications/portable.py --write example.audit` to create a minimal example. Run `python specifications/portable.py engagement.audit --write migrated.audit` to verify hashes and rewrite an archive without Node or OpenAudit. The Python implementation performs structural checks. Run `node validate.mjs migrated.audit` for schema and reference checks. The ZIP writer is limited to 200 MB total, 20 MB per embedded document or ledger. This profile does not target large ZIP64 archives.
+
+## Risk assessments and programme links in 1.3
+
+Each `risk` target identifies one assessment. Each revision contains its complete set of assertions and procedures. Keep the same step UUID when revising a procedure. Step IDs must be unique within a revision. Each step must reference a selected assertion. Use a separate risk with the sole assertion and method `Overall response` for financial report level work.
+
+Drafts may be incomplete. Submission sets `ready` to true and requires an assessment description, owner, rationale, controls and at least one assigned, timed procedure for each selected assertion. A non-empty `retirement` gives the reason for withdrawing the risk and requires submission. Reconcile competing revisions by listing all their event IDs as parents.
+
+A linked paper stores three UUIDs in `response`. The `risk` field is the risk target, `revision` is the exact risk event ID and `step` is the procedure ID in that revision. That revision must be submitted and have no retirement reason. The paper's risk description, assessment, assertion and procedure must match the referenced data. Omit `response` for standalone workpapers. Synchronise risk revisions before dependent papers and reviews after their subjects.
+
+Reviews require a submitted revision, review scope and a different reviewer. A superseded reference remains valid history. Only a unique current assessment with current links and reviewed workpapers for every procedure counts as covered. Review the assessment or its retirement separately. Revisions never inherit approvals.
 
 ## Sample evaluations in 1.2
 
@@ -65,7 +76,7 @@ Desktop and browser clients request chunked sync. A PDF or Parquet event above 1
 
 ## Revisions and analytical records
 
-Paper events retain the risk, assertion, work performed, adjustment, conclusion and pairs of transaction target and decision revision. Threshold events store the benchmark in cents and rates in basis points. Both follow the parent revision rule. Reviews can refer to decision, completed paper or threshold revisions. A completion checkpoint lists all non-checkpoint event IDs in sorted order. A changed set requires reassessment.
+Paper events retain the risk, assertion, work performed, adjustment, conclusion and pairs of transaction target and decision revision. Threshold events store the benchmark in cents and rates in basis points. Both follow the parent revision rule. Reviews can refer to decision, completed paper, threshold, balance, evaluation or risk revisions. A completion checkpoint lists all non-checkpoint event IDs in sorted order. A changed set requires reassessment.
 
 Ledger events store their input fields in Parquet. The manifest and ledger event fingerprint must agree. The original CSV fingerprint is distinct from the Parquet fingerprint. The general ledger and transaction populations are independent.
 

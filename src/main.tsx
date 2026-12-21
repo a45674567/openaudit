@@ -1,3 +1,5 @@
+import { Risks } from "./risk-ui";
+import type { PaperStart } from "./risk";
 import { Research } from "./research";
 import { Ledger } from "./ledger-ui";
 import { useState, useEffect, useRef, useMemo } from "react";
@@ -5,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   PanelLeft,
+  ShieldAlert,
   Layers,
   Plus,
   Cloud,
@@ -68,7 +71,7 @@ import {
   snapshot,
 } from "./files";
 import { extract } from "./pdf";
-import {Sampling} from "./sampling-ui";
+import { Sampling } from "./sampling-ui";
 import { Papers, Completion, Materiality } from "./engagement";
 import { NotebookPen, ShieldCheck, ListChecks } from "lucide-react";
 import { Viewer } from "./viewer";
@@ -90,6 +93,7 @@ const nav = [
   ["Sampling", ListChecks],
   ["Research", Search],
   ["Planning", BookOpen],
+  ["Risks", ShieldAlert],
   ["Workpapers", NotebookPen],
   ["Completion", ShieldCheck],
   ["Activity", History],
@@ -199,6 +203,7 @@ function App() {
     rows: string[][];
     map: number[];
   }>();
+  const [paperStart, setPaperStart] = useState<PaperStart>();
   const setup = useRef(false);
   function select(key: string) {
     G(key);
@@ -207,6 +212,7 @@ function App() {
     M("");
   }
   function go(name: string) {
+    setPaperStart(undefined);
     V(name);
     I("");
     D("");
@@ -317,9 +323,11 @@ function App() {
     payload: Event["payload"],
     target?: string,
     parents?: string[],
+    saved?: () => void,
   ) {
     return run(async () => {
       await save([event(eng, payload, target, parents)]);
+      saved?.();
       M("");
     });
   }
@@ -613,7 +621,17 @@ function App() {
               ) : view === "Sampling" ? (
                 <Sampling key={eng} {...context} />
               ) : view === "Workpapers" ? (
-                <Papers key={eng} {...context} />
+                <Papers key={eng} {...context} start={paperStart} />
+              ) : view === "Risks" ? (
+                <Risks
+                  key={eng}
+                  {...context}
+                  canPrepare={grant?.role !== "reviewer"}
+                  openPaper={(start) => {
+                    go("Workpapers");
+                    setPaperStart(start);
+                  }}
+                />
               ) : view === "Completion" ? (
                 <Completion {...context} />
               ) : view === "Analytics" ? (
@@ -981,7 +999,7 @@ function App() {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.5 · Evaluation build for synthetic data. This name
+                  OpenAudit 0.6 · Evaluation build for synthetic data. This name
                   is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

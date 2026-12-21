@@ -10,7 +10,7 @@ COPY --from=build /app/dist dist/
 COPY --from=build /app/node_modules/zod node_modules/zod/
 COPY --from=build /app/node_modules/jose node_modules/jose/
 COPY --from=build /app/node_modules/postgres node_modules/postgres/
-COPY --chown=node:node src/core.ts src/balance.ts src/sampling.ts src/bytes.ts src/
+COPY --chown=node:node src/core.ts src/balance.ts src/risk.ts src/sampling.ts src/bytes.ts src/
 COPY --chown=node:node server.mjs portal.mjs access.mjs transfer.mjs merge.mjs database.mjs ./
 RUN mkdir /data && chown node /data
 USER node

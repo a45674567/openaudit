@@ -151,6 +151,166 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "risk"
+            },
+            "area": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "owner": {
+              "type": "string",
+              "maxLength": 240
+            },
+            "assessment": {
+              "type": "string",
+              "enum": [
+                "Low",
+                "Moderate",
+                "High",
+                "Significant"
+              ]
+            },
+            "likelihood": {
+              "type": "string",
+              "enum": [
+                "Low",
+                "Moderate",
+                "High"
+              ]
+            },
+            "magnitude": {
+              "type": "string",
+              "enum": [
+                "Low",
+                "Moderate",
+                "High"
+              ]
+            },
+            "fraud": {
+              "type": "boolean"
+            },
+            "rationale": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "controls": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "assertions": {
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "Occurrence",
+                  "Existence",
+                  "Completeness",
+                  "Accuracy",
+                  "Cut-off",
+                  "Classification",
+                  "Presentation",
+                  "Rights and obligations",
+                  "Valuation and allocation",
+                  "Overall response"
+                ]
+              }
+            },
+            "steps": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "assertion": {
+                    "type": "string",
+                    "enum": [
+                      "Occurrence",
+                      "Existence",
+                      "Completeness",
+                      "Accuracy",
+                      "Cut-off",
+                      "Classification",
+                      "Presentation",
+                      "Rights and obligations",
+                      "Valuation and allocation",
+                      "Overall response"
+                    ]
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "Test of controls",
+                      "Test of details",
+                      "Substantive analytical procedure",
+                      "Overall response"
+                    ]
+                  },
+                  "procedure": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "owner": {
+                    "type": "string",
+                    "maxLength": 240
+                  },
+                  "timing": {
+                    "type": "string",
+                    "maxLength": 240
+                  }
+                },
+                "required": [
+                  "id",
+                  "assertion",
+                  "method",
+                  "procedure",
+                  "owner",
+                  "timing"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "ready": {
+              "type": "boolean"
+            },
+            "retirement": {
+              "type": "string",
+              "maxLength": 10000
+            }
+          },
+          "required": [
+            "kind",
+            "area",
+            "description",
+            "owner",
+            "assessment",
+            "likelihood",
+            "magnitude",
+            "fraud",
+            "rationale",
+            "controls",
+            "assertions",
+            "steps",
+            "ready",
+            "retirement"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "evaluation"
             },
             "members": {
@@ -457,6 +617,32 @@
             "kind": {
               "type": "string",
               "const": "paper"
+            },
+            "response": {
+              "type": "object",
+              "properties": {
+                "risk": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "revision": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "step": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              },
+              "required": [
+                "risk",
+                "revision",
+                "step"
+              ],
+              "additionalProperties": false
             },
             "title": {
               "type": "string",

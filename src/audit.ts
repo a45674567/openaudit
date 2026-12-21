@@ -1,3 +1,4 @@
+import { matchesRisk, programme } from "./risk.ts";
 import { current, type Event } from "./core.ts";
 export { draw } from "./sampling.ts";
 import { evaluationStatus } from "./sampling.ts";
@@ -8,6 +9,7 @@ export type Append = (
   p: Payload,
   target?: string,
   parents?: string[],
+  saved?: () => void,
 ) => Promise<void>;
 export function levels(benchmark: number, rate: number, performance: number) {
   const percent = (n: number, bp: number) =>
@@ -33,6 +35,9 @@ export function readiness(events: Event[]) {
     if (p.kind !== "paper") continue;
     if (
       group.length > 1 ||
+      (p.response &&
+        (state(p.response.risk).versions.length !== 1 ||
+          !matchesRisk(p, state(p.response.risk).versions[0]))) ||
       p.evidence.some(
         (l) =>
           state(l.row).versions.length !== 1 ||
@@ -78,6 +83,19 @@ export function readiness(events: Event[]) {
         (state(r.id).decision?.status !== "Matched" && !addressed.has(r.id))),
   ).length;
   const issues: string[] = [];
+  const risks = programme(groups, papers, invalid, approved);
+  if (risks.some((r) => !["Reviewed", "Retired"].includes(r.status)))
+    issues.push(
+      "Resolve and independently review each risk assessment or retirement.",
+    );
+  if (
+    risks.some(
+      (r) => !r.risk.retirement && (r.gaps.length || r.done !== r.steps.length),
+    )
+  )
+    issues.push(
+      "Complete and review all assertion responses in the audit programme.",
+    );
   if (evaluations.some((v) => !["Reviewed", "Retired"].includes(v.status)))
     issues.push(
       "Complete or retire each saved sample evaluation and obtain independent review.",
@@ -132,6 +150,7 @@ export function readiness(events: Event[]) {
           e.payload.basis.every((v, i) => v === basis[i]),
       );
   return {
+    risks,
     evaluations,
     samplingScope,
     balances,

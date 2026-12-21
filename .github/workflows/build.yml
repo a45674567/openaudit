@@ -79,4 +79,5 @@ jobs:
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:4173/ -o /dev/null
           python test/balance.py
           python test/sampling.py
+          python test/risk.py
           python test/replicas.py

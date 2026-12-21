@@ -18,6 +18,15 @@ with sync_playwright() as pw:
             page.locator('[name=reason]').fill("Sample evaluation conflict")
             page.get_by_text("Draw sample").click()
             page.locator(".content summary").first.wait_for()
+            page.get_by_role('button',name='Risks').click()
+            page.get_by_text('New risk',exact=True).click()
+            page.locator('[name=area]').fill("Receivables")
+            page.get_by_label("Existence",exact=True).check()
+            page.locator('[name=timing]').fill("June")
+            page.locator('[name=controls]').fill("Monthly reconciliation")
+            page.locator('[name=rationale]').fill("Overdue balances")
+            page.get_by_text("Save draft",exact=True).click()
+            page.get_by_text("Revise risk",exact=True).wait_for()
             page.get_by_role('button', name="Workbench").click()
         page.get_by_text('Local workspace').click()
     eng = a.locator('[name=id]').input_value()
@@ -90,6 +99,30 @@ with sync_playwright() as pw:
         assert b.locator('.evaluation .conflict').count()==0
         assert '10.95' in b.locator('.evaluation table').inner_text()
         print('Both sample drafts retained and explicitly reconciled.')
+        for page,description in ((a,'Invalid accounts'), (b,'Fictitious debtors')):
+            page.context.set_offline(True)
+            page.get_by_role('button',name='Risks').click()
+            page.locator('.riskName').click()
+            page.get_by_text('Revise risk',exact=True).click()
+            page.locator('[name=description]').fill(description)
+            page.get_by_text('Submit risk for review').click()
+            page.get_by_text('Another auditor',exact=False).wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator('.risks .conflict').wait_for(timeout=20000)
+            assert page.locator('.risks article').count()==2
+        a.locator('.risks article').filter(has_text='Invalid accounts').get_by_text('Use this revision').click()
+        a.locator('[name=description]').fill('Invalid accounts and fictitious debtors')
+        a.get_by_text('Submit risk for review').click()
+        a.get_by_text('Start workpaper',exact=True).click()
+        a.get_by_text('Save draft',exact=True).click()
+        a.get_by_text('Receivables · Existence',exact=True).first.wait_for()
+        b.get_by_text('Open Receivables · Existence',exact=True).wait_for(timeout=25000)
+        assert b.locator('.risks .conflict').count()==0
+        b.get_by_text('Open Receivables · Existence',exact=True).click()
+        assert 'Invalid accounts and fictitious debtors' in b.locator('.programmeLink').inner_text()
+        print('Concurrent risks resolved and linked workpaper synced with exact revision.')
     finally:
         server.terminate()
         server.wait()

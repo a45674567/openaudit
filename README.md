@@ -1,10 +1,10 @@
-# OpenAudit 0.5 · Evidence Workbench
+# OpenAudit 0.6 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. It uses GNOME-inspired controls in React and a Tauri desktop shell. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.5 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.6 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -29,6 +29,7 @@ For desktop builds install the [Tauri prerequisites](https://v2.tauri.app/start/
 ## Engagement workflow
 
 - **Planning** records an overall strategy and a materiality calculation. Enter the benchmark and two auditor-selected percentages. Each calculation rounds to cents, half up. Have a second person review it.
+- **Risks** connects assessed risks to relevant assertions, assigned procedures and the workpapers documenting the response. See [Plan and review risk responses](#plan-and-review-risk-responses).
 - **Workpapers** offers procedure starters with Australian standard references. Document the risk, assertion, planned work, findings, differences and conclusion. Attach the decisions actually tested. Submit, then have a separate reviewer document the extent of review. Changes to linked decisions invalidate the current assessment. Old revisions remain in Activity.
 - **Sampling** draws from accepted transaction rows, separate from general ledger files. It supports random and systematic selection, stratification by absolute amount at AUD 1,000 and monetary unit selection on positive values. Each selection saves the population fingerprint, seed and ordered references. Use Verify selection to check reproducibility. Monetary selections can repeat. Confirm the sampling approach and sample size independently.
 - **Analytics** runs DuckDB locally on a ledger CSV with the headers in the ledger example below. It retains the input fields as Parquet, reports rejects, account movements, monthly totals, journal imbalances and flags, and exports complete tables. Reopen saved import results to rerun the tests. Keep the original CSV independently. Limits are 150 MB CSV, 20 MB compressed source Parquet and available WebView memory. Use the Python tool for large jobs.
@@ -41,6 +42,14 @@ Example listing
 Supplier,Invoice,Amount,Date,Description,Currency
 Northline,INV-1048,4850.00,2026-06-18,Fit-out,AUD
 ```
+
+## Plan and review risk responses
+
+1. Choose **Risks → New risk**. Record the area, risk, owner, likelihood, magnitude, assessment, fraud indicator, rationale and controls. The auditor determines the assessment. Review the methodology against the applicable ASA 315 and ASA 330 requirements.
+2. Select each relevant assertion. For a risk at the financial report level, select **Overall response** on a separate record. Tailor the suggested procedures. For example, for sales cut-off, specify which dispatch records to compare to invoices on either side of year-end. Give each procedure an owner and timing. Save a draft or submit the assessment for a separate reviewer.
+3. In **Audit programme**, filter by assertion or risk status. Choose **Start workpaper** on a submitted procedure or select an **Audit programme link** in an existing workpaper. Record the work performed, evidence decisions, results and conclusion. Submit the paper for separate review. Standalone workpapers remain available and do not count toward programme coverage.
+4. In **Completion**, check the assessment and the procedure count separately. Every active procedure needs a linked paper and all linked papers need current reviews. If two auditors revise a risk offline, inspect both versions and reconcile them. Retire superseded risks with a reason and separate review.
+5. A revised or retired assessment invalidates previous links. Open affected papers in **Workpapers**, reassess the evidence, explicitly select the current procedure or make the paper standalone, and submit for fresh review. The Excel pack includes **Risk register** and **Audit programme** sheets with identifiers linking to **Workpapers**.
 
 ## Evaluate a sample
 
@@ -74,7 +83,7 @@ account,opening,closing
 
 The difference is closing less opening less debits plus credits. The calculation uses integer cents. A ledger account absent from the trial balance is always an exception. A trial balance account without postings is flagged if its balance changed. Approval documents the review and cannot establish population completeness. Retain the original files separately. OpenAudit stores normalised trial balances and the source fingerprint. It does not embed the original trial balance workbook.
 
-**Upgrade firm servers and all replicas to 0.5 before sharing evaluations.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Engagements containing sample evaluations export as portable format 1.2. Earlier engagements retain format 1.1 for trial balances or 1.0 otherwise.
+**Upgrade firm servers and all replicas to 0.6 before sharing risk registers.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Engagements containing risk history export as portable format 1.3. Other engagements use 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
 
 ## Firm server evaluation
 
@@ -93,7 +102,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.5 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.6 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -111,6 +120,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
+- Run `python test/risk.py` against the production build for offline risk assessment, linked workpapers, review, Excel export, portable restore and reassessment. Run `python test/replicas.py` to exercise concurrent offline risk edits and reconciliation across two browsers.
 - Run `python test/projections.py` to compare 128 projections against independent rational arithmetic. Run `python test/sampling.py` against the built server to check draft, review, export, restore and retirement.
 - Run `python test/balance.py` against the production build for offline reconciliation, review, Excel export and the Python-to-Node format round trip. The two-replica check also covers concurrent trial balances.
 - Browser scenarios also cover workpapers and the vault (test/engagement.py), DuckDB (test/ledger.py), client uploads (test/portal.py, requires reportlab and port 4189) and evidence search (test/research.py, simulated Ollama responses).

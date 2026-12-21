@@ -19,7 +19,7 @@ export function combine(base, left, right) {
     )
   )
     return;
-  if (base.extensions) return;
+  if (base.extensions || [base,left,right].some(e=>e.payload.response)) return;
   const sensitive = new Set([
     "conclusion",
     "materiality",

@@ -1,3 +1,4 @@
+import { riskFixture } from "./risk-fixture.ts";
 import { draw } from "../src/sampling.ts";
 import { hash, encode } from "../src/bytes.ts";
 import { test } from "node:test";
@@ -187,6 +188,21 @@ test(
       assert.equal((await send(1, [evaluated])).status, 200);
       assert.equal((await send(1, [reviewed])).status, 403);
       assert.equal((await send(0, [reviewed])).status, 200);
+      const fixture = riskFixture(eng);
+      const riskApproval = fixture.review(fixture.risk);
+      const linkedApproval = fixture.review(fixture.paper);
+      const invalid = {
+        ...fixture.paper,
+        payload: { ...fixture.data, procedure: "Unrelated" },
+      };
+      assert.equal((await send(1, [fixture.paper])).status, 400);
+      assert.equal((await send(0, [fixture.risk])).status, 403);
+      assert.equal((await send(1, [fixture.risk])).status, 200);
+      assert.equal((await send(1, [riskApproval])).status, 403);
+      assert.equal((await send(0, [riskApproval])).status, 200);
+      assert.equal((await send(1, [invalid])).status, 400);
+      assert.equal((await send(1, [fixture.paper])).status, 200);
+      assert.equal((await send(0, [linkedApproval])).status, 200);
     } finally {
       proc.kill();
     }
