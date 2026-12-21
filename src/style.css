@@ -1080,3 +1080,94 @@ select[name="response"] {
     min-height: 36px;
   }
 }
+.confirm {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.confirm .heading,
+.confirm .balanceLine {
+  flex-wrap: wrap;
+}
+.confirm label,
+.confirm form {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.confirm .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.confirm .group label {
+  margin: 8px 0;
+}
+.confirm .group :is(p, h2, h3) {
+  margin-block: 5px;
+}
+.confirm .doc {
+  justify-content: start;
+  text-align: left;
+}
+.confirm .balanceLine .doc {
+  flex: 1;
+  min-width: 0;
+}
+.confirm .group small {
+  display: block;
+  color: var(--dim);
+  line-height: 1.5;
+  margin-top: 4px;
+}
+.confirm .group .riskStatus {
+  color: var(--accent);
+}
+.confirm .riskGrid {
+  align-items: end;
+}
+.confirm .riskGrid button {
+  margin-bottom: 8px;
+}
+.confirm textarea {
+  margin: 0;
+}
+.confirm .reconcileLine {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.confirm .reconcileLine button {
+  margin-bottom: 8px;
+}
+.replyPdf {
+  display: flex;
+  flex-direction: column;
+  height: 520px;
+}
+.replyPdf .tools {
+  flex-wrap: wrap;
+}
+.confirm .group .tools strong {
+  max-width: 36%;
+}
+@media (max-width: 660px) {
+  .confirm .group {
+    padding: 12px;
+  }
+  .confirm .empty {
+    padding-inline: 12px;
+  }
+  .confirm .doc {
+    flex-wrap: wrap;
+  }
+  .confirm .group .tools strong {
+    max-width: 100%;
+    width: 100%;
+  }
+  .confirm .reconcileLine {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .confirm .reconcileLine label:first-child {
+    grid-column: 1/-1;
+  }
+}

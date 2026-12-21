@@ -648,6 +648,7 @@ export function Completion({ events, append }: Props) {
     balances,
     leads,
     misstatements,
+    requests,
     evaluations,
     risks,
     samplingScope,
@@ -658,6 +659,17 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {requests.length > 0 && (
+        <section className="group">
+          <h3>External confirmations · ASA 505</h3>
+          {requests.map((r) => (
+            <p key={r.request.id}>
+              {r.letter.party} · {r.status}
+              {r.versions.length === 1 ? " · " + r.versions[0].p.outcome : ""}
+            </p>
+          ))}
+        </section>
+      )}
       {misstatements.register.length > 0 && (
         <section className="group">
           <h3>Misstatement evaluation · {misstatements.status}</h3>

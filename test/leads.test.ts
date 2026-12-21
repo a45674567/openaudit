@@ -171,7 +171,7 @@ test("Lead schedule restores only with exact revisions, complete balanced figure
   assert(!leadSchema.safeParse({ ...p, lines: [lines[0], lines[0]] }).success);
   await assert.rejects(
     copy([...before, lead, review(lead, "Alex")]),
-    /Invalid risk/,
+    /Invalid lead review/,
   );
   await assert.rejects(
     copy([
@@ -179,7 +179,7 @@ test("Lead schedule restores only with exact revisions, complete balanced figure
       { ...lead, payload: { ...p, ready: false } },
       review(lead),
     ]),
-    /Invalid risk/,
+    /Invalid lead review/,
   );
 });
 test("Schedule approval depends on the current comparison, risk and paper, with explicit reconciliation and retirement", async () => {

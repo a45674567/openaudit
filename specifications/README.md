@@ -1,12 +1,12 @@
-# OpenAudit portable format 1.5
+# OpenAudit portable format 1.6
 
-Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4" or "1.5", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
+Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5" or "1.6", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
 
 See event.schema.json for payloads. Amounts are integer cents and batch totals decimal strings of cents. Region x, y, w, h are normalised to the rendered page, origin top left, pages start at one. Decision links point to document target IDs. Concurrent revisions are those whose event IDs are not listed as parents on later decisions for that target. A resolution lists all conflicting parents. Reviews point to specific event IDs. Neither timestamps nor array order resolve conflicts.
 
 The server accepts POST /api/sync with bearer authentication and JSON containing eng, cursor (initially zero) and events (up to 256). It returns events, cursor and more. Apply all events durably before advancing the cursor. Retry the same event ID after an interruption. Server change cursors are local to a database and excluded from portable files.
 
-Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4 and 1.5. Saving writes 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
+Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5 and 1.6. Saving writes 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
 
 ## Version 1.x indexes
 
@@ -23,6 +23,8 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | balance (1.1) | financials/trial-balances.json |
 | lead (1.4) | financials/lead-schedules.json |
 | register (1.5) | financials/misstatements.json |
+| letter (1.6) | confirmations/requests.json |
+| confirmation (1.6) | confirmations/outcomes.json |
 | row | financials/transactions.json |
 | doc | evidence/index.json |
 | decision | evidence/decisions.json |
@@ -35,6 +37,16 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | checkpoint | reporting/assessments.json |
 
 Use `python specifications/portable.py --write example.audit` to create a minimal example. Run `python specifications/portable.py engagement.audit --write migrated.audit` to verify hashes and rewrite an archive without Node or OpenAudit. The Python implementation performs structural checks. Run `node validate.mjs migrated.audit` for schema and reference checks. The ZIP writer is limited to 200 MB total, 20 MB per embedded document or ledger. This profile does not target large ZIP64 archives.
+
+## External confirmations in 1.6
+
+An immutable `letter` fixes the account side, party, recipient and return addresses, balance date, due date, book balance, request type and auditor rationale. Negative requests require a documented basis and cannot require a positive reply. Request PDFs are derived outputs. The event log retains the terms, not proof of delivery.
+
+Each versioned `confirmation` targets the letter **event ID**. Its parents are earlier outcomes for the same letter. Dispatch and receipt dates are ISO calendar dates. Book, confirmed and reconciling amounts are canonical signed decimal strings of up to 38 digits in AUD cents. Normal balances on both sides are positive. Only direct replies may contain confirmed amounts and reconciling items. For submission, confirmed minus book must equal the sum of signed reconciling amounts exactly. Unknown amounts are null.
+
+Evidence links pin a `doc` event ID and a one-based page up to its declared `confirmationPages`. Assign each page one role. Direct replies require written response evidence with no client request tag. Alternative procedures require an Alternative page. A document may retain a client portal `request` tag. Importers cannot establish authenticity from document metadata. An optional `paper` pins a submitted workpaper event ID.
+
+No outcome means prepared. Competing heads require explicit resolution. Review targets the letter event ID and identifies the exact submitted outcome revision. A changed or invalid linked workpaper requires reassessment. Only reviewed outcomes and reviewed withdrawals clear this completion check. Non-response and withdrawal never imply agreement.
 
 ## Misstatement registers in 1.5
 

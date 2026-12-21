@@ -165,6 +165,33 @@ with sync_playwright() as pw:
         assert b.locator(".differences .conflict").count()==0
         assert "$8.00" in b.locator(".finding").inner_text()
         print("Concurrent offline misstatements reconciled with both parents.")
+        for page in (a,b):
+            page.get_by_role("button",name="Confirmations").click()
+        a.get_by_text("New request",exact=True).click()
+        for key,value in dict(party="Kingfisher",address="client@example.invalid",replyTo="audit@example.invalid",
+                              asOf="2026-06-30",due="2026-07-15",book="123.45",
+                              selection="Existence",verification="Independent callback").items():
+            a.locator("[name="+key+"]").fill(value)
+        a.get_by_text("Create request",exact=True).click()
+        b.locator(".confirm .doc").filter(has_text="Kingfisher").click(timeout=25000)
+        for page,ref in ((a,"Record one"),(b,"Record two")):
+            page.context.set_offline(True)
+            page.get_by_text("Record dispatch or outcome",exact=True).click()
+            page.locator("[name=sent]").fill("2026-07-01")
+            page.locator("[name=dispatch]").fill(ref)
+            page.get_by_text("Save progress",exact=True).click()
+            page.get_by_text("Update outcome",exact=True).wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator(".confirm .conflict").wait_for(timeout=25000)
+            assert page.locator(".confirm article").count()==2
+        a.locator(".confirm article").filter(has_text="Record two").get_by_text("Use this outcome").click()
+        a.locator("[name=dispatch]").fill("Checked original delivery reference")
+        a.get_by_text("Save progress",exact=True).click()
+        b.get_by_text("Checked original delivery reference",exact=False).wait_for(timeout=25000)
+        assert b.locator(".confirm .conflict").count()==0
+        print("Concurrent confirmation records reconciled on both replicas.")
     finally:
         server.terminate()
         server.wait()

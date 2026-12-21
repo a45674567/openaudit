@@ -441,6 +441,257 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "letter"
+            },
+            "side": {
+              "type": "string",
+              "enum": [
+                "Debtor",
+                "Creditor"
+              ]
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "Positive",
+                "Negative"
+              ]
+            },
+            "party": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\r\\n]+$"
+            },
+            "address": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\r\\n]+$"
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[^\\r\\n]+$"
+            },
+            "asOf": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "due": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "book": {
+              "type": "string",
+              "pattern": "^(0|-?[1-9]\\d{0,37})$"
+            },
+            "verification": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 5000
+            },
+            "selection": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 5000
+            },
+            "negativeBasis": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "essential": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "side",
+            "mode",
+            "party",
+            "address",
+            "replyTo",
+            "asOf",
+            "due",
+            "book",
+            "verification",
+            "selection",
+            "negativeBasis",
+            "essential"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "confirmation"
+            },
+            "sent": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dispatch": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "followUp": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "Awaiting reply",
+                "Direct reply",
+                "No response",
+                "Unreliable reply",
+                "Management refusal",
+                "Withdrawn"
+              ]
+            },
+            "received": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "confirmed": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reliability": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "alternatives": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "conclusion": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "reconciliation": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "amount"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "evidence": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "Direct reply",
+                      "Alternative",
+                      "Supporting"
+                    ]
+                  }
+                },
+                "required": [
+                  "revision",
+                  "page",
+                  "role"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "paper": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ready": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "sent",
+            "dispatch",
+            "followUp",
+            "outcome",
+            "received",
+            "confirmed",
+            "reliability",
+            "alternatives",
+            "conclusion",
+            "reconciliation",
+            "evidence",
+            "paper",
+            "ready"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "risk"
             },
             "area": {
@@ -877,6 +1128,11 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "confirmationPages": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
                 }
               },
               "required": [

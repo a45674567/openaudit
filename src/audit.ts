@@ -1,3 +1,4 @@
+import { confirmations } from "./confirmations.ts";
 import { registerStatus, exposureOf, adjusted } from "./misstatements.ts";
 import { leadStatus } from "./leads.ts";
 import { matchesRisk, programme } from "./risk.ts";
@@ -96,6 +97,11 @@ export function readiness(events: Event[]) {
         (state(r.id).decision?.status !== "Matched" && !addressed.has(r.id))),
   ).length;
   const issues: string[] = [];
+  const requests = confirmations(events, byId, heads, approved, invalid);
+  if (requests.some((r) => !r.complete))
+    issues.push(
+      "Resolve and independently review each external confirmation or withdrawal.",
+    );
   const leads = groups
     .filter((g) => g[0].payload.kind === "lead")
     .map((group) => ({
@@ -236,6 +242,7 @@ export function readiness(events: Event[]) {
           e.payload.basis.every((v, i) => v === basis[i]),
       );
   return {
+    requests,
     misstatements,
     leads,
     risks,

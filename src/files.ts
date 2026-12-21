@@ -170,6 +170,137 @@ export async function workbook(events: Event[]) {
       : v > 999999999999999n || v < -999999999999999n
         ? decimal(v)
         : Number(v) / 100;
+  if (audit.requests.length) {
+    const letters = tab("Confirmations", [
+      "Request",
+      "Counterparty",
+      "Side",
+      "Type",
+      "Balance date",
+      "Book AUD",
+      "Due",
+      "Recipient address",
+      "Auditor return address",
+      "Selection and assertions",
+      "Verification and control",
+      "Negative rationale",
+      "Direct response essential",
+      "Outcome revision",
+      "Status",
+      "Dispatch date",
+      "Dispatch reference",
+      "Follow-up",
+      "Outcome",
+      "Response date",
+      "Confirmed AUD",
+      "Difference AUD",
+      "Explained AUD",
+      "Unexplained AUD",
+      "Reliability",
+      "Alternatives",
+      "Conclusion",
+      "Workpaper revision",
+      "Preparer",
+      "Reviewer",
+      "Review date",
+    ]);
+    const bridges = tab("Confirmation differences", [
+      "Request",
+      "Revision",
+      "Explanation",
+      "Signed AUD",
+    ]);
+    const refs = tab("Confirmation evidence", [
+      "Request",
+      "Revision",
+      "Role",
+      "Filename",
+      "PDF",
+      "Page",
+      "SHA-256",
+      "Document event",
+    ]);
+    const byId = new Map(events.map((e) => [e.id, e]));
+    const reviewsById = new Map(
+      events.flatMap((e) =>
+        e.payload.kind === "review" ? [[e.payload.revision, e] as const] : [],
+      ),
+    );
+    for (const r of audit.requests) {
+      const l = r.letter,
+        id = r.request.id;
+      for (const v of r.versions.length ? r.versions : [null]) {
+        const p = v?.p,
+          review = v && reviewsById.get(v.e.id);
+        if (
+          letters.rowCount >= 1048576 ||
+          bridges.rowCount + (p?.reconciliation.length ?? 0) > 1048576 ||
+          refs.rowCount + (p?.evidence.length ?? 0) > 1048576
+        )
+          throw Error("Confirmation records exceed Excel row limits.");
+        letters.addRow([
+          id,
+          l.party,
+          l.side,
+          l.mode,
+          l.asOf,
+          excel(BigInt(l.book)),
+          l.due,
+          l.address,
+          l.replyTo,
+          l.selection,
+          l.verification,
+          l.negativeBasis,
+          l.essential,
+          v?.e.id,
+          r.status,
+          p?.sent,
+          p?.dispatch,
+          p?.followUp,
+          p?.outcome,
+          p?.received,
+          p?.confirmed != null ? excel(BigInt(p.confirmed)) : null,
+          excel(v?.delta ?? null),
+          excel(v?.delta != null ? v.explained : null),
+          excel(v?.residual ?? null),
+          p?.reliability,
+          p?.alternatives,
+          p?.conclusion,
+          p?.paper,
+          v?.e.by ?? r.request.by,
+          review?.by,
+          review?.at,
+        ]);
+        if (!v) continue;
+        for (const line of v.p.reconciliation)
+          bridges.addRow([id, v.e.id, line.reason, excel(BigInt(line.amount))]);
+        for (const ref of v.p.evidence) {
+          const doc = byId.get(ref.revision);
+          if (doc?.payload.kind !== "doc")
+            throw Error(
+              "Missing confirmation evidence. Complete sync before export.",
+            );
+          refs.addRow([
+            id,
+            v.e.id,
+            ref.role,
+            doc.payload.value.name,
+            { text: "Open PDF", hyperlink: "evidence/" + doc.target + ".pdf" },
+            ref.page,
+            doc.payload.value.hash,
+            doc.id,
+          ]);
+        }
+      }
+    }
+    for (const i of [6, 21, 22, 23, 24])
+      letters.getColumn(i).numFmt = "#,##0.00";
+    bridges.getColumn(4).numFmt = "#,##0.00";
+    overview.addRows([
+      ["External confirmations", audit.requests.length],
+      ["Open confirmations", audit.requests.filter((r) => !r.complete).length],
+    ]);
+  }
   const register = audit.misstatements;
   if (register.register.length) {
     const evaluation = tab("ASA 450 evaluation", [

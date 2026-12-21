@@ -1,3 +1,4 @@
+import { Confirmations } from "./confirmations-ui";
 import { Misstatements } from "./misstatements-ui";
 import { Leads } from "./leads-ui";
 import { FileSpreadsheet } from "lucide-react";
@@ -10,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   PanelLeft,
+  Mail,
   Scale,
   ShieldAlert,
   Layers,
@@ -91,6 +93,7 @@ const nav = [
   ["Workbench", Table2],
   ["Documents", Files],
   ["Requests", Inbox],
+  ["Confirmations", Mail],
   ["Exceptions", TriangleAlert],
   ["Reviews", ClipboardCheck],
   ["Analytics", ChartNoAxesCombined],
@@ -299,7 +302,16 @@ function App() {
     () => (locked ? [] : all?.filter((e) => e.eng === eng).sort(order) || []),
     [eng, all, locked],
   );
-  const { rows, docs, state, heads } = useMemo(() => current(ev), [ev]);
+  const {
+    rows,
+    docs: documents,
+    state,
+    heads,
+  } = useMemo(() => current(ev), [ev]);
+  const docs = useMemo(
+    () => documents.filter((d) => !d.confirmationPages),
+    [documents],
+  );
   const selected = ev.find((e) => e.payload.kind === "eng");
   const status = (r: Row) => state(r.id).status;
   const exceptions = rows.filter((r) =>
@@ -622,6 +634,16 @@ function App() {
             <div className="content">
               {view === "Research" ? (
                 <Research key={eng} docs={docs} />
+              ) : view === "Confirmations" ? (
+                <Confirmations
+                  key={eng}
+                  {...context}
+                  canPrepare={grant?.role !== "reviewer"}
+                  openPaper={(target) => {
+                    go("Workpapers");
+                    setPaperStart({ target });
+                  }}
+                />
               ) : view === "Requests" ? (
                 <Requests key={eng} c={connect(eng)} events={ev} eng={eng} />
               ) : view === "Lead schedules" ? (
@@ -1027,7 +1049,7 @@ function App() {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.8 · Evaluation build for synthetic data. This name
+                  OpenAudit 0.9 · Evaluation build for synthetic data. This name
                   is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

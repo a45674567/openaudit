@@ -1,3 +1,4 @@
+import { caseFixture } from "./confirmation-fixture.ts";
 import { riskFixture } from "./risk-fixture.ts";
 import { draw } from "../src/sampling.ts";
 import { hash, encode } from "../src/bytes.ts";
@@ -294,6 +295,33 @@ test(
       assert.equal((await send(1, [reg])).status, 200);
       assert.equal((await send(0, [fixture.review(reg, "Alice")])).status, 403);
       assert.equal((await send(0, [fixture.review(reg)])).status, 200);
+      const confirm = await caseFixture(eng);
+      const { letter, doc, result } = confirm;
+      assert.equal((await send(0, [letter])).status, 403);
+      assert.equal((await send(1, [result])).status, 400);
+      assert.equal((await send(1, [letter, doc])).status, 200);
+      for (const patch of [
+        { confirmed: "120001" },
+        { evidence: [] },
+        { paper: other },
+        { evidence: [{ ...confirm.data.evidence[0], page: 3 }] },
+      ])
+        assert.equal(
+          (
+            await send(1, [
+              { ...result, payload: { ...confirm.data, ...patch } },
+            ])
+          ).status,
+          400,
+        );
+      assert.equal((await send(0, [result])).status, 403);
+      assert.equal((await send(1, [result])).status, 200);
+      assert.equal((await send(1, [fixture.review(result)])).status, 403);
+      assert.equal(
+        (await send(0, [fixture.review(result, "Alex")])).status,
+        403,
+      );
+      assert.equal((await send(0, [fixture.review(result)])).status, 200);
     } finally {
       proc.kill();
     }

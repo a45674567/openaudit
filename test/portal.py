@@ -47,6 +47,27 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         staff.get_by_text('Received',exact=False).wait_for(timeout=8000)
         staff.get_by_role('button',name='Documents').click()
         staff.locator('.doc').filter(has_text='Client.pdf').wait_for(timeout=8000)
+        staff.get_by_role("button",name="Confirmations").click()
+        staff.get_by_text("New request",exact=True).click()
+        for key,value in dict(party="Example",address="test@example.invalid",replyTo="auditor@example.invalid",
+                              asOf="2026-06-30",due="2026-07-15",book="6.45",
+                              selection="Accuracy",verification="Independent callback").items():
+            staff.locator("[name="+key+"]").fill(value)
+        staff.get_by_text("Create request",exact=True).click()
+        staff.get_by_text("Record dispatch or outcome",exact=True).click()
+        upload=staff.locator(".confirm input[type=file]")
+        warning=staff.get_by_role("alert").filter(has_text="client portal file")
+        upload.set_input_files(path)
+        warning.wait_for(timeout=8000)
+        staff.locator("[name=role]").select_option("Alternative")
+        upload.set_input_files(path)
+        staff.locator(".replyPdf canvas").wait_for(timeout=8000)
+        staff.get_by_text("Close preview").click()
+        staff.get_by_label("Remove evidence 1").click()
+        staff.locator("[name=role]").select_option("Direct reply")
+        staff.get_by_text("Link page",exact=True).click()
+        warning.wait_for(timeout=8000)
+        assert staff.locator(".confirm .doc").count()==0
         for path in Path(folder).glob('audit.sqlite*'):
             data=path.read_bytes()
             assert b'Outstanding purchase invoice' not in data and b'Northline' not in data

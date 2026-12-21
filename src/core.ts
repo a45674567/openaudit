@@ -1,3 +1,4 @@
+import { letterSchema, confirmationSchema } from "./confirmations.ts";
 import { registerSchema } from "./misstatements.ts";
 import { leadSchema } from "./leads.ts";
 import { riskSchema, responseSchema, ratings } from "./risk.ts";
@@ -34,6 +35,7 @@ const doc = z.object({
   region: box.optional(),
   engine: str,
   request: id.optional(),
+  confirmationPages: z.number().int().min(1).max(100000).optional(),
 });
 const decision = z.object({
   status: z.enum(["Matched", "Exception", "Rejected"]),
@@ -54,6 +56,8 @@ export const eventSchema = z.object({
     balance,
     leadSchema,
     registerSchema,
+    letterSchema,
+    confirmationSchema,
     riskSchema,
     z
       .object({
@@ -216,6 +220,7 @@ export function versioned(kind: string) {
     "balance",
     "lead",
     "register",
+    "confirmation",
     "evaluation",
   ].includes(kind);
 }
