@@ -93,4 +93,6 @@ jobs:
           python test/estimates.py
           python test/quality.py
           python test/quality_team.py
+          python test/firm.py
+          python test/firm_team.py
           python test/replicas.py

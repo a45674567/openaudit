@@ -1,0 +1,131 @@
+.menuGroup {
+  display: contents;
+}
+.firm.content {
+  width: min(860px, 100%);
+  padding-top: 24px;
+}
+.firmRow,
+.firm nav,
+.firm dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.firmRow h2 {
+  margin: 4px 0 8px;
+}
+.firm small {
+  display: block;
+}
+.firm button {
+  white-space: normal;
+}
+.firm nav {
+  justify-content: flex-start;
+  margin: 22px 0 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+}
+.firm nav button {
+  background: transparent;
+  padding-inline: 11px;
+  font-size: 13px;
+}
+.firm nav button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--active);
+}
+.firm .group {
+  margin-block: 16px;
+}
+.firm .firmWelcome {
+  margin: 32px auto;
+  padding: 32px;
+  max-width: 540px;
+}
+.firmWelcome > svg {
+  width: 32px;
+  height: 32px;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+.firmStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.firmStats button {
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  padding: 16px;
+  border-radius: 14px;
+  gap: 5px;
+}
+.firmStats svg {
+  color: var(--accent);
+  margin-bottom: 4px;
+  width: 21px;
+  height: 21px;
+}
+.firmStats b {
+  font-size: 16px;
+}
+.firm dl > div {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.firm dt {
+  color: var(--dim);
+}
+.firm dd {
+  margin: 0;
+  font-weight: 550;
+}
+.firm details {
+  border: none;
+}
+.firmAction {
+  width: 100%;
+  text-align: left;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 14px;
+}
+.firmAction small {
+  margin: 5px 0 0;
+}
+.firm [role="alert"] {
+  color: light-dark(#a22819, #ffafa2);
+}
+.firm form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.firm .group h3 {
+  margin-block: 6px;
+}
+@media (max-width: 640px) {
+  .firmStats {
+    grid-template-columns: 1fr;
+  }
+  .firmStats button {
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+  }
+  .firmStats small,
+  .firmStats svg {
+    margin: 0;
+  }
+  .firm.content {
+    padding: 14px;
+  }
+  .firmStats b {
+    font-size: 14px;
+  }
+}

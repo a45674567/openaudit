@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { FluentProvider } from "@fluentui/react-provider";
 import { webLightTheme, webDarkTheme } from "@fluentui/react-theme";
 import { Toolbar, ToolbarButton } from "@fluentui/react-toolbar";
+import { Building20Regular } from "@fluentui/react-icons/svg/building";
 import { PersonShield20Regular } from "@fluentui/react-icons/svg/person-shield";
 import { Button } from "@fluentui/react-button";
 import { SearchBox } from "@fluentui/react-search";
@@ -55,6 +56,7 @@ const icons: Record<Destination, typeof Table> = {
   Finalisation: CalendarCheckmark,
   Reporting: DocumentBulletList,
   Quality: PersonShield20Regular,
+  "Firm quality": Building20Regular,
   Completion: ShieldCheckmark,
   Activity: History,
 };

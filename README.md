@@ -1,10 +1,12 @@
-# OpenAudit 0.13.0 · Evidence Workbench
+# OpenAudit 0.14.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.13.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+**Upgrading from 0.13** — Back up devices and the server. Apply the [PostgreSQL migration](deployment/README.md) before starting the 0.14 server. SQLite creates its firm table on startup. Upgrade clients and reopen older tabs.
+
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.14.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -167,6 +169,42 @@ The Excel evidence pack includes current revisions, workpaper links, judgements,
 
 The Excel pack includes Reporting, Statement mapping, Financial statements, Disclosure checks and Draft report. The portable file retains revision history. Starting a reporting draft activates the reporting check in Completion. Reconcile competing drafts explicitly and obtain fresh review of the merged revision.
 
+## Firm quality management
+
+**Firm quality** supports selected procedures from [ASQM 1, paragraphs 19–60](https://standards.auasb.gov.au/asqm-1-jan-2025). Check the applicable compilation, laws, ethics requirements and firm policies. The firm remains responsible for designing, implementing, operating and evaluating its system. This training tool cannot establish compliance, determine independence or provide assurance.
+
+Use **Settings** to set your local name. Choose **Firm quality → Set up system** or restore [the synthetic example](examples/firm.json) from **Workspace** on an empty standalone device. For the example, use Jamie Lee as the accountable leader and monitoring lead. The sample records a severe finding, an except-for evaluation and subsequent effectiveness testing. The changed evidence prompts reassessment. Earlier conclusions remain in History.
+
+| Workflow | What to document |
+| --- | --- |
+| System and responsibilities (19–22, 34, 48–52, 57–60) | The person recording the system takes ultimate accountability. Assign operations, independence and monitoring leads. Describe authority, firm circumstances, network arrangements, acceptance, review triggers, complaints, communications, retention, inspection cycle and first evaluation due date. |
+| Quality risks (23–33) | Set objectives, consider why a risk could arise and document responses, owners, frequency and operating evidence. Check component coverage and revise assessments as circumstances change. |
+| Independence (34) | List everyone required to be independent and reference their documented annual confirmations. Missing, outstanding, excepted or expired confirmations need follow-up. Obtain the actual signed evidence separately. |
+| Monitoring (35–47) | Link an activity to a risk revision. For completed file inspections enter the file reference, completion date, partner, team and quality reviewer. The tool compares the inspector with these names. Verify the actual roster, objectivity, competence and timing independently. Check each partner’s inspection history against the firm's cycle. |
+| Deficiencies and remediation (40–47) | Evaluate severity, pervasiveness, cumulative effects and root causes. Record corrective action, owner, deadline and communications. The named monitoring lead evaluates design, implementation and effectiveness. A deficiency remains open until effective action is recorded against that revision. Escalate omitted procedures and potentially inappropriate reports separately. |
+| Evaluation (53–56) | The accountable leader evaluates the system at least annually as of a specified date. Document the evidence, gaps, judgement, conclusion, prompt corrective action where needed, communications and leadership performance follow-up. The app records actions taken outside the app. It does not send notices. |
+
+The three paragraph 54 conclusions are human decisions. This build requires documented risk and monitoring work for positive assurance, prevents unqualified reasonable assurance with unresolved severe effects, and reserves the except-for option for severe effects that are not pervasive. These are application safeguards. Consider aggregate effects and the adequacy of the recorded evidence independently. Dates are entered for simulation. Annual reminders use calendar anniversaries, with 29 February falling on 28 February in other years. A subsequent change flags the evaluation for reassessment without rewriting its point-in-time basis.
+
+### Firm access and backups
+
+Firm records span engagements and are excluded from every client archive, Excel pack and portal. **Quality** within an engagement remains the separate ASA 220 and ASQM 2 workflow. Carry relevant policies and monitoring results into engagement plans manually. Use opaque file references and keep supporting documents in an access-controlled repository.
+
+For shared access, extend server `AUDIT_USERS` with explicit assignments. Example accounts with no client access are shown below.
+
+```json
+[
+  {"name":"Jamie Lee","token":"<unique secret>","role":"manager","engagements":[],"qualityFirm":"banksia","qualityRole":"director"},
+  {"name":"Alex Quinn","token":"<different secret>","role":"preparer","engagements":[],"qualityFirm":"banksia","qualityRole":"officer"}
+]
+```
+
+Both assignments grant access to the entire named firm's register, including personnel, complaints, exports and history. Only directors can set or revise the system and evaluate it. A director revising the system assumes accountability. Either role can document risks, confirmations and monitoring. Only the named monitoring lead can assess remediation. Use unique, stable account names and assign roles sparingly. Client accounts are excluded. For OIDC use the existing subject configuration.
+
+Choose **Firm quality → Workspace → Connect to firm** and supply the server origin, firm ID and token. Shared work starts in its own workspace. Local examples never upload automatically. Each open firm screen syncs every five seconds using the server's offline access period. Reconnect with the same account after the tab session ends. Resolve concurrent versions by comparing both and saving a reasoned revision. All branches remain in history. Sync all devices before relying on any result. The prototype exchanges full journals and supports up to 10,000 revisions, 20 MB of compact journal data and 256 pending edits per replica.
+
+**Workspace** exports a standalone JSON backup and a separate Excel workbook. Both are unencrypted. Protect exports, device storage and server backups. The local vault covers saved firm records. Standalone names are self-declared. Restore into an empty standalone workspace for inspection. A backup contains the revision history without credentials, server permissions or sync state. Restore the server from a database backup for team recovery.
+
 ## Engagement quality and independent review
 
 **Quality** supports selected engagement-level procedures in [ASA 220, paragraphs 13–41](https://standards.auasb.gov.au/node/1741) and [ASQM 2, paragraphs 17–30](https://standards.auasb.gov.au/node/1931). Check the applicable editions and the firm's quality management and ethics policies. The firm determines which engagements require an independent review. This workbench cannot establish eligibility, professional competence, independence or sufficient evidence.
@@ -183,7 +221,7 @@ For a local walkthrough, use distinct names under **Settings**. Local identities
 
 Excel exports include **Quality review**, **Quality assessments** and **Significant judgements**. Match source and review revision IDs to the engagement history. Use the portable archive for full evidence and historical links.
 
-**Upgrade firm servers and all replicas to 0.13 before sharing quality records.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Quality history uses format 1.10. Estimate history without quality records uses 1.9. Reporting history without estimates uses 1.8. Other engagements use 1.7 for finalisation, 1.6 for confirmation records or PDFs, 1.5 for misstatement registers, 1.4 for lead schedules, 1.3 for risk history, 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
+**Upgrade firm servers and all replicas to 0.14 before sharing quality records.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Quality history uses format 1.10. Estimate history without quality records uses 1.9. Reporting history without estimates uses 1.8. Other engagements use 1.7 for finalisation, 1.6 for confirmation records or PDFs, 1.5 for misstatement registers, 1.4 for lead schedules, 1.3 for risk history, 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
 
 ## Firm server evaluation
 
@@ -204,7 +242,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.13 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.14 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -223,6 +261,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - To run the reporting walkthrough against the built server, use `OPENAUDIT_TEST_REGISTER=example.audit python test/leads.py` with an unused output path, then `python test/reporting.py example.audit`. The replica test also checks concurrent report drafts.
+- Run `python test/firm.py` for firm monitoring, evaluations, vault and exports and `python test/firm_team.py` for two offline accounts on port 4193. Both use the built app on port 4173.
 - Run `python test/quality.py` against the built server to check eligibility, concerns, response, clearance, reassessment and exports offline. Run `python test/quality_team.py` with port 4192 available for competing offline partner and reviewer actions.
 - Run `python test/estimates.py` with Playwright, Chromium, openpyxl and the built server to check offline sensitivity, range validation, reviews, Excel, restore and stale workpaper handling.
 - Run `python test/closing.py` with Playwright, Chromium, openpyxl and the built server to check offline forecasts, post-issue facts, workpaper links, review and exports. The replica test covers concurrent first drafts.

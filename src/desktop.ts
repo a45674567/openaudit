@@ -38,6 +38,7 @@ export const sections = [
       ["Activity", "clock.arrow.circlepath"],
     ],
   },
+  { title: "Firm", items: [["Firm quality", "building.2"]] },
 ] as const;
 
 export type Destination = (typeof sections)[number]["items"][number][0];

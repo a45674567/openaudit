@@ -131,9 +131,9 @@ export function VaultSettings() {
     <details>
       <summary>Encrypt local workspace</summary>
       <p>
-        Protects saved events and PDF content on this device. Close other tabs
-        first. Export a backup before enabling. Previously stored data can
-        persist in device backups.
+        Protects saved events, firm records and PDF content on this device.
+        Close other tabs first. Export a backup before enabling. Previously
+        stored data can persist in device backups.
       </p>
       <Password
         action={async (password) => {

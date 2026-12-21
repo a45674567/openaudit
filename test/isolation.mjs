@@ -33,6 +33,36 @@ await assert.rejects(
   ),
   /row-level security/,
 );
+const firmPut = db.prepare(
+  "insert into firm_records(firm,id,actor,entry) values(?,?,?,?)",
+);
+const firmRead = db.prepare("select id from firm_records");
+const director = { name: "Test", role: "director" };
+await db.transaction("one", director, () =>
+  firmPut.run("one", "first", "Test", "fixture"),
+);
+for (const [room, role, count] of [
+  ["one", "manager", 0],
+  ["one", "preparer", 0],
+  ["one", "officer", 1],
+  ["two", "director", 0],
+]) {
+  await db.transaction(room, { name: "Test", role }, async () =>
+    assert.equal((await firmRead.all()).length, count),
+  );
+}
+await assert.rejects(
+  db.transaction("one", director, () =>
+    firmPut.run("two", "second", "Test", "fixture"),
+  ),
+  /row-level security/,
+);
+await assert.rejects(
+  db.transaction("one", director, () =>
+    firmPut.run("one", "third", "Other", "fixture"),
+  ),
+  /row-level security/,
+);
 await sql.end();
 console.log("PostgreSQL read and write isolation passed");
 process.exit(0);

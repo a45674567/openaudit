@@ -15,6 +15,10 @@ export const isUnlocked = () => !!key;
 export const db = new Dexie("openaudit") as Dexie & {
   events: Table<Event | Sealed, string>;
   config: Table<Config, string>;
+  firms: Table<
+    { id: string; rev: string; data: string | Uint8Array<ArrayBuffer> },
+    string
+  >;
   parts: Table<Part, string>;
   grants: Table<Grant, string>;
   receipts: Table<{ id: string; actor: string }, string>;
@@ -24,6 +28,36 @@ db.version(1).stores({ events: "id,eng", outbox: "id,eng" });
 db.version(2).stores({ config: "id" });
 db.version(3).stores({ receipts: "id" });
 db.version(4).stores({ grants: "eng", parts: "id" });
+db.version(5).stores({ firms: "id" });
+export async function readFirm(id: string) {
+  const record = await db.firms.get(id);
+  if (!record) return;
+  const { data, rev } = record;
+  if (typeof data === "string") return { rev, value: JSON.parse(data) };
+  if (!key) throw Error("Workspace locked");
+  return {
+    rev,
+    value: JSON.parse(
+      new TextDecoder().decode(await unseal(key, "firm/" + id, data)),
+    ),
+  };
+}
+export async function writeFirm(
+  id: string,
+  previous: string | undefined,
+  value: unknown,
+) {
+  const text = JSON.stringify(value);
+  const data = key
+    ? await seal(key, "firm/" + id, new TextEncoder().encode(text))
+    : text;
+  await db.transaction("rw", db.firms, db.config, async () => {
+    await checkVault();
+    if ((await db.firms.get(id))?.rev !== previous)
+      throw Error("Firm data changed in another window. Retry.");
+    await db.firms.put({ id, rev: uuid(), data });
+  });
+}
 export function expired(grant?: Grant) {
   return !!grant && grant.expires <= Date.now();
 }
@@ -73,13 +107,30 @@ export async function enableVault(password: string) {
     check = await seal(k, "vault", new Uint8Array());
   const events = await loadEvents();
   const encrypted = await Promise.all(events.map((e) => lockEvent(e, k)));
-  await db.transaction("rw", db.events, db.config, db.parts, async () => {
-    await db.parts.clear();
-    if ((await db.events.count()) !== events.length)
-      throw Error("Workspace changed. Please retry.");
-    await db.config.add({ id: "vault", salt: s, check });
-    await db.events.bulkPut(encrypted);
-  });
+  await db.transaction(
+    "rw",
+    db.events,
+    db.config,
+    db.parts,
+    db.firms,
+    async () => {
+      for (const row of await db.firms.toArray()) {
+        if (typeof row.data !== "string")
+          throw Error("Firm workspace already locked");
+        await db.firms.put({
+          ...row,
+          data: await Dexie.waitFor(
+            seal(k, "firm/" + row.id, new TextEncoder().encode(row.data)),
+          ),
+        });
+      }
+      await db.parts.clear();
+      if ((await db.events.count()) !== events.length)
+        throw Error("Workspace changed. Please retry.");
+      await db.config.add({ id: "vault", salt: s, check });
+      await db.events.bulkPut(encrypted);
+    },
+  );
   key = k;
   for (const field of Object.keys(localStorage))
     if (field.startsWith("map[")) localStorage.removeItem(field);

@@ -32,7 +32,7 @@ export async function openDatabase() {
   const pool = postgres(process.env.AUDIT_POSTGRES, { max: 8 });
   const [{ unsafe }] =
     await pool`SELECT rolsuper OR rolbypassrls OR NOT pg_has_role(current_user,'openaudit_app','USAGE')
- OR EXISTS (SELECT FROM pg_class WHERE oid IN ('changes'::regclass,'requests'::regclass,'drafts'::regclass,'transfer_parts'::regclass)
+ OR EXISTS (SELECT FROM pg_class WHERE oid IN ('changes'::regclass,'requests'::regclass,'drafts'::regclass,'transfer_parts'::regclass,'firm_records'::regclass)
  AND (NOT relrowsecurity OR pg_has_role(current_user,relowner,'USAGE'))) AS unsafe FROM pg_roles WHERE rolname=current_user`;
   if (unsafe)
     throw Error(

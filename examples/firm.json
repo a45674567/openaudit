@@ -1,0 +1,152 @@
+{
+  "format": "OpenAudit Firm 1",
+  "entries": [
+    {
+      "id": "0e864bb0-15e9-4bd0-a676-0b23f1708995",
+      "target": "System",
+      "parents": [],
+      "at": "2026-12-21T23:53:40.026Z",
+      "by": "Jamie Lee",
+      "date": "2026-01-01",
+      "system": null,
+      "change": "",
+      "data": {
+        "kind": "System",
+        "firm": "Banksia Assurance",
+        "accountable": "Jamie Lee",
+        "operations": "Alex Quinn",
+        "ethics": "Robin Chen",
+        "monitor": "Jamie Lee",
+        "authority": "Partners report to the board monthly with an allocation of two days per week.",
+        "scope": "Two offices performing external audits of private entities. New audit software this year.",
+        "network": "Independent practice. No network requirements or services.",
+        "policy": "Screen for conflicts and resources at renewal. Require a review for statutory triggers and elevated fraud risk.",
+        "complaints": "Ethics lead investigates confidential reports and escalates breaches to the board.",
+        "communications": "Notify teams of findings immediately and document external obligations in the compliance log.",
+        "retention": "Retain quality documentation for ten years under training policy QP-04, subject to longer obligations.",
+        "personnel": "Robin Chen",
+        "partners": "Sam Tran",
+        "cycle": 2,
+        "selection": "Rotate completed files across partners and prioritise new systems.",
+        "firstDue": "2026-12-31"
+      }
+    },
+    {
+      "id": "11b24e83-941a-48e3-a7c6-cfc6f63a9dac",
+      "target": "11b24e83-941a-48e3-a7c6-cfc6f63a9dac",
+      "parents": [],
+      "at": "2026-12-21T23:53:40.337Z",
+      "by": "Jamie Lee",
+      "date": "2026-01-02",
+      "system": "0e864bb0-15e9-4bd0-a676-0b23f1708995",
+      "change": "",
+      "data": {
+        "kind": "Risk",
+        "area": "Engagement performance",
+        "objective": "Resolve technical differences before reporting.",
+        "risk": "Teams may close files without documenting consultations.",
+        "assessment": "Elevated likelihood after the system change, with potentially severe effects in one office.",
+        "response": "Review the consultation log and require partner sign-off before closure.",
+        "owner": "Alex Quinn",
+        "frequency": "At file closure",
+        "evidence": "Training policy QP-08"
+      }
+    },
+    {
+      "id": "a167a4ef-005a-42ae-b635-df673df13162",
+      "target": "person/robin chen",
+      "parents": [],
+      "at": "2026-12-21T23:53:40.523Z",
+      "by": "Jamie Lee",
+      "date": "2026-03-23",
+      "system": "0e864bb0-15e9-4bd0-a676-0b23f1708995",
+      "change": "",
+      "data": {
+        "kind": "Confirmation",
+        "person": "Robin Chen",
+        "status": "Confirmed",
+        "evidence": "Written confirmation IND-206 held in the training register.",
+        "action": "No exceptions noted."
+      }
+    },
+    {
+      "id": "91f2f5d6-ef94-4fb8-88c7-ca6305eb1ebe",
+      "target": "91f2f5d6-ef94-4fb8-88c7-ca6305eb1ebe",
+      "parents": [],
+      "at": "2026-12-21T23:53:41.043Z",
+      "by": "Jamie Lee",
+      "date": "2026-06-10",
+      "system": "0e864bb0-15e9-4bd0-a676-0b23f1708995",
+      "change": "",
+      "data": {
+        "kind": "Monitoring",
+        "riskId": "11b24e83-941a-48e3-a7c6-cfc6f63a9dac",
+        "activity": "Completed engagement inspection",
+        "inspector": "Jordan West",
+        "objectivity": "Independent technical partner with allocated time and no involvement in this audit.",
+        "inspection": {
+          "reference": "TRAIN-021",
+          "partner": "Sam Tran",
+          "team": "Sam Tran\nTaylor Reeves",
+          "reviewer": "Dana Shah",
+          "completed": "2026-05-20"
+        },
+        "selection": "First file after the new system went live in Hobart.",
+        "procedures": "Compared technical mailbox with consultation sign-offs on the completed file.",
+        "findings": "Consultation omitted from the closure checklist.",
+        "impact": "Severe, not pervasive",
+        "reason": "Potential for unresolved reporting matters in the pilot office. Other offices use the previous controls.",
+        "remedy": {
+          "cause": "Checklist migration dropped the consultation field.",
+          "action": "Restore the consultation check and retest all pilot files.",
+          "owner": "Alex Quinn",
+          "due": "2026-07-01"
+        },
+        "communication": "Board and pilot team advised on 10 June. Reviewed report impact with ethics lead."
+      }
+    },
+    {
+      "id": "b37b4e08-9d01-4922-bd73-e0e328ef5553",
+      "target": "Evaluation",
+      "parents": [],
+      "at": "2026-12-21T23:53:41.406Z",
+      "by": "Jamie Lee",
+      "date": "2026-06-18",
+      "system": "0e864bb0-15e9-4bd0-a676-0b23f1708995",
+      "change": "",
+      "data": {
+        "kind": "Evaluation",
+        "conclusion": "Except for severe, non-pervasive deficiencies",
+        "basis": [
+          "0e864bb0-15e9-4bd0-a676-0b23f1708995",
+          "11b24e83-941a-48e3-a7c6-cfc6f63a9dac",
+          "91f2f5d6-ef94-4fb8-88c7-ca6305eb1ebe",
+          "a167a4ef-005a-42ae-b635-df673df13162"
+        ],
+        "assessment": "Consultation documentation remains deficient in one office. Review all migrated files.",
+        "coverage": "Inspection of the pilot file and July follow-up. No network monitoring.",
+        "performance": "Board to review the change process with the managing partner in July.",
+        "communication": "Board and teams advised 18 June. Ethics lead assessed external notification obligations.",
+        "action": "Alex to restore the control immediately and verify completed files by 1 July."
+      }
+    },
+    {
+      "id": "e6e85cf3-2cd4-4031-98a1-07fcdf09de2a",
+      "target": "remedy/91f2f5d6-ef94-4fb8-88c7-ca6305eb1ebe",
+      "parents": [],
+      "at": "2026-12-21T23:53:41.790Z",
+      "by": "Jamie Lee",
+      "date": "2026-07-02",
+      "system": "0e864bb0-15e9-4bd0-a676-0b23f1708995",
+      "change": "",
+      "data": {
+        "kind": "Remediation",
+        "finding": "91f2f5d6-ef94-4fb8-88c7-ca6305eb1ebe",
+        "outcome": "Effective",
+        "implementation": "Checklist restored and deployed to both sites on 20 June.",
+        "testing": "All six pilot files now show signed consultations. No further omissions.",
+        "next": "Close and sample again next cycle."
+      }
+    }
+  ]
+}

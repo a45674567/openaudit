@@ -1,3 +1,4 @@
+import { identity } from "./src/quality.ts";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 const users = JSON.parse(process.env.AUDIT_USERS || "[]");
@@ -13,6 +14,24 @@ if (
   throw Error("Configure HTTPS issuer, JWKS URL and audience together");
 const keys = jwks ? createRemoteJWKSet(new URL(jwks)) : null;
 for (const u of users) {
+  if (
+    (u.qualityRole !== undefined || u.qualityFirm !== undefined) &&
+    (!["director", "officer"].includes(u.qualityRole) ||
+      u.role === "client" ||
+      typeof u.qualityFirm !== "string" ||
+      !/^[A-Za-z0-9_-]{1,80}$/.test(u.qualityFirm) ||
+      typeof u.name !== "string" ||
+      !u.name.trim() ||
+      u.name.trim() !== u.name ||
+      u.name.length > 160 ||
+      users.some(
+        (x) =>
+          x !== u &&
+          x.qualityFirm === u.qualityFirm &&
+          identity(x.name) === identity(u.name),
+      ))
+  )
+    throw Error("Invalid firm quality assignment or ambiguous name");
   if (
     !u.name ||
     !Array.isArray(u.engagements) ||

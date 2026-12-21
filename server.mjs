@@ -1,3 +1,4 @@
+import { firmService } from "./firm.mjs";
 import { checkQuality } from "./src/audit.ts";
 import { canRecordQuality, identity } from "./src/quality.ts";
 import { validateEstimate } from "./src/estimates.ts";
@@ -23,7 +24,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.13.0");
+  console.log("OpenAudit 0.14.0");
   process.exit();
 }
 import { authorize, storage } from "./access.mjs";
@@ -48,6 +49,7 @@ const files = transfers(db, protection, get);
 const offlineHours = Number(process.env.AUDIT_OFFLINE_HOURS || 168);
 if (!Number.isFinite(offlineHours) || offlineHours <= 0 || offlineHours > 8760)
   throw Error("AUDIT_OFFLINE_HOURS must be positive and at most 8760");
+const firmSync = firmService(db, protection, offlineHours);
 const put = db.prepare(
   "INSERT INTO changes(eng,id,actor,event) VALUES(?,?,?,?)",
 );
@@ -76,9 +78,13 @@ createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   try {
     if (
-      !["/api/sync", "/api/requests", "/api/profile", "/api/transfer"].includes(
-        req.url,
-      )
+      ![
+        "/api/firm",
+        "/api/sync",
+        "/api/requests",
+        "/api/profile",
+        "/api/transfer",
+      ].includes(req.url)
     ) {
       if (
         req.method !== "GET" ||
@@ -131,6 +137,10 @@ createServer(async (req, res) => {
       parts.push(chunk);
     }
     const body = JSON.parse(Buffer.concat(parts));
+    if (req.url === "/api/firm") {
+      const result = await firmSync(user, body);
+      return reply(result.status, result.data);
+    }
     if (typeof body.eng !== "string" || !user.engagements.includes(body.eng))
       return reply(403, { denied: true });
     const result = await db.transaction(body.eng, user, () =>

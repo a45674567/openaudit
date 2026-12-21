@@ -24,8 +24,11 @@ with sync_playwright() as pw:
     def click(label):
         win.get_by_role("button", name=label, exact=True).click()
 
-    assert win.locator('[data-shell="fluent"] nav .fui-Button').count()==20
+    assert win.locator('[data-shell="fluent"] nav .fui-Button').count()==21
     assert win.locator('[aria-current=page]').inner_text()=="Workbench"
+    click("Firm quality")
+    win.get_by_role("button",name="Set up system").wait_for()
+    click("Workbench")
     click("Import")
     win.get_by_role("dialog", name="Import").wait_for()
     click("Close")
@@ -71,7 +74,9 @@ with sync_playwright() as pw:
     mac.wait_for_function("window.shell?.canImport&&!window.shell.blocked")
     assert mac.locator('[data-shell=swift] main').bounding_box()["x"]==232
     assert mac.locator("aside").count()==0
-    assert mac.evaluate("window.shell.sections.flatMap(g=>g.items).length")==20
+    assert mac.evaluate("window.shell.sections.flatMap(g=>g.items).length")==21
+    send("Firm quality")
+    mac.wait_for_function("window.shell.view==='Firm quality'&&!window.shell.canExport")
     send("Estimates")
     mac.wait_for_function("window.shell.view==='Estimates'")
     send("Toggle")

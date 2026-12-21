@@ -9,7 +9,8 @@ import {
 import "./apple.css";
 type WindowsUI = typeof import("./windows");
 import { QualityDesk } from "./quality-ui";
-import { UserCheck } from "lucide-react";
+import { FirmDesk } from "./firm-ui";
+import { Building2, UserCheck } from "lucide-react";
 import { Estimates } from "./estimates-ui";
 import { Reporting } from "./reporting-ui";
 import { Finalisation } from "./closing-ui";
@@ -133,6 +134,7 @@ const icons: Record<Destination, typeof Table2> = {
   Finalisation: CalendarCheck,
   Reporting: ScrollText,
   Quality: UserCheck,
+  "Firm quality": Building2,
   Completion: ShieldCheck,
   Activity: History,
 };
@@ -408,6 +410,7 @@ function App({ win }: { win?: WindowsUI }) {
       </button>
     </div>
   );
+  const firm = view === "Firm quality";
   const controls: Controls = {
     state: {
       view,
@@ -418,8 +421,8 @@ function App({ win }: { win?: WindowsUI }) {
       sync: syncState || (grant ? "Offline copy" : "Local workspace"),
       exceptions: exceptions.length,
       side,
-      canImport: !locked && grant?.role !== "reviewer",
-      canExport: !locked,
+      canImport: !firm && !locked && grant?.role !== "reviewer",
+      canExport: !firm && !locked,
       blocked: !!(modal || busy),
       vault: isUnlocked(),
     },
@@ -474,25 +477,27 @@ function App({ win }: { win?: WindowsUI }) {
               </span>
               <ChevronDown />
             </button>
-            <h4>Engagement</h4>
-            {sections.flatMap((group) =>
-              group.items.map(([name]) => {
-                const Icon = icons[name];
-                return (
-                  <button
-                    key={name}
-                    aria-current={view === name}
-                    onClick={() => go(name)}
-                  >
-                    <Icon />
-                    {name}
-                    {name === "Exceptions" && !!exceptions.length && (
-                      <em>{exceptions.length}</em>
-                    )}
-                  </button>
-                );
-              }),
-            )}
+            {sections.map((group) => (
+              <div className="menuGroup" key={group.title}>
+                <h4>{group.title}</h4>
+                {group.items.map(([name]) => {
+                  const Icon = icons[name];
+                  return (
+                    <button
+                      key={name}
+                      aria-current={view === name}
+                      onClick={() => go(name)}
+                    >
+                      <Icon />
+                      {name}
+                      {name === "Exceptions" && !!exceptions.length && (
+                        <em>{exceptions.length}</em>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
             <div className="grow" />
             <button onClick={() => M("Sync")}>
               {syncState ? <Cloud /> : <HardDrive />}
@@ -516,22 +521,20 @@ function App({ win }: { win?: WindowsUI }) {
                 <PanelLeft />
               </button>
             )}
-            <button
-              disabled={locked || grant?.role === "reviewer"}
-              onClick={() => M("Import")}
-            >
+            <button disabled={!s.canImport} onClick={() => M("Import")}>
               <ArrowDownToLine />
               Import
             </button>
             <strong>{s.title}</strong>
-            <button disabled={locked} onClick={() => M("Export")}>
+            <button disabled={!s.canExport} onClick={() => M("Export")}>
               <ArrowUpFromLine />
               Export
             </button>
           </header>
         )}
         {!modal && notice}
-        {locked && grants && (
+        {firm && <FirmDesk localName={profile()} />}
+        {!firm && locked && grants && (
           <div className="gate group">
             <h2>Firm access expired</h2>
             <p>
@@ -543,7 +546,8 @@ function App({ win }: { win?: WindowsUI }) {
             </button>
           </div>
         )}
-        {selected &&
+        {!firm &&
+          selected &&
           (["Workbench", "Exceptions", "Reviews"].includes(view) ? (
             <div className={"split " + (id ? "detail" : "")}>
               <section className="listing">
@@ -1163,7 +1167,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.13.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.14.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

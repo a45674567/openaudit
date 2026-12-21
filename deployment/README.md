@@ -2,9 +2,15 @@
 
 SQLite is the default. PostgreSQL is an alternative for a dedicated single-firm server. Both use the same sync API, role configuration, encryption key and evidence request routes. The application requires Node 24. Docker Compose accepts AUDIT_POSTGRES from the environment.
 
+## Upgrade an existing 0.13 PostgreSQL server
+
+Back up the database and stop the server. As database owner run `psql -v ON_ERROR_STOP=1 -d openaudit -f deployment/firm.sql` once, then start the 0.14 server. This adds the firm journal and policies. Fresh databases already include them through postgres.sql. SQLite creates the new table automatically.
+
+Firm quality uses a separate transaction role and table. The API checks qualityFirm and qualityRole independently of engagement access. PostgreSQL policies restrict rows to the selected firm and require the authenticated actor on inserts. Use the same AUDIT_DATA_KEY across upgrades.
+
 ## Provision PostgreSQL
 
-Use a fresh database on a private PostgreSQL instance. The integration suite uses PostgreSQL 17. As database owner, execute `psql -v ON_ERROR_STOP=1 -d openaudit -f deployment/postgres.sql` once. The script creates a cluster role named openaudit_app without login, the five tables, indexes, grants and engagement policies. Do not reuse that role across untrusted applications.
+Use a fresh database on a private PostgreSQL instance. The integration suite uses PostgreSQL 17. As database owner, execute `psql -v ON_ERROR_STOP=1 -d openaudit -f deployment/postgres.sql` once. The script creates a cluster role named openaudit_app without login, the six tables, indexes, grants and engagement policies. Do not reuse that role across untrusted applications.
 
 Create a dedicated login with inherited membership in openaudit_app. For example, run these lines in psql as the administrator, supplying a unique password at the prompt.
 
