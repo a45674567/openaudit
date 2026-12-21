@@ -8,6 +8,8 @@ import {
 } from "./desktop";
 import "./apple.css";
 type WindowsUI = typeof import("./windows");
+import { QualityDesk } from "./quality-ui";
+import { UserCheck } from "lucide-react";
 import { Estimates } from "./estimates-ui";
 import { Reporting } from "./reporting-ui";
 import { Finalisation } from "./closing-ui";
@@ -130,6 +132,7 @@ const icons: Record<Destination, typeof Table2> = {
   Misstatements: Scale,
   Finalisation: CalendarCheck,
   Reporting: ScrollText,
+  Quality: UserCheck,
   Completion: ShieldCheck,
   Activity: History,
 };
@@ -786,6 +789,13 @@ function App({ win }: { win?: WindowsUI }) {
                   {...context}
                   canPrepare={grant?.role !== "reviewer"}
                 />
+              ) : view === "Quality" ? (
+                <QualityDesk
+                  key={eng}
+                  {...context}
+                  role={grant?.role}
+                  open={go}
+                />
               ) : view === "Completion" ? (
                 <Completion {...context} />
               ) : view === "Analytics" ? (
@@ -1153,7 +1163,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.12.1 · Evaluation build for synthetic data. This
+                  OpenAudit 0.13.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

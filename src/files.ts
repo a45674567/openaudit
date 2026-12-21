@@ -178,6 +178,82 @@ export async function workbook(events: Event[]) {
       : v > 999999999999999n || v < -999999999999999n
         ? decimal(v)
         : Number(v) / 100;
+  const q = audit.quality;
+  overview.addRow(["Engagement quality", q.status]);
+  if (q.history.length) {
+    const log = tab("Quality review", [
+      "Revision",
+      "Stage",
+      "Actor",
+      "Procedure date",
+      "Recorded",
+      "Outcome",
+      "Plan revision",
+      "Report revision",
+      "Current head",
+      "Work revisions",
+    ]);
+    const details = tab("Quality assessments", [
+      "Revision",
+      "Field",
+      "Finding",
+    ]);
+    const judgements = tab("Significant judgements", [
+      "Review revision",
+      "Reviewer",
+      "Procedure date",
+      "Source revision",
+      "Type",
+      "Evaluation",
+    ]);
+    const byId = new Map(events.map((v) => [v.id, v]));
+    overview.addRow(["Partner", q.planEvent?.by]);
+    overview.addRow(["Independent reviewer", q.plan?.reviewer]);
+    overview.addRow([
+      "Draft download",
+      q.blocked ? "Held" : "Training copy only",
+    ]);
+    for (const e of q.history) {
+      if (e.payload.kind !== "quality") continue;
+      const r = e.payload.record;
+      log.addRow([
+        e.id,
+        r.stage,
+        e.by,
+        r.date,
+        e.at,
+        r.stage === "Plan"
+          ? r.required
+            ? "Review required"
+            : "Not required"
+          : r.stage === "Review"
+            ? r.outcome
+            : r.stage,
+        r.stage === "Plan" ? e.id : r.plan,
+        "report" in r ? r.report : null,
+        q.group.includes(e),
+        "basis" in r ? r.basis.length : null,
+      ]);
+      for (const parent of e.parents)
+        details.addRow([e.id, "Prior revision", parent]);
+      for (const [key, value] of Object.entries(r)) {
+        if (value !== null && value !== "" && !Array.isArray(value))
+          details.addRow([e.id, key, value]);
+      }
+      if (r.stage === "Review")
+        for (const j of r.judgements)
+          judgements.addRow([
+            e.id,
+            e.by,
+            r.date,
+            j.source,
+            byId.get(j.source)?.payload.kind,
+            j.assessment,
+          ]);
+      if (details.rowCount > 1048576 || judgements.rowCount > 1048576)
+        throw Error("Too many quality review rows for Excel.");
+    }
+  }
   if (audit.estimates.cases.length) {
     const estimates = tab("Estimates", [
       "Revision",
@@ -411,7 +487,8 @@ export async function workbook(events: Event[]) {
           excel(t.current),
           excel(t.prior),
         ]);
-      if (p.ready && root?.kind === "eng") {
+      if (q.blocked) draft.addRow([e.id, "Held for quality review", q.status]);
+      else if (p.ready && root?.kind === "eng") {
         draft.addRow([
           e.id,
           "Draft · " + status,

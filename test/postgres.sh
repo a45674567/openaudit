@@ -20,5 +20,6 @@ node test/isolation.mjs
 if [[ "${1:-}" == "--browser" ]]; then
  python test/portal.py
  python test/transfers.py
+ python test/quality_team.py
  python test/replicas.py
 fi

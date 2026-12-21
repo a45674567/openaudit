@@ -1,3 +1,4 @@
+import { canRecordQuality } from "./quality";
 import { stage, receive, type Part, type Grant } from "./transfer";
 import Dexie, { type Table } from "dexie";
 import { event, eventSchema, uuid, type Event } from "./core";
@@ -100,7 +101,11 @@ export async function save(events: Event[]) {
       );
       for (const e of events) {
         const grant = grants.get(e.eng);
-        if (!allowed(grant, e.payload.kind))
+        if (
+          e.payload.kind === "quality"
+            ? expired(grant) || !canRecordQuality(grant?.role, e.payload.record)
+            : !allowed(grant, e.payload.kind)
+        )
           throw Error(
             "Reconnect with a permitted account before saving this change.",
           );
@@ -291,17 +296,23 @@ export async function sync(eng: string, c: Connection) {
   );
   // Send source records and risk assessments before dependent work, then reviews.
   const order = (e: Event) =>
-    e.payload.kind === "review"
-      ? 4
-      : e.payload.kind === "report"
-        ? 3
-        : ["lead", "register", "confirmation", "closing", "estimate"].includes(
-              e.payload.kind,
-            )
-          ? 2
-          : ["balance", "evaluation", "paper"].includes(e.payload.kind)
-            ? 1
-            : 0;
+    e.payload.kind === "quality"
+      ? 5
+      : e.payload.kind === "review"
+        ? 4
+        : e.payload.kind === "report"
+          ? 3
+          : [
+                "lead",
+                "register",
+                "confirmation",
+                "closing",
+                "estimate",
+              ].includes(e.payload.kind)
+            ? 2
+            : ["balance", "evaluation", "paper"].includes(e.payload.kind)
+              ? 1
+              : 0;
   queue.sort((a, b) => order(a) - order(b) || a.at.localeCompare(b.at));
   const cursorKey = "cursor:" + url.origin + ":" + eng;
   let more = true;
@@ -312,13 +323,13 @@ export async function sync(eng: string, c: Connection) {
     for (const e of queue) {
       if (
         count === 256 ||
-        (count && (e.payload.kind === "review" || order(e) !== order(queue[0])))
+        (count && (order(e) >= 4 || order(e) !== order(queue[0])))
       )
         break;
       size += JSON.stringify(e).length;
       if (count && size > 1000000) break;
       count++;
-      if (size > 1000000 || e.payload.kind === "review") break;
+      if (size > 1000000 || order(e) >= 4) break;
     }
     const sent = queue.splice(0, count),
       res = await request({

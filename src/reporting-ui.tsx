@@ -366,7 +366,7 @@ function ReportPanel({
       reason = (err as Error).message;
     }
   async function exportDraft() {
-    if (!e || !draft) return;
+    if (!e || !draft || a.quality.blocked) return;
     try {
       await download(
         "OpenAudit-draft-" + e.id.slice(0, 8) + ".html",
@@ -778,7 +778,11 @@ function ReportPanel({
           <section className="group previewReport">
             <div className="heading">
               <b>Draft · Synthetic data · Unsigned</b>
+              {a.quality.blocked && (
+                <span>Download held · {a.quality.status}</span>
+              )}
               {!!e &&
+                !a.quality.blocked &&
                 p.ready &&
                 ["Reviewed", "Awaiting review"].includes(status) && (
                   <button onClick={exportDraft}>

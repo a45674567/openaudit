@@ -1,3 +1,4 @@
+import { qualityFixture } from "./quality-fixture.ts";
 import { estimateData } from "./estimate-fixture.ts";
 import { reportData } from "./report-fixture.ts";
 import { reportTarget } from "../src/reporting.ts";
@@ -445,6 +446,86 @@ test(
           400,
         );
       assert.equal((await send(1, [revised])).status, 200);
+    } finally {
+      proc.kill();
+    }
+  },
+);
+
+test(
+  "quality sync authenticates the appointee, separates partner actions and rejects early clearance",
+  { timeout: 20000 },
+  async () => {
+    const { eng, work, start, reviewData, eqr, release } =
+      await qualityFixture();
+    const users = [
+      ["Alex", "preparer"],
+      ["Pat", "manager"],
+      ["Quinn", "reviewer"],
+      ["Supervisor", "reviewer"],
+    ].map(([name, role]) => ({
+      name,
+      role,
+      token: uuid(),
+      engagements: [eng],
+    }));
+    const port = String(20000 + Math.floor(Math.random() * 20000));
+    const proc = spawn(process.execPath, ["server.mjs"], {
+      env: {
+        ...process.env,
+        HOST: "127.0.0.1",
+        PORT: port,
+        AUDIT_DB: ":memory:",
+        AUDIT_USERS: JSON.stringify(users),
+      },
+    });
+    try {
+      await once(proc.stdout, "data");
+      const send = async (i: number, e: Event) =>
+        (
+          await fetch("http://127.0.0.1:" + port + "/api/sync", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + users[i].token },
+            body: JSON.stringify({ eng, cursor: 0, events: [e] }),
+          })
+        ).status;
+      for (const e of work)
+        assert.equal(
+          await send(e.payload.kind === "review" ? 3 : 0, e),
+          200,
+          e.payload.kind,
+        );
+      assert.equal(await send(0, { ...start, by: "Alex" }), 403);
+      assert.equal(await send(2, start), 403);
+      if (start.payload.kind !== "quality") throw Error();
+      assert.equal(
+        await send(1, {
+          ...start,
+          payload: {
+            kind: "quality",
+            record: { ...start.payload.record, reviewer: "Supervisor" },
+          },
+        } as Event),
+        403,
+      );
+      assert.equal(await send(1, start), 200);
+      assert.equal(await send(1, { ...release, parents: [start.id] }), 400);
+      assert.equal(await send(1, { ...eqr, by: "Pat" }), 403);
+      assert.equal(await send(3, eqr), 403);
+      assert.equal(
+        await send(2, {
+          ...eqr,
+          payload: {
+            kind: "quality",
+            record: { ...reviewData, report: uuid() },
+          },
+        }),
+        400,
+      );
+      assert.equal(await send(2, eqr), 200);
+      assert.equal(await send(2, { ...release, by: "Quinn" }), 403);
+      assert.equal(await send(1, release), 200);
+      assert.equal(await send(1, release), 200);
     } finally {
       proc.kill();
     }

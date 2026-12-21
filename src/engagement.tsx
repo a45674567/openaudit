@@ -645,6 +645,7 @@ export function Materiality(props: Props) {
 }
 export function Completion({ events, append }: Props) {
   const {
+    quality,
     issues,
     signed,
     checkpoints,
@@ -665,6 +666,11 @@ export function Completion({ events, append }: Props) {
   return (
     <>
       <h2>Completion review</h2>
+      <p>
+        Engagement quality · {quality.status}
+        {!quality.history.length &&
+          " · Assess whether an independent review is required in Quality."}
+      </p>
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>

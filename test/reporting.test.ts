@@ -1,107 +1,24 @@
+import { fixture } from "./quality-fixture.ts";
 import { estimateData } from "./estimate-fixture.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
 import { event, uuid, type Event } from "../src/core.ts";
-import { hash, encode } from "../src/bytes.ts";
 import { readiness } from "../src/audit.ts";
 import { snapshot, restore } from "../src/archive.ts";
 import {
   mappedFigures,
   reportSchema,
-  reportTarget,
   reportSections,
   opinionGuide,
   sourceIssue,
   statements,
-  type Sources,
   type Report,
 } from "../src/reporting.ts";
 import { draftFile } from "../src/report-print.ts";
-import { reportData } from "./report-fixture.ts";
-import { riskFixture } from "./risk-fixture.ts";
 import { assessment } from "./closing-fixture.ts";
 import { closingTarget } from "../src/closing.ts";
 
-async function fixture() {
-  const { eng, log, review, root, paper } = riskFixture();
-  const bytes = new TextEncoder().encode("ledger");
-  const ledger = event(
-    eng,
-    {
-      kind: "ledger",
-      source: "ledger.csv",
-      sourceHash: "1".repeat(64),
-      hash: await hash(bytes),
-      data: encode(bytes),
-      accepted: 2,
-      rejected: 0,
-      imbalances: 0,
-      flagged: 0,
-      debit: "1.00",
-      credit: "1.00",
-      engine: "test",
-    },
-    uuid(),
-    [],
-    "Alex",
-  );
-  const trial = [
-    { account: "A", opening: "0", closing: "100" },
-    { account: "B", opening: "0", closing: "-100" },
-  ];
-  const balance = event(
-    eng,
-    {
-      kind: "balance",
-      source: "test.csv",
-      sourceHash: "2".repeat(64),
-      ledgerHash: await hash(bytes),
-      trial,
-      movements: [
-        { account: "A", debit: "100", credit: "0" },
-        { account: "B", debit: "0", credit: "100" },
-      ],
-      investigation: "",
-      conclusion: "Agreed",
-    },
-    ledger.id,
-    [],
-    "Alex",
-  );
-  const src: Sources = {
-    trial,
-    lead: {
-      kind: "lead",
-      ledger: ledger.id,
-      balance: balance.id,
-      threshold: "1",
-      source: "Prior",
-      lines: [
-        { account: "A", caption: "Cash", prior: "100" },
-        { account: "B", caption: "Equity", prior: "-100" },
-      ],
-      notes: [],
-      conclusion: "Agreed",
-      ready: true,
-      retirement: "",
-    },
-  };
-  const lead = event(eng, src.lead, ledger.target, [], "Alex");
-  const p = reportData(lead.id, balance.id);
-  const report = event(eng, p, reportTarget(eng), [], "Alex");
-  return {
-    eng,
-    review,
-    root,
-    log: [...log, ledger, balance, review(balance), lead, review(lead)],
-    lead,
-    p,
-    src,
-    report,
-    paper,
-  };
-}
 async function copy(log: Event[]) {
   return restore(new File([await snapshot(log)], "draft.audit"));
 }

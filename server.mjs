@@ -1,3 +1,5 @@
+import { checkQuality } from "./src/audit.ts";
+import { canRecordQuality, identity } from "./src/quality.ts";
 import { validateEstimate } from "./src/estimates.ts";
 import { reportRefs, validateReport } from "./src/reporting.ts";
 import { closingRefs, validateClosing } from "./src/closing.ts";
@@ -21,7 +23,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.12.1");
+  console.log("OpenAudit 0.13.0");
   process.exit();
 }
 import { authorize, storage } from "./access.mjs";
@@ -202,6 +204,45 @@ async function checkReferences(e) {
   else await validateEvaluation(e, byId);
 }
 
+// Replay quality actions against the exact engagement revisions. Existing
+// authors can differ from uploaders on older imported files. Check both.
+async function checkQualityAction(e, user) {
+  const byId = new Map(),
+    actors = new Set();
+  let cursor = 0;
+  for (;;) {
+    let count = 0;
+    for await (const row of changes.iterate(e.eng, cursor)) {
+      const v = JSON.parse(decrypt(row.event, e.eng + row.id + row.actor));
+      if (v.payload.kind === "ledger") v.payload.data = "";
+      if (v.payload.kind === "doc") v.payload.value.data = "";
+      if (v.payload.kind !== "quality") {
+        actors.add(identity(v.by));
+        actors.add(identity(row.actor));
+      }
+      byId.set(v.id, v);
+      cursor = row.seq;
+      count++;
+    }
+    if (count < 256) break;
+  }
+  const q = e.payload.record;
+  if (
+    q.stage === "Review" &&
+    q.outcome !== "Withdrawn" &&
+    actors.has(identity(user.name))
+  )
+    return false;
+  if (q.stage === "Plan" && q.required && actors.has(identity(q.reviewer)))
+    return false;
+  if (q.stage === "Clearance") {
+    const plan = byId.get(q.plan)?.payload.record;
+    if (plan?.required && actors.has(identity(plan.reviewer))) return false;
+  }
+  checkQuality(e, byId);
+  return true;
+}
+
 async function dispatch(url, user, body) {
   const reply = (status, data = {}) => ({ status, data });
   if (url === "/api/requests") return portal(user, body, reply);
@@ -235,7 +276,14 @@ async function dispatch(url, user, body) {
       if (existing.event !== JSON.stringify(e)) return reply(409);
       continue;
     }
-    if (
+    if (p.kind === "quality") {
+      if (
+        e.by !== user.name ||
+        !canRecordQuality(user.role, p.record) ||
+        !(await checkQualityAction(e, user))
+      )
+        return reply(403);
+    } else if (
       user.role !== "manager" &&
       !(
         (user.role === "preparer" && p.kind !== "review") ||

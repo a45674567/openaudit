@@ -33,6 +33,7 @@ export const sections = [
       ["Misstatements", "plusminus"],
       ["Finalisation", "calendar"],
       ["Reporting", "doc.richtext"],
+      ["Quality", "person.2.fill"],
       ["Completion", "checkmark.seal"],
       ["Activity", "clock.arrow.circlepath"],
     ],

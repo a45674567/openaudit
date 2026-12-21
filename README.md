@@ -1,10 +1,10 @@
-# OpenAudit 0.12.1 · Evidence Workbench
+# OpenAudit 0.13.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.12.1 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.13.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -167,7 +167,23 @@ The Excel evidence pack includes current revisions, workpaper links, judgements,
 
 The Excel pack includes Reporting, Statement mapping, Financial statements, Disclosure checks and Draft report. The portable file retains revision history. Starting a reporting draft activates the reporting check in Completion. Reconcile competing drafts explicitly and obtain fresh review of the merged revision.
 
-**Upgrade firm servers and all replicas to 0.12 before sharing estimates.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Engagements with estimate history export as format 1.9. Reporting history without estimates uses 1.8. Other engagements use 1.7 for finalisation, 1.6 for confirmation records or PDFs, 1.5 for misstatement registers, 1.4 for lead schedules, 1.3 for risk history, 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
+## Engagement quality and independent review
+
+**Quality** supports selected engagement-level procedures in [ASA 220, paragraphs 13–41](https://standards.auasb.gov.au/node/1741) and [ASQM 2, paragraphs 17–30](https://standards.auasb.gov.au/node/1931). Check the applicable editions and the firm's quality management and ethics policies. The firm determines which engagements require an independent review. This workbench cannot establish eligibility, professional competence, independence or sufficient evidence.
+
+1. As the engagement partner, select **Start quality plan**. Document acceptance or continuance, ethical considerations, resources, direction and supervision, consultation and monitoring. Explain the review decision. Where required, name the reviewer and record the authorised appointing individual and eligibility assessment. Confirm that the reviewer is outside the team. For a former engagement partner record the last day of service and applicable cooling-off period, at least two years. Enter any longer ethical requirement. The date check uses calendar anniversaries, with 29 February rolling to 1 March in non-leap years.
+2. As the appointed reviewer, select **Evaluate judgements**. Record interim work as the audit progresses. Use **Add judgement** to link each evaluation to a reviewed revision. Consider professional scepticism, supporting documentation, appropriateness of conclusions, consultations, independence, partner involvement, the financial report and proposed auditor's report. Document assistants and supervision or explain that none were used.
+3. Select **Concerns raised** to request a partner response. Notify the partner and escalate unresolved matters under firm policy. The reviewer evaluates the response before completing the review. If eligibility is impaired, record withdrawal, notify the appointing individual and arrange a replacement. Notification fields document communications made separately. The app does not send messages.
+4. The reviewer records completion and notification to the partner by the proposed report date. The partner then selects **Assess clearance**, records the final ethics and evidence determinations, resolution of differences and overall involvement. A documented decision that review is unnecessary skips the reviewer steps and still requires partner clearance. The proposed report must be reviewed and underlying Completion checks must pass. The clearance date in the simulation is the proposed report date. Actual entry timestamps remain in history.
+5. Starting a plan holds standalone draft downloads, the Excel draft wording and the Completion assessment until clearance. In-app review and backups remain available. The ordinary Completion assessment and a downloaded unsigned training draft do not constitute an independent review or issuance. Engagements without a plan retain the previous training workflow and show **Not started**. Earlier exports cannot be revoked.
+
+Changing the work or proposed report after clearance triggers reassessment. Conflicting offline edits preserve both branches. A partner compares the entries and records a replacement plan explaining the resolution. A required review remains required in this workflow and must be repeated after a replacement plan. Clearances apply only to the work on the current device. Reconnect all devices and reconcile outstanding changes before relying on a simulated result.
+
+For a local walkthrough, use distinct names under **Settings**. Local identities are self-declared. On a firm server, the named partner uses a `manager` account. The named independent reviewer uses a separate `reviewer` account that has never prepared or approved ordinary work on this engagement. The server checks quality authors against authenticated accounts, and checks both authors and uploaders for participation. Set up these accounts before starting the workflow. A local simulation with several self-declared identities cannot be uploaded as authenticated actions by one account.
+
+Excel exports include **Quality review**, **Quality assessments** and **Significant judgements**. Match source and review revision IDs to the engagement history. Use the portable archive for full evidence and historical links.
+
+**Upgrade firm servers and all replicas to 0.13 before sharing quality records.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Quality history uses format 1.10. Estimate history without quality records uses 1.9. Reporting history without estimates uses 1.8. Other engagements use 1.7 for finalisation, 1.6 for confirmation records or PDFs, 1.5 for misstatement registers, 1.4 for lead schedules, 1.3 for risk history, 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
 
 ## Firm server evaluation
 
@@ -176,17 +192,19 @@ The same server serves the built UI and an optional event log. SQLite is the def
 ```json
 [
   {"name":"Alex","token":"<random secret>","role":"preparer","engagements":["<uuid>"]},
+  {"name":"Pat","token":"<partner secret>","role":"manager","engagements":["<uuid>"]},
+  {"name":"Quinn","token":"<independent reviewer secret>","role":"reviewer","engagements":["<uuid>"]},
   {"name":"Lee","token":"<different secret>","role":"reviewer","engagements":["<uuid>"]}
 ]
 ```
 
-Start with `npm start` or `docker compose up --build`. On the originating device enter the server URL, engagement ID and preparer's token in Local workspace. On a second device enter the same ID and server with its own token. This explicitly shares the entire engagement. Use a blank engagement for sync tests. The sample includes synthetic authors. Managers may submit all event types, preparers all except approvals, reviewers notes and approvals only. The server prohibits approval by the decision's uploader. The displayed local author is self-declared. Never upload a reviewer’s work through a preparer account.
+Start with `npm start` or `docker compose up --build`. On the originating device enter the server URL, engagement ID and preparer's token in Local workspace. On a second device enter the same ID and server with its own token. This explicitly shares the entire engagement. Use a blank engagement for sync tests. The sample includes synthetic authors. For ordinary events managers may submit all types, preparers all except approvals, and reviewers notes and approvals only. Quality actions follow the separate partner and reviewer rules above. The server prohibits approval by the decision's uploader. The displayed local author is self-declared. Never upload a reviewer’s work through a preparer account.
 
 The active engagement polls every five seconds. Changes queue locally while disconnected. Tokens last for the tab session, reconnect after reopening. The server stores completed PDF and ledger events inline. Large payloads use resumable chunks. The server automatically combines disjoint draft fields derived from the same parent. Changes to conclusions, findings, assessments and evidence require manual resolution. Revoke tokens by restarting with updated configuration. Revocation cannot remove cached data. Back up the database with SQLite's online backup API. Do not swap server databases under live replicas. HOST, PORT, AUDIT_DB and AUDIT_ORIGINS configure binding, storage and additional trusted origins (comma-separated replacement list including Tauri origins).
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.12 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.13 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -205,6 +223,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - To run the reporting walkthrough against the built server, use `OPENAUDIT_TEST_REGISTER=example.audit python test/leads.py` with an unused output path, then `python test/reporting.py example.audit`. The replica test also checks concurrent report drafts.
+- Run `python test/quality.py` against the built server to check eligibility, concerns, response, clearance, reassessment and exports offline. Run `python test/quality_team.py` with port 4192 available for competing offline partner and reviewer actions.
 - Run `python test/estimates.py` with Playwright, Chromium, openpyxl and the built server to check offline sensitivity, range validation, reviews, Excel, restore and stale workpaper handling.
 - Run `python test/closing.py` with Playwright, Chromium, openpyxl and the built server to check offline forecasts, post-issue facts, workpaper links, review and exports. The replica test covers concurrent first drafts.
 - Run `python test/confirmations.py` with the built server, Chromium, Playwright, openpyxl and reportlab to check offline requests, reply pages, reconciliation, review, Excel export and portable restore. The portal test covers reused client uploads. The replica test covers conflicting dispatch records.

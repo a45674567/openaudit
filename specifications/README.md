@@ -1,4 +1,4 @@
-# OpenAudit portable format 1.9
+# OpenAudit portable format 1.10
 
 Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7" or "1.8", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
 
@@ -6,7 +6,7 @@ See event.schema.json for payloads. Amounts are integer cents and batch totals d
 
 The server accepts POST /api/sync with bearer authentication and JSON containing eng, cursor (initially zero) and events (up to 256). It returns events, cursor and more. Apply all events durably before advancing the cursor. Retry the same event ID after an interruption. Server change cursors are local to a database and excluded from portable files.
 
-Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8 and 1.9. Saving writes 1.9 for estimate history, otherwise 1.8 for reporting history, otherwise 1.7 for finalisation history, otherwise 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
+Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9 and 1.10. Saving writes 1.10 for quality history, otherwise 1.9 for estimate history, otherwise 1.8 for reporting history, otherwise 1.7 for finalisation history, otherwise 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
 
 ## Version 1.x indexes
 
@@ -29,6 +29,7 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | doc | evidence/index.json |
 | decision | evidence/decisions.json |
 | paper | workpapers/index.json |
+| quality (1.10) | reviews/quality.json |
 | review | reviews/approvals.json |
 | note | reviews/comments.json |
 | resolution | reviews/resolutions.json |
@@ -40,6 +41,14 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | checkpoint | reporting/assessments.json |
 
 Use `python specifications/portable.py --write example.audit` to create a minimal example. Run `python specifications/portable.py engagement.audit --write migrated.audit` to verify hashes and rewrite an archive without Node or OpenAudit. The Python implementation performs structural checks. Run `node validate.mjs migrated.audit` for schema and reference checks. The ZIP writer is limited to 200 MB total, 20 MB per embedded document or ledger. This profile does not target large ZIP64 archives.
+
+## Engagement quality in 1.10
+
+The `quality` event payload has a `record` with stage Plan, Review, Response or Clearance. Use one versioned stream per engagement. Its target is the engagement UUID with the first hexadecimal digit XOR 2 and all other characters unchanged. Retain original event timestamps and procedure dates separately. The Plan author is the engagement partner. A replacement plan names all competing heads as parents and documents the reason. Other actions have one parent and reference their exact Plan event by ID.
+
+Review contains an outcome, procedure notes, communications and judgement evaluations. Each evaluation names a reviewed source revision. Only the appointed independent reviewer may record an evaluation. Concerns raised requires a partner Response followed by reviewer evaluation. Withdrawal requires replacement. The appointment and subsequent procedure dates are chronological. Completion requires the reviewed report and must occur on or before its proposed date. An impaired reviewer may record withdrawal.
+
+Review and Clearance carry `basis`, the sorted unique IDs of all engagement events except quality and checkpoint events. Preserve this historical set when new work arrives. Clearance is recorded by the partner against a reviewed report on its proposed date. Where review is required, the immediate parent must be a completed Review with the same report ID and work basis. A partner response, a routine approval or an ordinary checkpoint cannot replace it. A later conflict, change of work or failed prerequisite prevents current clearance. Checkpoints in turn include the quality stream in their basis. Quality does not sign or issue an audit report.
 
 ## Accounting estimates in 1.9
 

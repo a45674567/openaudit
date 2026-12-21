@@ -1,3 +1,4 @@
+import { checkQuality } from "./audit.ts";
 import { validateEstimate } from "./estimates.ts";
 import { validateReport } from "./reporting.ts";
 import { validateClosing } from "./closing.ts";
@@ -41,35 +42,37 @@ export async function snapshot(events: Event[]) {
     "manifest.json",
     JSON.stringify(
       {
-        version: events.some(
-          (e) =>
-            e.payload.kind === "estimate" ||
-            (e.payload.kind === "report" && e.payload.estimates),
-        )
-          ? "1.9"
-          : events.some((e) => e.payload.kind === "report")
-            ? "1.8"
-            : events.some((e) => e.payload.kind === "closing")
-              ? "1.7"
-              : events.some(
-                    (e) =>
-                      e.payload.kind === "letter" ||
-                      e.payload.kind === "confirmation" ||
-                      (e.payload.kind === "doc" &&
-                        e.payload.value.confirmationPages),
-                  )
-                ? "1.6"
-                : events.some((e) => e.payload.kind === "register")
-                  ? "1.5"
-                  : events.some((e) => e.payload.kind === "lead")
-                    ? "1.4"
-                    : events.some((e) => e.payload.kind === "risk")
-                      ? "1.3"
-                      : events.some((e) => e.payload.kind === "evaluation")
-                        ? "1.2"
-                        : events.some((e) => e.payload.kind === "balance")
-                          ? "1.1"
-                          : "1.0",
+        version: events.some((e) => e.payload.kind === "quality")
+          ? "1.10"
+          : events.some(
+                (e) =>
+                  e.payload.kind === "estimate" ||
+                  (e.payload.kind === "report" && e.payload.estimates),
+              )
+            ? "1.9"
+            : events.some((e) => e.payload.kind === "report")
+              ? "1.8"
+              : events.some((e) => e.payload.kind === "closing")
+                ? "1.7"
+                : events.some(
+                      (e) =>
+                        e.payload.kind === "letter" ||
+                        e.payload.kind === "confirmation" ||
+                        (e.payload.kind === "doc" &&
+                          e.payload.value.confirmationPages),
+                    )
+                  ? "1.6"
+                  : events.some((e) => e.payload.kind === "register")
+                    ? "1.5"
+                    : events.some((e) => e.payload.kind === "lead")
+                      ? "1.4"
+                      : events.some((e) => e.payload.kind === "risk")
+                        ? "1.3"
+                        : events.some((e) => e.payload.kind === "evaluation")
+                          ? "1.2"
+                          : events.some((e) => e.payload.kind === "balance")
+                            ? "1.1"
+                            : "1.0",
         engagement: events[0].eng,
         files: paths,
       },
@@ -115,6 +118,7 @@ export async function restore(file: File) {
       "1.7",
       "1.8",
       "1.9",
+      "1.10",
     ].includes(m.version)
   )
     throw Error("Unsupported format");
@@ -141,6 +145,7 @@ export async function restore(file: File) {
     "1.7",
     "1.8",
     "1.9",
+    "1.10",
   ].includes(m.version)
     ? indexes(events)
     : new Map<string, string[]>();
@@ -227,39 +232,48 @@ export async function restore(file: File) {
       (p.kind === "letter" ||
         p.kind === "confirmation" ||
         (p.kind === "doc" && p.value.confirmationPages)) &&
-      !["1.6", "1.7", "1.8", "1.9"].includes(m.version)
+      !["1.6", "1.7", "1.8", "1.9", "1.10"].includes(m.version)
     )
       throw Error("Confirmations require format 1.6");
     if (p.kind === "confirmation") validateConfirmation(e, byId);
     if (
       (p.kind === "estimate" || (p.kind === "report" && p.estimates)) &&
-      m.version !== "1.9"
+      !["1.9", "1.10"].includes(m.version)
     )
       throw Error("Estimates require format 1.9");
+    if (p.kind === "quality") {
+      if (m.version !== "1.10")
+        throw Error("Quality review requires format 1.10");
+      checkQuality(e, byId);
+    }
     if (p.kind === "estimate") validateEstimate(e, byId);
     if (p.kind === "report") {
-      if (!["1.8", "1.9"].includes(m.version))
+      if (!["1.8", "1.9", "1.10"].includes(m.version))
         throw Error("Reporting requires format 1.8");
       validateReport(e, byId);
     }
     if (p.kind === "closing") {
-      if (!["1.7", "1.8", "1.9"].includes(m.version))
+      if (!["1.7", "1.8", "1.9", "1.10"].includes(m.version))
         throw Error("Finalisation requires format 1.7");
       validateClosing(e, byId);
     }
     if (p.kind === "register") {
-      if (!["1.5", "1.6", "1.7", "1.8", "1.9"].includes(m.version))
+      if (!["1.5", "1.6", "1.7", "1.8", "1.9", "1.10"].includes(m.version))
         throw Error("Register requires format 1.5");
       validateRegister(e, byId);
     }
     if (p.kind === "lead") {
-      if (!["1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(m.version))
+      if (
+        !["1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10"].includes(m.version)
+      )
         throw Error("Lead schedules require format 1.4");
       validateLead(e, byId);
     }
     if (
       p.kind === "risk" &&
-      !["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(m.version)
+      !["1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10"].includes(
+        m.version,
+      )
     )
       throw Error("Risk register requires format 1.3");
     if (
@@ -270,9 +284,17 @@ export async function restore(file: File) {
       throw Error("Invalid audit programme link");
     if (p.kind === "evaluation") {
       if (
-        !["1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9"].includes(
-          m.version,
-        )
+        ![
+          "1.2",
+          "1.3",
+          "1.4",
+          "1.5",
+          "1.6",
+          "1.7",
+          "1.8",
+          "1.9",
+          "1.10",
+        ].includes(m.version)
       )
         throw Error("Sample evaluation requires format 1.2");
       await validateEvaluation(e, byId);
@@ -310,6 +332,7 @@ export async function restore(file: File) {
           "1.7",
           "1.8",
           "1.9",
+          "1.10",
         ].includes(m.version) ||
         ledger?.kind !== "ledger" ||
         !matchesLedger(p, ledger)

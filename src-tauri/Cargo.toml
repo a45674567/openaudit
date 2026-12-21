@@ -1,6 +1,6 @@
 [package]
 name="openaudit"
-version="0.12.1"
+version="0.13.0"
 edition="2021"
 description="Local evidence and engagement workbench"
 license="Apache-2.0"

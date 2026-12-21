@@ -1,3 +1,4 @@
+import { qualitySchema } from "./quality.ts";
 import { estimateSchema } from "./estimates.ts";
 import { reportSchema } from "./reporting.ts";
 import { closingSchema } from "./closing.ts";
@@ -61,6 +62,7 @@ export const eventSchema = z.object({
     registerSchema,
     closingSchema,
     reportSchema,
+    qualitySchema,
     estimateSchema,
     letterSchema,
     confirmationSchema,
@@ -228,6 +230,7 @@ export function versioned(kind: string) {
     "register",
     "closing",
     "report",
+    "quality",
     "estimate",
     "confirmation",
     "evaluation",

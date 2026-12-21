@@ -1433,3 +1433,112 @@ select[name="response"] {
     padding: 12px;
   }
 }
+.quality {
+  overflow-wrap: anywhere;
+}
+.quality .heading,
+.qActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.qActions {
+  margin-top: 14px;
+}
+.qSteps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.qSteps > div,
+.judgement {
+  background: var(--sub);
+  padding: 16px;
+  border-radius: 12px;
+}
+.qSteps svg {
+  color: var(--accent);
+  width: 21px;
+  height: 21px;
+}
+.qSteps small,
+.quality p small {
+  margin-bottom: 5px;
+  line-height: 1.5;
+}
+.quality label {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 16px;
+}
+.quality .check {
+  display: flex;
+  align-items: center;
+}
+.quality :is(input, select, textarea, .group) {
+  min-width: 0;
+  max-width: 100%;
+}
+.quality textarea {
+  margin: 0;
+}
+.quality .group {
+  margin-block: 6px 16px;
+}
+.quality form .heading {
+  min-height: 36px;
+}
+.quality .group h3 {
+  margin: 5px 0;
+}
+.quality details {
+  padding-inline: 2px;
+}
+.quality .judgement {
+  margin: 10px 0;
+}
+.quality summary {
+  line-height: 1.55;
+}
+.quality form {
+  margin-bottom: 22px;
+}
+@media (max-width: 640px) {
+  .qSteps {
+    grid-template-columns: 1fr;
+  }
+  .qSteps > div {
+    padding: 9px 12px;
+  }
+  .qSteps svg {
+    float: left;
+    margin: 8px 14px 8px 0;
+  }
+  .quality .group {
+    padding: 13px;
+  }
+}
+
+.quality .group p {
+  margin-block: 5px;
+}
+.quality .group > .heading {
+  min-height: 34px;
+}
+.quality .qSteps {
+  margin-bottom: 16px;
+}
+.quality .qActions:empty {
+  display: none;
+}
+.quality .qRecord {
+  padding-block: 13px;
+}
+.quality .qRecord[open] > summary {
+  font-weight: 600;
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+.quality .qRecord[open] p {
+  margin-block: 12px;
+}

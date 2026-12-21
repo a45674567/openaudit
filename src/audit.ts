@@ -1,3 +1,4 @@
+import { qualityState, validateQuality, qualityRecord } from "./quality.ts";
 import { estimateState, matchesEstimates } from "./estimates.ts";
 import { closingStatus } from "./closing.ts";
 import { confirmations } from "./confirmations.ts";
@@ -274,6 +275,17 @@ export function readiness(events: Event[]) {
     )
   )
     issues.push("Document rejected import rows in your quality assessment.");
+  const quality = qualityState(
+    events,
+    heads,
+    byId,
+    reporting.status === "Reviewed" ? reports[0] : undefined,
+    issues,
+  );
+  if (quality.blocked)
+    issues.push(
+      "Complete engagement quality review and partner clearance in Quality.",
+    );
   const basis = events
     .filter((e) => e.payload.kind !== "checkpoint")
     .map((e) => e.id)
@@ -288,6 +300,7 @@ export function readiness(events: Event[]) {
           e.payload.basis.every((v, i) => v === basis[i]),
       );
   return {
+    quality,
     estimates,
     reporting,
     closing,
@@ -310,4 +323,21 @@ export function readiness(events: Event[]) {
     signed,
     checkpoints,
   };
+}
+
+export function checkQuality(e: Event, byId: Map<string, Event>) {
+  validateQuality(e, byId);
+  const p = qualityRecord(e);
+  if (
+    p?.stage === "Clearance" ||
+    (p?.stage === "Review" && p.outcome === "Complete")
+  ) {
+    const a = readiness(p.basis.map((id) => byId.get(id)!));
+    if (a.quality.report?.id !== p.report || a.reporting.status !== "Reviewed")
+      throw Error(
+        "Reassess and review the report before completing quality review.",
+      );
+    if (p.stage === "Clearance" && a.issues.length)
+      throw Error("Resolve outstanding audit work before partner clearance.");
+  }
 }
