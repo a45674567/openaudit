@@ -20,7 +20,7 @@ jobs:
       - name: Check native SwiftUI and WebKit integration
         if: runner.os == 'macOS'
         run: |
-          xcrun swiftc -swift-version 5 -parse-as-library src-tauri/macos/AuditShell.swift test/MacShell.swift -o "$RUNNER_TEMP/check-shell"
+          xcrun --sdk macosx swiftc -target "$(uname -m)-apple-macosx12.0" -swift-version 5 -parse-as-library src-tauri/macos/AuditShell.swift test/MacShell.swift -o "$RUNNER_TEMP/check-shell"
           "$RUNNER_TEMP/check-shell"
       - uses: actions/setup-node@v6
         with:
