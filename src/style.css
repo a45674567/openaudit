@@ -1255,3 +1255,112 @@ select[name="response"] {
 .closing .projection .heading {
   margin-block: 6px;
 }
+.reporting {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.reporting .switchView {
+  flex-wrap: wrap;
+  margin-block: 18px;
+}
+.reporting .switchView button {
+  flex: 1;
+}
+.reporting .group {
+  margin-block: 14px;
+}
+.reporting .group h3 {
+  margin: 6px 0 12px;
+}
+.reporting label {
+  margin-block: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.reporting small {
+  display: block;
+  color: var(--dim);
+  line-height: 1.55;
+  font-weight: 400;
+}
+.reporting .heading {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.reporting .heading strong {
+  flex: 1;
+  min-width: 135px;
+}
+.reporting .check {
+  gap: 8px;
+}
+.reporting .mapping {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-block: 10px;
+  align-items: center;
+}
+.reporting table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 14px 0;
+}
+.reporting :is(th, td) {
+  text-align: right;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.reporting :is(th, td):first-child {
+  text-align: left;
+  width: 42%;
+}
+.reporting td input {
+  width: 100%;
+  text-align: right;
+}
+.reporting .gap {
+  color: light-dark(#ab3600, #ffb394);
+}
+.reporting .total {
+  font-weight: 650;
+  background: var(--sub);
+}
+.reporting .disclosure {
+  border-top: 1px solid var(--line);
+  padding: 15px 0 6px;
+}
+.reporting .disclosure textarea {
+  min-height: 60px;
+}
+.reporting .previewReport h2 {
+  font:
+    bold 1.6rem Georgia,
+    serif;
+}
+.reporting .previewReport h3 {
+  margin-top: 24px;
+}
+.reporting article + article {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 2px solid var(--line);
+}
+@media (max-width: 620px) {
+  .reporting .group,
+  .reporting .empty {
+    padding: 12px;
+  }
+  .reporting .mapping {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reporting td input {
+    padding: 6px;
+  }
+  .reporting :is(th, td):first-child {
+    width: 35%;
+  }
+}

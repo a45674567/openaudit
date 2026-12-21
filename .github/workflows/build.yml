@@ -80,7 +80,8 @@ jobs:
           python test/balance.py
           python test/sampling.py
           python test/risk.py
-          python test/leads.py
+          OPENAUDIT_TEST_REGISTER="$RUNNER_TEMP/register.audit" python test/leads.py
+          python test/reporting.py "$RUNNER_TEMP/register.audit"
           python test/confirmations.py
           python test/closing.py
           python test/replicas.py

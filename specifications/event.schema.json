@@ -733,6 +733,451 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "report"
+            },
+            "ready": {
+              "type": "boolean"
+            },
+            "lead": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "balance": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "register": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "closing": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "mapping": {
+              "maxItems": 10000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "caption": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "section": {
+                    "type": "string",
+                    "enum": [
+                      "Unassigned",
+                      "Cash",
+                      "Other current assets",
+                      "Non-current assets",
+                      "Current liabilities",
+                      "Non-current liabilities",
+                      "Equity",
+                      "Revenue",
+                      "Expenses",
+                      "Other comprehensive income"
+                    ]
+                  }
+                },
+                "required": [
+                  "caption",
+                  "section"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "current": {
+              "type": "object",
+              "properties": {
+                "operating": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "investing": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "financing": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "exchange": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "owners": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "operating",
+                "investing",
+                "financing",
+                "exchange",
+                "owners"
+              ],
+              "additionalProperties": false
+            },
+            "prior": {
+              "type": "object",
+              "properties": {
+                "operating": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "investing": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "financing": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "exchange": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "owners": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "openingCash": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "openingEquity": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "operating",
+                "investing",
+                "financing",
+                "exchange",
+                "owners",
+                "openingCash",
+                "openingEquity"
+              ],
+              "additionalProperties": false
+            },
+            "movementSource": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "cashExplanation": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "checks": {
+              "minItems": 8,
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "topic": {
+                    "type": "string",
+                    "enum": [
+                      "Reporting framework and accounting policies",
+                      "Comparatives and consistency",
+                      "Estimates and significant judgements",
+                      "Related parties",
+                      "Commitments and contingencies",
+                      "Going concern and liquidity",
+                      "Events after period end",
+                      "Other applicable disclosures"
+                    ]
+                  },
+                  "finding": {
+                    "type": "string",
+                    "enum": [
+                      "Pending",
+                      "Checked",
+                      "Deficiency",
+                      "Not applicable"
+                    ]
+                  },
+                  "reference": {
+                    "type": "string",
+                    "maxLength": 5000
+                  }
+                },
+                "required": [
+                  "topic",
+                  "finding",
+                  "reference"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "framework": {
+              "type": "string",
+              "maxLength": 240
+            },
+            "recipient": {
+              "type": "string",
+              "maxLength": 240
+            },
+            "periodEnd": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reportDate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "matter": {
+              "type": "string",
+              "enum": [
+                "Undecided",
+                "No material issue",
+                "Material misstatement",
+                "Evidence limitation",
+                "Multiple uncertainties"
+              ]
+            },
+            "pervasive": {
+              "type": "boolean"
+            },
+            "opinion": {
+              "type": "string",
+              "enum": [
+                "Undecided",
+                "Unmodified",
+                "Qualified",
+                "Adverse",
+                "Disclaimer"
+              ]
+            },
+            "rationale": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "basis": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "governance": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "independence": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "uncertainty": {
+              "type": "string",
+              "enum": [
+                "Not selected",
+                "Adequate",
+                "Inadequate"
+              ]
+            },
+            "uncertaintyNote": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "emphasis": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "emphasisRef": {
+              "type": "string",
+              "maxLength": 240
+            },
+            "other": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "eligibility": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "management": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "auditor": {
+              "type": "string",
+              "maxLength": 5000
+            }
+          },
+          "required": [
+            "kind",
+            "ready",
+            "lead",
+            "balance",
+            "register",
+            "closing",
+            "mapping",
+            "current",
+            "prior",
+            "movementSource",
+            "cashExplanation",
+            "checks",
+            "framework",
+            "recipient",
+            "periodEnd",
+            "reportDate",
+            "matter",
+            "pervasive",
+            "opinion",
+            "rationale",
+            "basis",
+            "governance",
+            "independence",
+            "uncertainty",
+            "uncertaintyNote",
+            "emphasis",
+            "emphasisRef",
+            "other",
+            "eligibility",
+            "management",
+            "auditor"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "letter"
             },
             "side": {

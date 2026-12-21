@@ -1,0 +1,50 @@
+import { topics, type Report } from "../src/reporting.ts";
+export function reportData(lead: string, balance: string): Report {
+  const zero = {
+    operating: "0",
+    investing: "0",
+    financing: "0",
+    exchange: "0",
+    owners: "0",
+  };
+  return {
+    kind: "report",
+    ready: true,
+    lead,
+    balance,
+    register: null,
+    closing: null,
+    mapping: [
+      { caption: "Equity", section: "Equity" },
+      { caption: "Cash", section: "Cash" },
+    ],
+    current: zero,
+    prior: { ...zero, openingCash: "100", openingEquity: "100" },
+    movementSource: "Cash ledger",
+    cashExplanation: "",
+    checks: topics.map((topic) => ({
+      topic,
+      finding: "Checked",
+      reference: "Note 1",
+    })),
+    recipient: "Members",
+    framework: "Illustrative framework",
+    periodEnd: "2026-06-30",
+    reportDate: "2026-09-10",
+    matter: "No material issue",
+    pervasive: false,
+    opinion: "Unmodified",
+    rationale: "No material errors",
+    basis: "Sufficient evidence",
+    governance: "Discussed with board",
+    independence: "Confirmed",
+    uncertainty: "Not selected",
+    uncertaintyNote: "",
+    emphasis: "",
+    emphasisRef: "",
+    other: "",
+    eligibility: "",
+    management: "Prepare accounts",
+    auditor: "Obtain assurance",
+  };
+}

@@ -210,6 +210,26 @@ with sync_playwright() as pw:
         b.get_by_text("Agreed revised assessment period",exact=True).wait_for(timeout=25000)
         assert b.locator(".closing .conflict").count()==0
         print("Independent first finalisation drafts reconciled across devices.")
+        for page,recipient in ((a,"Members"),(b,"Shareholders")):
+            page.context.set_offline(True)
+            page.get_by_role("button",name="Reporting",exact=True).click()
+            page.get_by_text("Start reporting",exact=True).click()
+            page.get_by_text("Opinion",exact=True).click()
+            page.locator("[name=recipient]").fill(recipient)
+            page.get_by_text("Save report draft",exact=True).click()
+            page.get_by_text("Revise report",exact=True).wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator(".reporting .conflict").wait_for(timeout=25000)
+            assert page.locator(".reporting article").count()==2
+        a.locator(".reporting article").filter(has_text="Shareholders").get_by_text("Use this report").click()
+        a.get_by_text("Opinion",exact=True).click()
+        a.locator("[name=recipient]").fill("Agreed addressee")
+        a.get_by_text("Save report draft",exact=True).click()
+        b.get_by_text("Agreed addressee",exact=False).wait_for(timeout=25000)
+        assert b.locator(".reporting .conflict").count()==0
+        print("Competing report drafts retained and reconciled.")
     finally:
         server.terminate()
         server.wait()

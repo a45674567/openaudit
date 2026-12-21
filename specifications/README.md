@@ -1,12 +1,12 @@
-# OpenAudit portable format 1.7
+# OpenAudit portable format 1.8
 
-Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6" or "1.7", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
+Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7" or "1.8", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
 
 See event.schema.json for payloads. Amounts are integer cents and batch totals decimal strings of cents. Region x, y, w, h are normalised to the rendered page, origin top left, pages start at one. Decision links point to document target IDs. Concurrent revisions are those whose event IDs are not listed as parents on later decisions for that target. A resolution lists all conflicting parents. Reviews point to specific event IDs. Neither timestamps nor array order resolve conflicts.
 
 The server accepts POST /api/sync with bearer authentication and JSON containing eng, cursor (initially zero) and events (up to 256). It returns events, cursor and more. Apply all events durably before advancing the cursor. Retry the same event ID after an interruption. Server change cursors are local to a database and excluded from portable files.
 
-Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6 and 1.7. Saving writes 1.7 for finalisation history, otherwise 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
+Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7 and 1.8. Saving writes 1.8 for reporting history, otherwise 1.7 for finalisation history, otherwise 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
 
 ## Version 1.x indexes
 
@@ -35,9 +35,20 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | sample | sampling/index.json |
 | evaluation (1.2) | sampling/evaluations.json |
 | closing (1.7) | reporting/finalisation.json |
+| report (1.8) | reporting/drafts.json |
 | checkpoint | reporting/assessments.json |
 
 Use `python specifications/portable.py --write example.audit` to create a minimal example. Run `python specifications/portable.py engagement.audit --write migrated.audit` to verify hashes and rewrite an archive without Node or OpenAudit. The Python implementation performs structural checks. Run `node validate.mjs migrated.audit` for schema and reference checks. The ZIP writer is limited to 200 MB total, 20 MB per embedded document or ledger. This profile does not target large ZIP64 archives.
+
+## Comparative statements and reports in 1.8
+
+One versioned `report` stream combines caption classifications, supplemental cash and equity movements, disclosure checks and proposed report wording. The target is the engagement UUID with its first hexadecimal digit XOR 4, rendered in lower case. Preserve all remaining characters. This distinguishes the stream from finalisation and allows independent first drafts to converge. Competing heads require a new revision referencing every conflicting parent.
+
+A submitted report pins `lead` and `balance` event IDs. The lead must be submitted, active and tied to that balance. Map every caption exactly once using the same classification for both periods. Optional `register` and `closing` IDs pin submitted revisions. The application checks current reviews and requires reassessment if a started register, finalisation or selected schedule no longer matches. A submitted report requires an independent review of the exact revision to pass the completion check.
+
+Amounts are signed integer-cent strings up to 38 digits. Null values are incomplete draft inputs. Apply corrected journal lines to current figures only, using the selected balance ID. Aggregate by caption. Keep asset and expense signs and reverse signs for credit-positive sections. Profit equals revenue less expenses. Add other comprehensive income and carry the resulting total to pre-closing equity. In each period, assets must equal liabilities plus closing equity. Opening equity plus comprehensive income and net owner transactions must equal closing equity. Opening cash plus operating, investing, financing and exchange movements must equal closing cash. Current openings are the corresponding comparative closings. A difference between linked forecast opening cash and adjusted closing cash requires an explanation.
+
+The eight disclosure topics use schema order and require documented findings. The reporter selects a principal matter, extent where relevant, proposed opinion and wording. Dates agree with linked finalisation. The application checks the opinion against the selected matter and evaluates any material uncertainty section separately. HTML and workbook drafts are derived outputs and cannot serve as signed reports. The Python tool verifies the archive structure and links. Use the Node validator to apply the full semantic checks.
 
 ## Finalisation in 1.7
 

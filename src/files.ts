@@ -1,3 +1,10 @@
+import {
+  reportSections,
+  reportSources,
+  mappedFigures,
+  forecastGap,
+  statements,
+} from "./reporting";
 import { forecast, timing, horizonWarning } from "./closing";
 import { exposureOf } from "./misstatements";
 import { summarise } from "./leads";
@@ -171,6 +178,136 @@ export async function workbook(events: Event[]) {
       : v > 999999999999999n || v < -999999999999999n
         ? decimal(v)
         : Number(v) / 100;
+  if (audit.reporting.group.length) {
+    const summary = tab("Reporting", ["Revision", "Field", "Value"]);
+    const table = tab("Financial statements", [
+      "Revision",
+      "Statement",
+      "Caption",
+      "Current AUD",
+      "Prior AUD",
+      "Total",
+    ]);
+    const map = tab("Statement mapping", [
+      "Revision",
+      "Lead caption",
+      "Section",
+      "Adjusted AUD",
+      "Prior AUD",
+      "Journal impact AUD",
+    ]);
+    const checks = tab("Disclosure checks", [
+      "Revision",
+      "Topic",
+      "Finding",
+      "Reference or explanation",
+    ]);
+    const draft = tab("Draft report", [
+      "Revision",
+      "Section",
+      "Synthetic draft only · Unsigned · Do not issue",
+    ]);
+    const byId = new Map(events.map((e) => [e.id, e]));
+    const root = events.find((e) => e.payload.kind === "eng")?.payload;
+    overview.addRow(["Reporting", audit.reporting.status]);
+    for (const e of audit.reporting.group) {
+      const p = e.payload;
+      if (p.kind !== "report") continue;
+      const status = audit.reporting.status;
+      const fields = [
+        ["Status", status],
+        ["Preparer", e.by],
+        ["Prepared", e.at],
+        ["Lead schedule revision", p.lead],
+        ["Trial balance revision", p.balance],
+        ["Register revision", p.register],
+        ["Finalisation revision", p.closing],
+        ["Framework", p.framework],
+        ["Addressee", p.recipient],
+        ["Period end", p.periodEnd],
+        ["Proposed date", p.reportDate],
+        ["Movement source", p.movementSource],
+        ["Forecast difference explanation", p.cashExplanation],
+        ["Matter", p.matter],
+        ["Pervasive", p.pervasive],
+        ["Proposed opinion", p.opinion],
+        ["Rationale", p.rationale],
+        ["Governance", p.governance],
+        ["ASA 706 assessment", p.eligibility],
+        ["Uncertainty disclosure", p.uncertainty],
+        ["Uncertainty reference", p.uncertaintyNote],
+      ];
+      for (const v of events)
+        if (v.payload.kind === "review" && v.payload.revision === e.id)
+          fields.push(
+            ["Reviewed by", v.by],
+            ["Reviewed", v.at],
+            ["Review scope", v.payload.text],
+          );
+      for (const row of fields) summary.addRow([e.id, ...row]);
+      for (const c of p.checks)
+        checks.addRow([e.id, c.topic, c.finding, c.reference]);
+      const src = reportSources(p, byId);
+      if (!src || status === "Conflict" || status === "Reassess") continue;
+      const figures = mappedFigures(p, src);
+      if (map.rowCount + figures.length > 1048576)
+        throw Error("Too many statement captions for Excel.");
+      for (const f of figures)
+        map.addRow([
+          e.id,
+          f.caption,
+          f.section,
+          excel(f.current),
+          excel(f.prior),
+          excel(f.change),
+        ]);
+      if (p.mapping.some((v) => v.section === "Unassigned")) continue;
+      summary.addRow([
+        e.id,
+        "Forecast opening less closing cash AUD",
+        excel(forecastGap(src, figures)),
+      ]);
+      const { lines, checks: ties } = statements(p, figures);
+      for (const l of lines)
+        table.addRow([
+          e.id,
+          l.statement,
+          l.label,
+          excel(l.current),
+          excel(l.prior),
+          l.total,
+        ]);
+      for (const t of ties)
+        table.addRow([
+          e.id,
+          "Reconciliation differences",
+          t.label,
+          excel(t.current),
+          excel(t.prior),
+        ]);
+      if (p.ready && root?.kind === "eng") {
+        draft.addRow([
+          e.id,
+          "Draft · " + status,
+          root.name + " · " + p.reportDate,
+        ]);
+        draft.addRow([e.id, "To", p.recipient]);
+        for (const [k, v] of reportSections(p, root.name))
+          draft.addRow([e.id, k, v]);
+      }
+    }
+    for (const t of [map, table])
+      for (const col of t === map ? [4, 5, 6] : [4, 5])
+        t.getColumn(col).numFmt = "#,##0.00";
+    for (const t of [summary, checks, draft]) {
+      t.getColumn(2).width = 38;
+      t.getColumn(t.columnCount).width = 72;
+      t.getColumn(t.columnCount).alignment = {
+        wrapText: true,
+        vertical: "top",
+      };
+    }
+  }
   if (audit.closing.group.length) {
     const assessment = tab("Finalisation", ["Revision", "Field", "Value"]);
     const cash = tab("Cash forecast", [

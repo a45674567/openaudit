@@ -654,6 +654,7 @@ export function Completion({ events, append }: Props) {
     balances,
     leads,
     misstatements,
+    reporting,
     closing,
     requests,
     evaluations,
@@ -666,6 +667,24 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {!!reporting.group.length && (
+        <section className="group">
+          <h3>Reporting · {reporting.status}</h3>
+          {reporting.group.map(
+            (e) =>
+              e.payload.kind === "report" && (
+                <p key={e.id}>
+                  Draft opinion · {e.payload.opinion} ·{" "}
+                  {
+                    e.payload.checks.filter((c) => c.finding === "Deficiency")
+                      .length
+                  }{" "}
+                  disclosure deficiencies
+                </p>
+              ),
+          )}
+        </section>
+      )}
       {!!closing.group.length && (
         <section className="group">
           <h3>Finalisation · {closing.status}</h3>

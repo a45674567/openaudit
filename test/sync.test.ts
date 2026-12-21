@@ -1,3 +1,5 @@
+import { reportData } from "./report-fixture.ts";
+import { reportTarget } from "../src/reporting.ts";
 import { assessment } from "./closing-fixture.ts";
 import { closingTarget } from "../src/closing.ts";
 import { caseFixture } from "./confirmation-fixture.ts";
@@ -358,6 +360,40 @@ test(
         403,
       );
       assert.equal((await send(0, [fixture.review(finalisation)])).status, 200);
+      const draft = {
+        ...reportData(schedule.id, comparison.id),
+        register: reg.id,
+        closing: finalisation.id,
+        uncertainty: "Adequate" as const,
+        uncertaintyNote: "Note 3",
+        cashExplanation: "Documented difference",
+      };
+      draft.current = { ...draft.current, financing: "50", owners: "50" };
+      const report = event(eng, draft, reportTarget(eng), [], "Alice");
+      assert.equal((await send(0, [report])).status, 403);
+      for (const patch of [
+        { lead: ev.id },
+        { balance: other },
+        { register: other },
+        { closing: other },
+        { uncertainty: "Not selected" },
+        { mapping: draft.mapping.slice(1) },
+        { current: { ...draft.current, financing: "51" } },
+        { basis: "" },
+      ])
+        assert.equal(
+          (await send(1, [{ ...report, payload: { ...draft, ...patch } }]))
+            .status,
+          400,
+        );
+      assert.equal((await send(1, [{ ...report, target: eng }])).status, 400);
+      assert.equal((await send(1, [report])).status, 200);
+      assert.equal((await send(1, [fixture.review(report)])).status, 403);
+      assert.equal(
+        (await send(0, [fixture.review(report, "Alice")])).status,
+        403,
+      );
+      assert.equal((await send(0, [fixture.review(report)])).status, 200);
     } finally {
       proc.kill();
     }

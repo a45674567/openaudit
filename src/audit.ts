@@ -186,6 +186,30 @@ export function readiness(events: Event[]) {
     totals,
     adjustedBalances,
   };
+  const reports = groups.find((g) => g[0].payload.kind === "report") ?? [];
+  function reportStatus() {
+    if (!reports.length) return "Not started";
+    if (reports.length !== 1) return "Conflict";
+    const e = reports[0],
+      p = e.payload;
+    if (p.kind !== "report" || !p.ready) return "Draft";
+    if (
+      !leads.some((l) => l.status === "Reviewed" && l.group[0].id === p.lead) ||
+      (register.length
+        ? status !== "Reviewed" || register[0].id !== p.register
+        : !!p.register) ||
+      (closing.group.length
+        ? closing.status !== "Reviewed" || closing.group[0].id !== p.closing
+        : !!p.closing)
+    )
+      return "Reassess";
+    return approved.has(e.id) ? "Reviewed" : "Awaiting review";
+  }
+  const reporting = { group: reports, status: reportStatus() };
+  if (reports.length && reporting.status !== "Reviewed")
+    issues.push(
+      "Reconcile and independently review the financial statements and draft auditor’s report.",
+    );
   const risks = programme(groups, papers, invalid, approved);
   if (risks.some((r) => !["Reviewed", "Retired"].includes(r.status)))
     issues.push(
@@ -253,6 +277,7 @@ export function readiness(events: Event[]) {
           e.payload.basis.every((v, i) => v === basis[i]),
       );
   return {
+    reporting,
     closing,
     requests,
     misstatements,

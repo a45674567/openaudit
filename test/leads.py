@@ -2,6 +2,7 @@
 from io import BytesIO
 import csv
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -218,6 +219,8 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert book["Adjusted lead schedules"]["H2"].value == 832.85
         assert book["Lead schedules"]["I2"].value == 845.10
     package = export("Portable audit file", "register.audit")
+    if os.environ.get("OPENAUDIT_TEST_REGISTER"):
+        shutil.copy(package, os.environ["OPENAUDIT_TEST_REGISTER"])
     with ZipFile(package) as archive:
         assert json.loads(archive.read("manifest.json"))["version"] == "1.5"
     copy = Path(tmp)/"register-copy.audit"
