@@ -1,3 +1,4 @@
+import { validateLead } from "./src/leads.ts";
 import { matchesRisk } from "./src/risk.ts";
 import { validateEvaluation } from "./src/sampling.ts";
 import { matchesLedger } from "./src/balance.ts";
@@ -15,7 +16,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.6.0");
+  console.log("OpenAudit 0.7.0");
   process.exit();
 }
 import { authorize, storage } from "./access.mjs";
@@ -138,16 +139,19 @@ createServer(async (req, res) => {
   () => console.log("OpenAudit server ready"),
 );
 
-// Fetch only the referenced population and decisions, in bounded SQL batches.
-async function checkEvaluation(e) {
+// Read referenced events in bounded batches within the active engagement.
+async function checkReferences(e) {
   const p = e.payload;
-  const ids = [
-    ...new Set([
-      e.target,
-      ...p.members,
-      ...p.tests.flatMap((t) => (t.revision ? [t.revision] : [])),
-    ]),
-  ];
+  const ids =
+    p.kind === "lead"
+      ? [...new Set([p.balance, p.ledger, ...p.notes.flatMap((n) => n.papers)])]
+      : [
+          ...new Set([
+            e.target,
+            ...p.members,
+            ...p.tests.flatMap((t) => (t.revision ? [t.revision] : [])),
+          ]),
+        ];
   const byId = new Map();
   for (let offset = 0; offset < ids.length; offset += 256) {
     const slice = ids.slice(offset, offset + 256);
@@ -164,7 +168,8 @@ async function checkEvaluation(e) {
         JSON.parse(decrypt(row.event, e.eng + row.id + row.actor)),
       );
   }
-  await validateEvaluation(e, byId);
+  if (p.kind === "lead") validateLead(e, byId);
+  else await validateEvaluation(e, byId);
 }
 
 async function dispatch(url, user, body) {
@@ -213,7 +218,7 @@ async function dispatch(url, user, body) {
       if (!assessment || !matchesRisk(p, JSON.parse(assessment.event)))
         return reply(400);
     }
-    if (p.kind === "evaluation") await checkEvaluation(e);
+    if (p.kind === "evaluation" || p.kind === "lead") await checkReferences(e);
     if (p.kind === "balance") {
       const saved = await get(e.target, eng);
       const ledger = saved && JSON.parse(saved.event).payload;
@@ -226,7 +231,9 @@ async function dispatch(url, user, body) {
       const decision = JSON.parse(record.event);
       if (
         decision.target !== e.target ||
-        ((["balance", "evaluation", "risk"].includes(decision.payload.kind) ||
+        ((["balance", "evaluation", "lead", "risk"].includes(
+          decision.payload.kind,
+        ) ||
           decision.payload.response) &&
           (!p.text.trim() || e.by === decision.by)) ||
         ![
@@ -236,6 +243,7 @@ async function dispatch(url, user, body) {
           "balance",
           "evaluation",
           "risk",
+          "lead",
         ].includes(decision.payload.kind) ||
         decision.payload.ready === false
       )

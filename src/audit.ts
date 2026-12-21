@@ -1,3 +1,4 @@
+import { leadStatus } from "./leads.ts";
 import { matchesRisk, programme } from "./risk.ts";
 import { current, type Event } from "./core.ts";
 export { draw } from "./sampling.ts";
@@ -83,6 +84,16 @@ export function readiness(events: Event[]) {
         (state(r.id).decision?.status !== "Matched" && !addressed.has(r.id))),
   ).length;
   const issues: string[] = [];
+  const leads = groups
+    .filter((g) => g[0].payload.kind === "lead")
+    .map((group) => ({
+      group,
+      status: leadStatus(group, byId, heads, approved, invalid),
+    }));
+  if (leads.some((l) => !["Reviewed", "Retired"].includes(l.status)))
+    issues.push(
+      "Resolve and review lead schedules and their supporting records.",
+    );
   const risks = programme(groups, papers, invalid, approved);
   if (risks.some((r) => !["Reviewed", "Retired"].includes(r.status)))
     issues.push(
@@ -150,6 +161,7 @@ export function readiness(events: Event[]) {
           e.payload.basis.every((v, i) => v === basis[i]),
       );
   return {
+    leads,
     risks,
     evaluations,
     samplingScope,

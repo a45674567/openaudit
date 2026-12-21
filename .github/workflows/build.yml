@@ -80,4 +80,5 @@ jobs:
           python test/balance.py
           python test/sampling.py
           python test/risk.py
+          python test/leads.py
           python test/replicas.py

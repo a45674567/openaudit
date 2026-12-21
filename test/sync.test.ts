@@ -203,6 +203,42 @@ test(
       assert.equal((await send(1, [invalid])).status, 400);
       assert.equal((await send(1, [fixture.paper])).status, 200);
       assert.equal((await send(0, [linkedApproval])).status, 200);
+      const lead = {
+        kind: "lead" as const,
+        ledger: ledger.id,
+        balance: comparison.id,
+        source: "Prior",
+        threshold: "100",
+        ready: true,
+        retirement: "",
+        conclusion: "Checked",
+        lines: [
+          { account: "A", caption: "Cash", prior: "100" },
+          { account: "B", caption: "Equity", prior: "-100" },
+        ],
+        notes: [
+          { caption: "Cash", papers: [fixture.paper.id], explanation: "" },
+        ],
+      };
+      const schedule = event(eng, lead, ledger.target, [], "Alice");
+      for (const patch of [
+        { balance: d.id },
+        { ledger: other },
+        { lines: lead.lines.slice(1) },
+        { notes: [{ ...lead.notes[0], papers: [fixture.risk.id] }] },
+      ])
+        assert.equal(
+          (await send(1, [{ ...schedule, payload: { ...lead, ...patch } }]))
+            .status,
+          400,
+        );
+      assert.equal((await send(0, [schedule])).status, 403);
+      assert.equal((await send(1, [schedule])).status, 200);
+      assert.equal(
+        (await send(0, [fixture.review(schedule, "Alice")])).status,
+        403,
+      );
+      assert.equal((await send(0, [fixture.review(schedule)])).status, 200);
     } finally {
       proc.kill();
     }

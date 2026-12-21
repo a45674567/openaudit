@@ -1,3 +1,5 @@
+import { Leads } from "./leads-ui";
+import { FileSpreadsheet } from "lucide-react";
 import { Risks } from "./risk-ui";
 import type { PaperStart } from "./risk";
 import { Research } from "./research";
@@ -90,6 +92,7 @@ const nav = [
   ["Exceptions", TriangleAlert],
   ["Reviews", ClipboardCheck],
   ["Analytics", ChartNoAxesCombined],
+  ["Lead schedules", FileSpreadsheet],
   ["Sampling", ListChecks],
   ["Research", Search],
   ["Planning", BookOpen],
@@ -618,6 +621,17 @@ function App() {
                 <Research key={eng} docs={docs} />
               ) : view === "Requests" ? (
                 <Requests key={eng} c={connect(eng)} events={ev} eng={eng} />
+              ) : view === "Lead schedules" ? (
+                <Leads
+                  key={eng}
+                  {...context}
+                  canPrepare={grant?.role !== "reviewer"}
+                  analytics={() => go("Analytics")}
+                  openPaper={(target) => {
+                    go("Workpapers");
+                    setPaperStart({ target });
+                  }}
+                />
               ) : view === "Sampling" ? (
                 <Sampling key={eng} {...context} />
               ) : view === "Workpapers" ? (
@@ -999,7 +1013,7 @@ function App() {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.6 · Evaluation build for synthetic data. This name
+                  OpenAudit 0.7 · Evaluation build for synthetic data. This name
                   is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

@@ -151,6 +151,133 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "lead"
+            },
+            "ledger": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "balance": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "threshold": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[1-9]\\d{0,37}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "source": {
+              "type": "string",
+              "maxLength": 512
+            },
+            "lines": {
+              "minItems": 1,
+              "maxItems": 10000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "account": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "caption": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "prior": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^(0|-?[1-9]\\d{0,37})$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "account",
+                  "caption",
+                  "prior"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "notes": {
+              "maxItems": 10000,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "caption": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "explanation": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "papers": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "caption",
+                  "explanation",
+                  "papers"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "conclusion": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "ready": {
+              "type": "boolean"
+            },
+            "retirement": {
+              "type": "string",
+              "maxLength": 10000
+            }
+          },
+          "required": [
+            "kind",
+            "ledger",
+            "balance",
+            "threshold",
+            "source",
+            "lines",
+            "notes",
+            "conclusion",
+            "ready",
+            "retirement"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "risk"
             },
             "area": {

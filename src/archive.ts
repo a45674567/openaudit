@@ -1,3 +1,4 @@
+import { validateLead } from "./leads.ts";
 import { matchesRisk } from "./risk.ts";
 import { validateEvaluation } from "./sampling.ts";
 import { matchesLedger } from "./balance.ts";
@@ -35,13 +36,15 @@ export async function snapshot(events: Event[]) {
     "manifest.json",
     JSON.stringify(
       {
-        version: events.some((e) => e.payload.kind === "risk")
-          ? "1.3"
-          : events.some((e) => e.payload.kind === "evaluation")
-            ? "1.2"
-            : events.some((e) => e.payload.kind === "balance")
-              ? "1.1"
-              : "1.0",
+        version: events.some((e) => e.payload.kind === "lead")
+          ? "1.4"
+          : events.some((e) => e.payload.kind === "risk")
+            ? "1.3"
+            : events.some((e) => e.payload.kind === "evaluation")
+              ? "1.2"
+              : events.some((e) => e.payload.kind === "balance")
+                ? "1.1"
+                : "1.0",
         engagement: events[0].eng,
         files: paths,
       },
@@ -73,7 +76,7 @@ export async function restore(file: File) {
       throw Error("Invalid archive entry");
   }
   const m = JSON.parse(await zip.file("manifest.json")!.async("text"));
-  if (!["0.1", "0.2", "1.0", "1.1", "1.2", "1.3"].includes(m.version))
+  if (!["0.1", "0.2", "1.0", "1.1", "1.2", "1.3", "1.4"].includes(m.version))
     throw Error("Unsupported format");
   manifest.parse(m);
   const get = async (path: string) => {
@@ -87,7 +90,7 @@ export async function restore(file: File) {
     .split("\n")
     .map((s) => eventSchema.parse(JSON.parse(s)));
   checkRevisions(events);
-  const index = ["1.0", "1.1", "1.2", "1.3"].includes(m.version)
+  const index = ["1.0", "1.1", "1.2", "1.3", "1.4"].includes(m.version)
     ? indexes(events)
     : new Map<string, string[]>();
   for (const [path, expected] of index) {
@@ -138,6 +141,7 @@ export async function restore(file: File) {
           "balance",
           "evaluation",
           "risk",
+          "lead",
         ].includes(byId.get(p.revision)?.payload.kind || "")) ||
       (p.kind === "resolution" &&
         !["ledger", "batch"].includes(
@@ -163,7 +167,11 @@ export async function restore(file: File) {
       (p.kind === "review" && targets.get(p.revision) !== e.target)
     )
       throw Error("Broken reference");
-    if (p.kind === "risk" && m.version !== "1.3")
+    if (p.kind === "lead") {
+      if (m.version !== "1.4") throw Error("Lead schedules require format 1.4");
+      validateLead(e, byId);
+    }
+    if (p.kind === "risk" && !["1.3", "1.4"].includes(m.version))
       throw Error("Risk register requires format 1.3");
     if (
       p.kind === "paper" &&
@@ -172,18 +180,19 @@ export async function restore(file: File) {
     )
       throw Error("Invalid audit programme link");
     if (p.kind === "evaluation") {
-      if (!["1.2", "1.3"].includes(m.version))
+      if (!["1.2", "1.3", "1.4"].includes(m.version))
         throw Error("Sample evaluation requires format 1.2");
       await validateEvaluation(e, byId);
     }
     if (p.kind === "review") {
       const original = byId.get(p.revision);
       if (
-        (original?.payload.kind === "risk" ||
+        (original?.payload.kind === "lead" ||
+          original?.payload.kind === "risk" ||
           (original?.payload.kind === "paper" && original.payload.response)) &&
         (!original.payload.ready || !p.text.trim() || original.by === e.by)
       )
-        throw Error("Invalid risk or programme review");
+        throw Error("Invalid risk, programme or lead schedule review");
       if (
         original?.payload.kind === "evaluation" &&
         (!original.payload.ready || !p.text.trim() || e.by === original.by)
@@ -193,7 +202,7 @@ export async function restore(file: File) {
     if (p.kind === "balance") {
       const ledger = byId.get(e.target)?.payload;
       if (
-        !["1.1", "1.2", "1.3"].includes(m.version) ||
+        !["1.1", "1.2", "1.3", "1.4"].includes(m.version) ||
         ledger?.kind !== "ledger" ||
         !matchesLedger(p, ledger)
       )

@@ -641,6 +641,7 @@ export function Completion({ events, append }: Props) {
     net,
     exposure,
     balances,
+    leads,
     evaluations,
     risks,
     samplingScope,
@@ -651,6 +652,21 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {leads.length > 0 && (
+        <section className="group">
+          <h3>Lead schedules</h3>
+          {leads.map(({ group, status }) => {
+            const p = group[0].payload;
+            if (p.kind !== "lead") return null;
+            const ledger = events.find((e) => e.id === p.ledger)?.payload;
+            return (
+              <p key={group[0].id}>
+                {ledger?.kind === "ledger" && ledger.source} · {status}
+              </p>
+            );
+          })}
+        </section>
+      )}
       {risks.length > 0 && (
         <section className="group">
           <h3>Risk and assertion coverage</h3>

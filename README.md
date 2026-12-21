@@ -1,10 +1,10 @@
-# OpenAudit 0.6 · Evidence Workbench
+# OpenAudit 0.7 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. It uses GNOME-inspired controls in React and a Tauri desktop shell. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.6 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.7 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -33,6 +33,7 @@ For desktop builds install the [Tauri prerequisites](https://v2.tauri.app/start/
 - **Workpapers** offers procedure starters with Australian standard references. Document the risk, assertion, planned work, findings, differences and conclusion. Attach the decisions actually tested. Submit, then have a separate reviewer document the extent of review. Changes to linked decisions invalidate the current assessment. Old revisions remain in Activity.
 - **Sampling** draws from accepted transaction rows, separate from general ledger files. It supports random and systematic selection, stratification by absolute amount at AUD 1,000 and monetary unit selection on positive values. Each selection saves the population fingerprint, seed and ordered references. Use Verify selection to check reproducibility. Monetary selections can repeat. Confirm the sampling approach and sample size independently.
 - **Analytics** runs DuckDB locally on a ledger CSV with the headers in the ledger example below. It retains the input fields as Parquet, reports rejects, account movements, monthly totals, journal imbalances and flags, and exports complete tables. Reopen saved import results to rerun the tests. Keep the original CSV independently. Limits are 150 MB CSV, 20 MB compressed source Parquet and available WebView memory. Use the Python tool for large jobs.
+- **Lead schedules** maps trial balance accounts to financial statement captions and compares closing amounts with separate prior-year figures. See [Prepare lead schedules](#prepare-lead-schedules).
 - **Completion** lists unresolved issues and allows documenting reconciliation work. It records the overall conclusion, quality assessment and proposed reporting position against the current engagement revision. Changes supersede the assessment. It does not issue an opinion or lock the engagement.
 - **Research** searches PDFs locally. Search results link to the original page. For an optional draft response, use a local-only Ollama service with an installed model and an allowed app origin. Only clicking Ask local model sends excerpts and a question to the local service. Treat responses as unverified, including the numbered citations. Do not use a cloud-backed model.
 
@@ -83,7 +84,17 @@ account,opening,closing
 
 The difference is closing less opening less debits plus credits. The calculation uses integer cents. A ledger account absent from the trial balance is always an exception. A trial balance account without postings is flagged if its balance changed. Approval documents the review and cannot establish population completeness. Retain the original files separately. OpenAudit stores normalised trial balances and the source fingerprint. It does not embed the original trial balance workbook.
 
-**Upgrade firm servers and all replicas to 0.6 before sharing risk registers.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Engagements containing risk history export as portable format 1.3. Other engagements use 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
+## Prepare lead schedules
+
+1. In **Analytics**, import [ledger.csv](examples/ledger.csv) and submit a reconciliation using [trial-balance.csv](examples/trial-balance.csv). Have a separate reviewer check the reconciliation. You can start mapping while the review is pending.
+2. Choose **Lead schedules → Map accounts**. Enter a caption and signed comparative amount for each account or load [captions.csv](examples/captions.csv). A CSV or the first Excel worksheet must contain exactly `account`, `caption` and `prior`. Use text for codes with leading zeros. Use negative credits, explicit zeroes for new accounts and at most two decimal places. Include closed accounts in the current trial balance with a closing value of zero where appropriate. Resolve changes to the chart of accounts independently before import. The tool supports one caption per account and groups exact caption names.
+3. Identify the comparative source. Keep the original file separately. Check comparatives against the prior statements, including any restatements. Opening balances can differ from comparative values. Set an investigation threshold in AUD for this schedule. Choose it independently of engagement materiality. Both current and prior amounts must each net to zero for submission.
+4. Choose **Review movements**. Expand a caption to see its accounts. With the example files, a $45.10 threshold flags the cash increase from $800.00 to $845.10. Explain each flagged caption, including offsetting account movements. Select relevant submitted workpapers to link their assertions and risks. Document the conclusion and submit the schedule for independent review.
+5. Review the source comparison, linked papers and associated risk assessments before approving the schedule. If a reference changes, **Revise schedules** carries forward matching codes. Verify all amounts and replace outdated links before resubmitting. Compare concurrent offline revisions and use one as the basis for reconciliation. Retirement requires a reason and a separate reviewer.
+
+Each reconciled ledger supports one optional set of schedules. Once started, it needs review or reviewed retirement for completion. The Excel pack includes **Lead schedules**, **Caption mapping** and **Schedule links**. Check the status column before relying on a figure. Draft, conflicting and outdated versions remain visible for investigation. Percentages use the absolute prior amount as denominator. An undefined comparison appears as a dash in the app and a blank in Excel. No financial statements or opinions are issued.
+
+**Upgrade firm servers and all replicas to 0.7 before sharing lead schedules.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Engagements containing schedule history export as portable format 1.4. Other engagements use 1.3 for risk history, 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
 
 ## Firm server evaluation
 
@@ -102,7 +113,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.6 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.7 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -120,6 +131,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
+- Run `python test/leads.py` with the built server running to check offline mapping, movement flags, review, Excel and portable exports and changed links. The two-replica test also covers concurrent schedule drafts.
 - Run `python test/risk.py` against the production build for offline risk assessment, linked workpapers, review, Excel export, portable restore and reassessment. Run `python test/replicas.py` to exercise concurrent offline risk edits and reconciliation across two browsers.
 - Run `python test/projections.py` to compare 128 projections against independent rational arithmetic. Run `python test/sampling.py` against the built server to check draft, review, export, restore and retirement.
 - Run `python test/balance.py` against the production build for offline reconciliation, review, Excel export and the Python-to-Node format round trip. The two-replica check also covers concurrent trial balances.

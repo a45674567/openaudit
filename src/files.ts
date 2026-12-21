@@ -1,3 +1,4 @@
+import { summarise } from "./leads";
 import { project, hits } from "./sampling";
 import { compare } from "./balance";
 import { readiness, levels } from "./audit";
@@ -162,6 +163,156 @@ export async function workbook(events: Event[]) {
     ]),
     imports = tab("Reconciliation", ["Source", "Rows", "AUD", "Rejected"]);
   const audit = readiness(events);
+  const excel = (v: bigint | null) =>
+    v === null
+      ? null
+      : v > 999999999999999n || v < -999999999999999n
+        ? decimal(v)
+        : Number(v) / 100;
+  if (audit.leads.length) {
+    const percentage = (bp: bigint | null) =>
+      bp === null
+        ? null
+        : bp > 999999999999999n || bp < -999999999999999n
+          ? decimal(bp) + "%"
+          : Number(bp) / 10000;
+    const summary = tab("Lead schedules", [
+      "Revision",
+      "Ledger",
+      "Trial balance revision",
+      "Status",
+      "Comparative source",
+      "Threshold AUD",
+      "Caption",
+      "Accounts",
+      "Current AUD",
+      "Prior AUD",
+      "Movement AUD",
+      "Change %",
+      "Investigate",
+      "Explanation",
+      "Conclusion",
+      "Prepared by",
+      "Reviewer",
+      "Review date",
+      "Retirement",
+      "Current net AUD",
+      "Prior net AUD",
+      "Incomplete accounts",
+    ]);
+    const accounts = tab("Caption mapping", [
+      "Revision",
+      "Account",
+      "Caption",
+      "Current AUD",
+      "Prior AUD",
+      "Movement AUD",
+      "Change %",
+      "Investigate",
+    ]);
+    const links = tab("Schedule links", [
+      "Revision",
+      "Caption",
+      "Workpaper ID",
+      "Workpaper revision",
+      "Title",
+      "Assertion",
+      "Risk",
+      "Risk revision",
+      "Procedure ID",
+    ]);
+    const byId = new Map(events.map((e) => [e.id, e]));
+    const reviewsById = new Map(
+      events.flatMap((e) =>
+        e.payload.kind === "review" ? [[e.payload.revision, e] as const] : [],
+      ),
+    );
+    for (const { group, status } of audit.leads)
+      for (const e of group) {
+        const p = e.payload;
+        if (p.kind !== "lead") continue;
+        const source = byId.get(p.balance)?.payload,
+          ledger = byId.get(p.ledger)?.payload;
+        if (source?.kind !== "balance" || ledger?.kind !== "ledger")
+          throw Error(
+            "Missing schedule source. Complete sync before exporting.",
+          );
+        const report = summarise(p, source.trial),
+          reviewer = reviewsById.get(e.id);
+        for (const c of report.captions) {
+          if (
+            summary.rowCount >= 1048576 ||
+            accounts.rowCount + c.lines.length > 1048576 ||
+            links.rowCount + c.papers.length > 1048576
+          )
+            throw Error("Too many schedule rows for Excel.");
+          summary.addRow([
+            e.id,
+            ledger.source,
+            p.balance,
+            status,
+            p.source,
+            excel(p.threshold === null ? null : BigInt(p.threshold)),
+            c.caption,
+            c.lines.length,
+            excel(c.current),
+            excel(c.prior),
+            excel(c.delta),
+            percentage(c.bp),
+            c.investigate ? "Yes" : "No",
+            c.explanation,
+            p.conclusion,
+            e.by,
+            reviewer?.by,
+            reviewer?.at,
+            p.retirement,
+            excel(report.controls.current),
+            excel(report.controls.prior),
+            report.gaps,
+          ]);
+          for (const r of c.lines)
+            accounts.addRow([
+              e.id,
+              r.account,
+              c.caption,
+              excel(r.current),
+              excel(r.prior),
+              excel(r.delta),
+              percentage(r.bp),
+              r.flagged ? "Yes" : "No",
+            ]);
+          for (const id of c.papers) {
+            const paper = byId.get(id),
+              work = paper?.payload;
+            if (work?.kind !== "paper")
+              throw Error(
+                "Missing linked workpaper. Complete sync before exporting.",
+              );
+            links.addRow([
+              e.id,
+              c.caption,
+              paper?.target,
+              id,
+              work.title,
+              work.assertion,
+              work.risk,
+              work.response?.revision,
+              work.response?.step,
+            ]);
+          }
+        }
+      }
+    for (const i of [6, 9, 10, 11, 20, 21])
+      summary.getColumn(i).numFmt = "#,##0.00";
+    for (const i of [4, 5, 6]) accounts.getColumn(i).numFmt = "#,##0.00";
+    summary.getColumn(12).numFmt = accounts.getColumn(7).numFmt = "0.00%";
+    overview.addRow(["Lead schedules", audit.leads.length]);
+    overview.addRow([
+      "Schedules requiring attention",
+      audit.leads.filter((l) => !["Reviewed", "Retired"].includes(l.status))
+        .length,
+    ]);
+  }
   if (audit.balances.length) {
     const summaries = tab("Trial balance", [
       "Revision",
@@ -194,12 +345,6 @@ export async function workbook(events: Event[]) {
       "Closing AUD",
       "Difference AUD",
     ]);
-    const excel = (v: bigint | null) =>
-      v === null
-        ? null
-        : v > 999999999999999n || v < -999999999999999n
-          ? decimal(v)
-          : Number(v) / 100;
     for (const group of audit.balances)
       for (const e of group) {
         const p = e.payload,
@@ -398,6 +543,7 @@ export async function workbook(events: Event[]) {
       "Risk ID",
       "Risk revision",
       "Procedure ID",
+      "Workpaper ID",
     ]);
     for (const g of audit.papers)
       for (const v of g) {
@@ -427,6 +573,7 @@ export async function workbook(events: Event[]) {
             p.response?.risk,
             p.response?.revision,
             p.response?.step,
+            v.target,
           ]);
         }
       }

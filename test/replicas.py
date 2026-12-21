@@ -123,6 +123,26 @@ with sync_playwright() as pw:
         b.get_by_text('Open Receivables · Existence',exact=True).click()
         assert 'Invalid accounts and fictitious debtors' in b.locator('.programmeLink').inner_text()
         print('Concurrent risks resolved and linked workpaper synced with exact revision.')
+        for page,source in ((a,"Preliminary comparatives"),(b,"Revised comparatives")):
+            page.context.set_offline(True)
+            page.get_by_role("button",name="Lead schedules").click()
+            page.get_by_text("Map accounts",exact=True).click()
+            page.locator(".leads input[type=file]").set_input_files("examples/captions.csv")
+            page.get_by_text("4 of 4 accounts",exact=False).wait_for()
+            page.locator("[name=source]").fill(source)
+            page.get_by_text("Save schedule draft").click()
+            page.get_by_text("Draft",exact=True).wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator(".leads .conflict").wait_for(timeout=25000)
+            assert page.locator(".leads article").count()==2
+        a.locator(".leads article").filter(has_text="Revised comparatives").get_by_text("Use this schedule").click()
+        a.locator("[name=source]").fill("Verified prior balances")
+        a.get_by_text("Save schedule draft").click()
+        b.get_by_text("Verified prior balances",exact=False).wait_for(timeout=25000)
+        assert b.locator(".leads .conflict").count()==0
+        print("Concurrent caption mappings retained, compared and reconciled.")
     finally:
         server.terminate()
         server.wait()
