@@ -192,6 +192,24 @@ with sync_playwright() as pw:
         b.get_by_text("Checked original delivery reference",exact=False).wait_for(timeout=25000)
         assert b.locator(".confirm .conflict").count()==0
         print("Concurrent confirmation records reconciled on both replicas.")
+        for page,basis in ((a,"Annual horizon"),(b,"Extended horizon")):
+            page.context.set_offline(True)
+            page.get_by_role("button",name="Finalisation",exact=True).click()
+            page.get_by_text("Start finalisation",exact=True).click()
+            page.locator("[name=basis]").fill(basis)
+            page.get_by_text("Save finalisation draft",exact=True).click()
+            page.get_by_text("Revise finalisation",exact=True).wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator(".closing .conflict").wait_for(timeout=25000)
+            assert page.locator(".closing article").count()==2
+        a.locator(".closing article").filter(has_text="Extended horizon").get_by_text("Use this assessment").click()
+        a.locator("[name=basis]").fill("Agreed revised assessment period")
+        a.get_by_text("Save finalisation draft",exact=True).click()
+        b.get_by_text("Agreed revised assessment period",exact=True).wait_for(timeout=25000)
+        assert b.locator(".closing .conflict").count()==0
+        print("Independent first finalisation drafts reconciled across devices.")
     finally:
         server.terminate()
         server.wait()

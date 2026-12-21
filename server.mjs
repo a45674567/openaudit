@@ -1,3 +1,4 @@
+import { closingRefs, validateClosing } from "./src/closing.ts";
 import { confirmationRefs, validateConfirmation } from "./src/confirmations.ts";
 import { references, validateRegister } from "./src/misstatements.ts";
 import { validateLead } from "./src/leads.ts";
@@ -18,7 +19,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.9.0");
+  console.log("OpenAudit 0.10.0");
   process.exit();
 }
 import { authorize, storage } from "./access.mjs";
@@ -145,25 +146,27 @@ createServer(async (req, res) => {
 async function checkReferences(e) {
   const p = e.payload;
   const ids =
-    p.kind === "confirmation"
-      ? [e.target, ...confirmationRefs(p)]
-      : p.kind === "register"
-        ? [e.target, ...references(p)]
-        : p.kind === "lead"
-          ? [
-              ...new Set([
-                p.balance,
-                p.ledger,
-                ...p.notes.flatMap((n) => n.papers),
-              ]),
-            ]
-          : [
-              ...new Set([
-                e.target,
-                ...p.members,
-                ...p.tests.flatMap((t) => (t.revision ? [t.revision] : [])),
-              ]),
-            ];
+    p.kind === "closing"
+      ? closingRefs(p)
+      : p.kind === "confirmation"
+        ? [e.target, ...confirmationRefs(p)]
+        : p.kind === "register"
+          ? [e.target, ...references(p)]
+          : p.kind === "lead"
+            ? [
+                ...new Set([
+                  p.balance,
+                  p.ledger,
+                  ...p.notes.flatMap((n) => n.papers),
+                ]),
+              ]
+            : [
+                ...new Set([
+                  e.target,
+                  ...p.members,
+                  ...p.tests.flatMap((t) => (t.revision ? [t.revision] : [])),
+                ]),
+              ];
   const byId = new Map();
   for (let offset = 0; offset < ids.length; offset += 256) {
     const slice = ids.slice(offset, offset + 256);
@@ -180,7 +183,8 @@ async function checkReferences(e) {
         JSON.parse(decrypt(row.event, e.eng + row.id + row.actor)),
       );
   }
-  if (p.kind === "confirmation") validateConfirmation(e, byId);
+  if (p.kind === "closing") validateClosing(e, byId);
+  else if (p.kind === "confirmation") validateConfirmation(e, byId);
   else if (p.kind === "register") validateRegister(e, byId);
   else if (p.kind === "lead") validateLead(e, byId);
   else await validateEvaluation(e, byId);
@@ -232,7 +236,11 @@ async function dispatch(url, user, body) {
       if (!assessment || !matchesRisk(p, JSON.parse(assessment.event)))
         return reply(400);
     }
-    if (["evaluation", "lead", "register", "confirmation"].includes(p.kind))
+    if (
+      ["evaluation", "lead", "register", "confirmation", "closing"].includes(
+        p.kind,
+      )
+    )
       await checkReferences(e);
     if (p.kind === "balance") {
       const saved = await get(e.target, eng);
@@ -252,6 +260,7 @@ async function dispatch(url, user, body) {
           "lead",
           "register",
           "confirmation",
+          "closing",
           "risk",
         ].includes(decision.payload.kind) ||
           decision.payload.response) &&
@@ -266,6 +275,7 @@ async function dispatch(url, user, body) {
           "lead",
           "register",
           "confirmation",
+          "closing",
         ].includes(decision.payload.kind) ||
         decision.payload.ready === false
       )

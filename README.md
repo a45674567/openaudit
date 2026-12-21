@@ -1,10 +1,10 @@
-# OpenAudit 0.9 · Evidence Workbench
+# OpenAudit 0.10 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. It uses GNOME-inspired controls in React and a Tauri desktop shell. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.9 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.10 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -118,7 +118,20 @@ Open **Confirmations** and choose **New request** to try the ASA 505 workflow wi
 
 PDF imports are saved immediately. Removing a link retains the file. The app checks for known matching client portal files when linking direct evidence. The auditor must assess provenance independently. The Excel evidence pack includes Confirmations, Confirmation differences and Confirmation evidence sheets with links to original PDFs. The portable file preserves request and outcome history.
 
-**Upgrade firm servers and all replicas to 0.9 before sharing confirmations.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Engagements with confirmation records or PDFs export as format 1.6. Other engagements use 1.5 for misstatement registers, 1.4 for lead schedules, 1.3 for risk history, 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
+## Going concern and subsequent events
+
+Choose **Finalisation** to assess both areas in a single revision. The shared dates and reporting implications stay together when the record is revised. Creating a draft activates the review check for the engagement. Earlier engagements without a draft retain their previous completion checks.
+
+1. In **Workpapers**, prepare the ASA 570 and ASA 560 procedures. Submit each workpaper, link it in Finalisation and have it reviewed. A single combined workpaper can support both assessments if appropriate.
+2. Record period end, financial report approval, auditor’s report, issue if known, the extent of subsequent-event procedures and your chosen forecast horizon. Document the applicable edition and the period covered by management. A reminder appears for a horizon shorter than 12 months from approval. It cannot determine the applicable requirements. Check the relevant edition of [ASA 570, January 2023](https://standards.auasb.gov.au/asa-570-mar-2023) or [ASA 570, May 2025](https://standards.auasb.gov.au/asa-570-may-2025) and document any required extension.
+3. Load [the synthetic forecast](examples/forecast.csv) or paste comma or tab separated monthly amounts. The first month follows the period end. Supply any partial month movement in opening cash. Use up to 60 consecutive months and enter receipts and payments as non-negative AUD amounts without grouping separators. Set the percentage decline in receipts and increase in payments. These starting percentages are editable examples. The app stores normalised rows. Retain the original and reconcile it in the supporting workpaper.
+4. Inspect individual months and the first deficit in the chart and table. The example starts with $20,000 on 30 June 2026. A 10% decline and 5% increase first produce negative closing cash in January 2027 and reach −$29,200 by September. The model does not predict intra-month cash needs, new financing or covenant compliance. Document funding, management plans, sensitivities, uncertainties and disclosure implications independently.
+5. For [ASA 560](https://standards.auasb.gov.au/asa-560-nov-2021), document enquiries, minutes, interim information, representations and conclusions even when no events were found. This workflow asks for procedures through the report date. Record each event, the date it occurred and when the auditor learned about it, the evidence, treatment, action and financial effects. Explain same-day timing explicitly. For later discoveries, document discussions, amendments and reliance considerations. Update the issue date and revise the assessment when new information emerges.
+6. Resolve each recorded matter and document the implications for disclosures, communication and reporting. Record any misstatement separately. Submit the assessment and obtain a different reviewer’s approval. Changed source workpapers, revised assessments or competing offline drafts require reassessment or review. A reviewed assessment records the work performed. It does not establish sufficient evidence or issue an opinion.
+
+The Excel pack includes **Finalisation**, **Cash forecast** and **Subsequent events** sheets. The portable file retains the revision history. Sync automatically exchanges saved revisions with a configured firm server. If edits conflict, compare both assessments and reconcile them explicitly.
+
+**Upgrade firm servers and all replicas to 0.10 before sharing finalisation records.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Engagements with finalisation history export as format 1.7. Other engagements use 1.6 for confirmation records or PDFs, 1.5 for misstatement registers, 1.4 for lead schedules, 1.3 for risk history, 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
 
 ## Firm server evaluation
 
@@ -137,7 +150,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.9 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.10 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -155,6 +168,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
+- Run `python test/closing.py` with Playwright, Chromium, openpyxl and the built server to check offline forecasts, post-issue facts, workpaper links, review and exports. The replica test covers concurrent first drafts.
 - Run `python test/confirmations.py` with the built server, Chromium, Playwright, openpyxl and reportlab to check offline requests, reply pages, reconciliation, review, Excel export and portable restore. The portal test covers reused client uploads. The replica test covers conflicting dispatch records.
 - Run `python test/leads.py` with the built server running to check offline mapping, movement flags, correcting journals, materiality, adjusted balances, independent review, Excel and portable exports and changed links. The two-replica test also covers concurrent schedule and register drafts.
 - Run `python test/risk.py` against the production build for offline risk assessment, linked workpapers, review, Excel export, portable restore and reassessment. Run `python test/replicas.py` to exercise concurrent offline risk edits and reconciliation across two browsers.

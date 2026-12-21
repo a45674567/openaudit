@@ -82,4 +82,5 @@ jobs:
           python test/risk.py
           python test/leads.py
           python test/confirmations.py
+          python test/closing.py
           python test/replicas.py

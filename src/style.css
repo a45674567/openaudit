@@ -1171,3 +1171,87 @@ select[name="response"] {
     grid-column: 1/-1;
   }
 }
+.closing {
+  --stress: light-dark(#a33d05, #ffac77);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.closing .heading {
+  flex-wrap: wrap;
+}
+.closing label {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 12px 0;
+}
+.closing .check {
+  gap: 8px;
+}
+.closing .cashInput {
+  font-family: monospace;
+  min-height: 125px;
+}
+.closing small {
+  display: block;
+  color: var(--dim);
+  line-height: 1.5;
+}
+.closing h3 {
+  margin: 8px 0 12px;
+}
+.closing fieldset,
+.closing .matter {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 14px 0;
+}
+.closing legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+.closing .riskGrid {
+  margin: 12px 0;
+}
+.closing .riskGrid label {
+  margin: 0;
+}
+.closing .projection {
+  margin: 16px 0;
+}
+.closing .projection svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.closing .projection strong {
+  font-size: 1.25rem;
+}
+.closing .projection b {
+  color: var(--accent);
+}
+.closing .projection .deficit {
+  font-style: normal;
+  color: var(--stress);
+  font-weight: 600;
+}
+.closing .projection details {
+  min-width: 0;
+  padding-inline: 0;
+}
+@media (max-width: 660px) {
+  .closing .group,
+  .closing .empty {
+    padding: 12px;
+  }
+}
+
+.closing .projection output {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.closing .projection .heading {
+  margin-block: 6px;
+}

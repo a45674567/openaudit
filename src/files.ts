@@ -1,3 +1,4 @@
+import { forecast, timing, horizonWarning } from "./closing";
 import { exposureOf } from "./misstatements";
 import { summarise } from "./leads";
 import { project, hits } from "./sampling";
@@ -170,6 +171,107 @@ export async function workbook(events: Event[]) {
       : v > 999999999999999n || v < -999999999999999n
         ? decimal(v)
         : Number(v) / 100;
+  if (audit.closing.group.length) {
+    const assessment = tab("Finalisation", ["Revision", "Field", "Value"]);
+    const cash = tab("Cash forecast", [
+      "Revision",
+      "Month",
+      "Receipts AUD",
+      "Payments AUD",
+      "Base close AUD",
+      "Stress receipts AUD",
+      "Stress payments AUD",
+      "Stress close AUD",
+    ]);
+    const later = tab("Subsequent events", [
+      "Revision",
+      "Matter ID",
+      "Occurred",
+      "Discovered",
+      "Timing",
+      "Event and evidence",
+      "Treatment",
+      "Action and financial effect",
+      "Post-report follow-up",
+      "Resolved",
+    ]);
+    for (const e of audit.closing.group) {
+      const p = e.payload;
+      if (p.kind !== "closing") continue;
+      const r = forecast(p);
+      const rows = [
+        ["Status", audit.closing.status],
+        ["Prepared by", e.by],
+        ["Prepared at", e.at],
+        ["Period end", p.periodEnd],
+        ["Approval", p.approval],
+        ["Report", p.report],
+        ["Issue", p.issue],
+        ["Procedures through", p.through],
+        ["Assessment horizon", p.horizon],
+        ["Standard and period", p.basis],
+        ["Assessment period warning", horizonWarning(p)],
+        ["Opening cash AUD", excel(r.opening)],
+        ["Receipts decline %", p.drop / 100],
+        ["Payments increase %", p.rise / 100],
+        ["Lowest base AUD", excel(r.low)],
+        ["First base deficit", r.firstBase],
+        ["Lowest stressed AUD", excel(r.stressedLow)],
+        ["First stressed deficit", r.firstStress],
+        ["Management assessment", p.management],
+        ["Funding and plans", p.financing],
+        ["Sensitivity evaluation", p.stressReview],
+        ["Going concern", p.conclusion],
+        ["Forecast workpaper revision", p.forecastPaper],
+        ["Subsequent events procedures", p.procedures],
+        ["Representations", p.representations],
+        ["Events workpaper revision", p.eventsPaper],
+        ["Matters", p.matters.length],
+        ["Open matters", p.matters.filter((m) => !m.resolved).length],
+        ["Events conclusion", p.eventConclusion],
+        ["Reporting implications", p.implications],
+      ];
+      for (const v of events)
+        if (v.payload.kind === "review" && v.payload.revision === e.id)
+          rows.push(
+            ["Reviewed by", v.by],
+            ["Reviewed at", v.at],
+            ["Review scope", v.payload.text],
+          );
+      for (const row of rows) assessment.addRow([e.id, ...row]);
+      for (const f of r.rows)
+        cash.addRow([
+          e.id,
+          f.month,
+          ...[
+            f.receipts,
+            f.payments,
+            f.base,
+            f.reduced,
+            f.increased,
+            f.stress,
+          ].map(excel),
+        ]);
+      for (const m of p.matters)
+        later.addRow([
+          e.id,
+          m.id,
+          m.occurred,
+          m.known,
+          timing(p, m),
+          m.description,
+          m.treatment,
+          m.action,
+          m.followUp,
+          m.resolved,
+        ]);
+    }
+    for (let i = 3; i <= 8; i++) cash.getColumn(i).numFmt = "#,##0.00";
+    assessment.getColumn(2).width = 34;
+    assessment.getColumn(3).width = 64;
+    assessment.getColumn(3).alignment = { wrapText: true, vertical: "top" };
+    overview.addRow(["Finalisation", audit.closing.status]);
+  }
   if (audit.requests.length) {
     const letters = tab("Confirmations", [
       "Request",

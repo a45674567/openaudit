@@ -1,3 +1,4 @@
+import { closingStatus } from "./closing.ts";
 import { confirmations } from "./confirmations.ts";
 import { registerStatus, exposureOf, adjusted } from "./misstatements.ts";
 import { leadStatus } from "./leads.ts";
@@ -97,6 +98,16 @@ export function readiness(events: Event[]) {
         (state(r.id).decision?.status !== "Matched" && !addressed.has(r.id))),
   ).length;
   const issues: string[] = [];
+  const closingGroup =
+    groups.find((g) => g[0].payload.kind === "closing") ?? [];
+  const closing = {
+    group: closingGroup,
+    status: closingStatus(closingGroup, byId, heads, approved, invalid),
+  };
+  if (closingGroup.length && closing.status !== "Reviewed")
+    issues.push(
+      "Complete and independently review going concern and subsequent events.",
+    );
   const requests = confirmations(events, byId, heads, approved, invalid);
   if (requests.some((r) => !r.complete))
     issues.push(
@@ -242,6 +253,7 @@ export function readiness(events: Event[]) {
           e.payload.basis.every((v, i) => v === basis[i]),
       );
   return {
+    closing,
     requests,
     misstatements,
     leads,

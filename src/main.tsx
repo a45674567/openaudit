@@ -1,3 +1,4 @@
+import { Finalisation } from "./closing-ui";
 import { Confirmations } from "./confirmations-ui";
 import { Misstatements } from "./misstatements-ui";
 import { Leads } from "./leads-ui";
@@ -10,6 +11,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
+  CalendarCheck,
   PanelLeft,
   Mail,
   Scale,
@@ -104,6 +106,7 @@ const nav = [
   ["Risks", ShieldAlert],
   ["Workpapers", NotebookPen],
   ["Misstatements", Scale],
+  ["Finalisation", CalendarCheck],
   ["Completion", ShieldCheck],
   ["Activity", History],
 ] as const;
@@ -682,6 +685,16 @@ function App() {
                     setPaperStart({ target });
                   }}
                 />
+              ) : view === "Finalisation" ? (
+                <Finalisation
+                  key={eng}
+                  {...context}
+                  canPrepare={grant?.role !== "reviewer"}
+                  openPaper={(target) => {
+                    go("Workpapers");
+                    setPaperStart({ target });
+                  }}
+                />
               ) : view === "Completion" ? (
                 <Completion {...context} />
               ) : view === "Analytics" ? (
@@ -1049,8 +1062,8 @@ function App() {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.9 · Evaluation build for synthetic data. This name
-                  is self-declared.{" "}
+                  OpenAudit 0.10 · Evaluation build for synthetic data. This
+                  name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
                   </a>

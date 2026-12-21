@@ -1,3 +1,4 @@
+import { closingSchema } from "./closing.ts";
 import { letterSchema, confirmationSchema } from "./confirmations.ts";
 import { registerSchema } from "./misstatements.ts";
 import { leadSchema } from "./leads.ts";
@@ -56,6 +57,7 @@ export const eventSchema = z.object({
     balance,
     leadSchema,
     registerSchema,
+    closingSchema,
     letterSchema,
     confirmationSchema,
     riskSchema,
@@ -220,6 +222,7 @@ export function versioned(kind: string) {
     "balance",
     "lead",
     "register",
+    "closing",
     "confirmation",
     "evaluation",
   ].includes(kind);

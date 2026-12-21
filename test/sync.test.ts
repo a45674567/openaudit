@@ -1,3 +1,5 @@
+import { assessment } from "./closing-fixture.ts";
+import { closingTarget } from "../src/closing.ts";
 import { caseFixture } from "./confirmation-fixture.ts";
 import { riskFixture } from "./risk-fixture.ts";
 import { draw } from "../src/sampling.ts";
@@ -322,6 +324,40 @@ test(
         403,
       );
       assert.equal((await send(0, [fixture.review(result)])).status, 200);
+      const dataClosing = assessment(fixture.paper.id);
+      const finalisation = event(
+        eng,
+        dataClosing,
+        closingTarget(eng),
+        [],
+        "Alice",
+      );
+      assert.equal((await send(0, [finalisation])).status, 403);
+      assert.equal(
+        (await send(1, [{ ...finalisation, target: ev.id }])).status,
+        400,
+      );
+      for (const patch of [
+        { eventsPaper: other },
+        { forecastPaper: fixture.risk.id },
+        { flows: [] },
+        { implications: "" },
+      ])
+        assert.equal(
+          (
+            await send(1, [
+              { ...finalisation, payload: { ...dataClosing, ...patch } },
+            ])
+          ).status,
+          400,
+        );
+      assert.equal((await send(1, [finalisation])).status, 200);
+      assert.equal((await send(1, [fixture.review(finalisation)])).status, 403);
+      assert.equal(
+        (await send(0, [fixture.review(finalisation, "Alice")])).status,
+        403,
+      );
+      assert.equal((await send(0, [fixture.review(finalisation)])).status, 200);
     } finally {
       proc.kill();
     }

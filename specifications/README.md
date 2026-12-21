@@ -1,12 +1,12 @@
-# OpenAudit portable format 1.6
+# OpenAudit portable format 1.7
 
-Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5" or "1.6", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
+Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6" or "1.7", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
 
 See event.schema.json for payloads. Amounts are integer cents and batch totals decimal strings of cents. Region x, y, w, h are normalised to the rendered page, origin top left, pages start at one. Decision links point to document target IDs. Concurrent revisions are those whose event IDs are not listed as parents on later decisions for that target. A resolution lists all conflicting parents. Reviews point to specific event IDs. Neither timestamps nor array order resolve conflicts.
 
 The server accepts POST /api/sync with bearer authentication and JSON containing eng, cursor (initially zero) and events (up to 256). It returns events, cursor and more. Apply all events durably before advancing the cursor. Retry the same event ID after an interruption. Server change cursors are local to a database and excluded from portable files.
 
-Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5 and 1.6. Saving writes 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
+Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6 and 1.7. Saving writes 1.7 for finalisation history, otherwise 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
 
 ## Version 1.x indexes
 
@@ -34,9 +34,20 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | resolution | reviews/resolutions.json |
 | sample | sampling/index.json |
 | evaluation (1.2) | sampling/evaluations.json |
+| closing (1.7) | reporting/finalisation.json |
 | checkpoint | reporting/assessments.json |
 
 Use `python specifications/portable.py --write example.audit` to create a minimal example. Run `python specifications/portable.py engagement.audit --write migrated.audit` to verify hashes and rewrite an archive without Node or OpenAudit. The Python implementation performs structural checks. Run `node validate.mjs migrated.audit` for schema and reference checks. The ZIP writer is limited to 200 MB total, 20 MB per embedded document or ledger. This profile does not target large ZIP64 archives.
+
+## Finalisation in 1.7
+
+One versioned `closing` stream combines the going concern assessment, monthly forecast, subsequent events register and reporting implications. Its target is the engagement UUID with the high bit of the first hexadecimal digit flipped (XOR 8, lower-case result). Preserve all other digits. This keeps independent first drafts on the same target. Resolve competing heads with a new revision referencing all of them.
+
+Dates use ISO calendar dates. When submitted, period end, approval, report and issue if supplied must be chronological. Procedures cover at least the report date. The selected horizon extends beyond the report date. Each matter has its own stable UUID. Discovery follows period end and cannot precede occurrence. Dates on the report or issue date are labelled separately because ordering within a day is unknown. After-report discoveries require follow-up. Submitted matters require treatment, action and resolution.
+
+`opening` is a signed decimal string of integer AUD cents. Each monthly `receipts` and `payments` amount is a non-negative decimal string of cents, up to 38 digits. Include consecutive YYYY-MM months from the month after period end through at least the assessment horizon, at most 60 rows. `drop` and `rise` are integer basis points from 0 to 10000. At least one must be positive for submission. Start each scenario at opening cash. Each month add receipts and subtract payments. For stress, multiply receipts by (10000 − drop) and payments by (10000 + rise). Divide each product by 10000 and round each to the nearest cent, ties up, before accumulating. Minima and first negative positions include opening cash. Derived figures are recomputed on read.
+
+`forecastPaper` and `eventsPaper` pin submitted workpaper event IDs. Both links are required on submission. Approval identifies the exact finalisation revision and requires a different reviewer. A conflict, change to a linked revision, invalid workpaper evidence or missing approval prevents reviewed status. An assessment is optional in older workflows. Once started, it participates in completion.
 
 ## External confirmations in 1.6
 

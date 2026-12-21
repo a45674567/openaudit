@@ -69,6 +69,12 @@ const templates = [
     "Evaluate management’s assumptions, data and estimation method.",
   ],
   [
+    "ASA 560",
+    "Subsequent events",
+    "Completeness",
+    "Inspect minutes and interim results, make enquiries and assess later facts.",
+  ],
+  [
     "ASA 570",
     "Going concern",
     "Presentation",
@@ -648,6 +654,7 @@ export function Completion({ events, append }: Props) {
     balances,
     leads,
     misstatements,
+    closing,
     requests,
     evaluations,
     risks,
@@ -659,6 +666,24 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {!!closing.group.length && (
+        <section className="group">
+          <h3>Finalisation · {closing.status}</h3>
+          {closing.group.map(
+            (e) =>
+              e.payload.kind === "closing" && (
+                <div key={e.id}>
+                  <p>Going concern · {e.payload.conclusion}</p>
+                  <p>
+                    Subsequent events · {e.payload.matters.length} recorded ·{" "}
+                    {e.payload.matters.filter((m) => !m.resolved).length} open
+                  </p>
+                  <p>{e.payload.implications}</p>
+                </div>
+              ),
+          )}
+        </section>
+      )}
       {requests.length > 0 && (
         <section className="group">
           <h3>External confirmations · ASA 505</h3>
