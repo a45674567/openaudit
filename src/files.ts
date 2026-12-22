@@ -1,4 +1,10 @@
 import { compareItem, lineIndex, needsSection } from "./other-information";
+import {
+  serviceFields,
+  analysisFields,
+  coverageGap,
+  variance,
+} from "./procedures";
 import { governanceFields, significant, finished } from "./governance";
 import { claimFields, totalProvision, cents, limited } from "./claims";
 import { lawFields, matterFields, matterIssue } from "./laws";
@@ -311,6 +317,126 @@ export async function workbook(events: Event[]) {
           ]);
       if (details.rowCount > 1048576 || judgements.rowCount > 1048576)
         throw Error("Too many quality review rows for Excel.");
+    }
+  }
+  if (audit.services.versions.length || audit.procedures.versions.length) {
+    const byId = new Map(events.map((e) => [e.id, e]));
+    const summary = tab("Procedure reviews", [
+      "Revision",
+      "Status",
+      "Standard",
+      "Preparer",
+      "Period start",
+      "Period end",
+      "Proposed report",
+      "Workpaper revision",
+      "Conclusion",
+      "Resolution",
+    ]);
+    for (const k of ["services", "procedures"] as const) {
+      const a = audit[k];
+      if (!a.versions.length) continue;
+      overview.addRow([
+        k === "services" ? "Service organisations" : "Analytical procedures",
+        a.status,
+      ]);
+      const sheet =
+        k === "services"
+          ? tab("Service organisations", [
+              "Revision",
+              "Item",
+              "Report type",
+              "From",
+              "Through or as at",
+              "Issued",
+              "Coverage gap",
+              "Basis for reliance",
+              "Evidence",
+              "Retained PDF",
+              "Document revision",
+              "SHA-256",
+              ...Object.values(serviceFields),
+            ])
+          : tab("Analytical procedures", [
+              "Revision",
+              "Item",
+              "Purpose",
+              "Performed",
+              "Expected AUD",
+              "Actual AUD",
+              "Acceptable difference AUD",
+              "Difference AUD",
+              "Above threshold",
+              "Inconsistent",
+              "Investigation triggered",
+              ...Object.values(analysisFields),
+            ]);
+      for (const e of a.versions) {
+        const p = e.payload;
+        if (p.kind !== "services" && p.kind !== "procedures") continue;
+        summary.addRow([
+          e.id,
+          a.status,
+          p.kind === "services" ? "ASA 402" : "ASA 520",
+          e.by,
+          p.kind === "services" ? p.periodStart : null,
+          p.periodEnd,
+          p.reportDate,
+          p.paper,
+          p.conclusion,
+          p.resolution,
+        ]);
+        if (p.kind === "services") {
+          for (const s of p.providers) {
+            const doc = byId.get(s.doc ?? "");
+            if (s.doc && doc?.payload.kind !== "doc")
+              throw Error("Missing service assurance report.");
+            sheet.addRow([
+              e.id,
+              s.id,
+              s.reportType,
+              s.start,
+              s.end,
+              s.issued,
+              coverageGap(p, s),
+              s.route,
+              s.evidence,
+              doc
+                ? {
+                    text: "Open PDF",
+                    hyperlink: "evidence/" + doc.target + ".pdf",
+                  }
+                : null,
+              s.doc,
+              doc?.payload.kind === "doc" ? doc.payload.value.hash : null,
+              ...(
+                Object.keys(serviceFields) as (keyof typeof serviceFields)[]
+              ).map((k) => s[k]),
+            ]);
+          }
+        } else
+          for (const c of p.comparisons) {
+            const v = variance(c);
+            sheet.addRow([
+              e.id,
+              c.id,
+              c.purpose,
+              c.performed,
+              c.expected,
+              c.actual,
+              c.limit,
+              v?.difference,
+              v?.exceeded,
+              c.inconsistent,
+              v?.investigate,
+              ...(
+                Object.keys(analysisFields) as (keyof typeof analysisFields)[]
+              ).map((k) => c[k]),
+            ]);
+          }
+        if (sheet.rowCount > 1048576)
+          throw Error("Too many procedure rows for Excel.");
+      }
     }
   }
   if (audit.governance.versions.length) {
@@ -1383,6 +1509,10 @@ export async function workbook(events: Event[]) {
             c.how,
           ]);
       }
+      if (p.services)
+        fields.push(["Service organisations revision", p.services]);
+      if (p.procedures)
+        fields.push(["Analytical procedures revision", p.procedures]);
       if (p.governanceRevision)
         fields.push(["Governance register revision", p.governanceRevision]);
       if (p.claims) fields.push(["Claims register revision", p.claims]);

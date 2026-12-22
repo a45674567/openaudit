@@ -1,3 +1,4 @@
+import { variance } from "./procedures";
 import { isFrozen } from "./core";
 import { useState } from "react";
 import { ClipboardCheck, Users, FileCheck2, X, Plus } from "lucide-react";
@@ -77,6 +78,14 @@ const fields = {
 function documentation(e?: Event) {
   const p = e?.payload;
   if (!e || !p) return "Missing source";
+  if (p.kind === "services" || p.kind === "procedures")
+    return [
+      p.kind === "services"
+        ? "ASA 402 · Service organisations"
+        : "ASA 520 · Analytical procedures",
+      e.by,
+      e.id.slice(0, 8),
+    ].join(" · ");
   if (p.kind === "report" && p.otherInformation)
     return [
       p.kam ? "ASA 701 / 720" : "ASA 720",
@@ -105,6 +114,39 @@ function Source({ e }: { e?: Event }) {
     <details>
       <summary>{documentation(e)}</summary>
       <p>{e?.id}</p>
+      {p.kind === "services" &&
+        p.providers.map((s) => (
+          <div key={s.id}>
+            <strong>
+              {s.provider} · {s.reportType} · {s.route}
+            </strong>
+            <p>{s.coverage}</p>
+            <p>{s.bridge}</p>
+            <p>{s.complementary}</p>
+            <p>{s.subservice}</p>
+            <p>{s.testing}</p>
+            <p>{s.response}</p>
+            <p>
+              {s.evidence} · {s.impact}
+            </p>
+          </div>
+        ))}
+      {p.kind === "procedures" &&
+        p.comparisons.map((c) => (
+          <div key={c.id}>
+            <strong>
+              {c.area} · {c.purpose}
+            </strong>
+            <p>{c.basis}</p>
+            <p>
+              Expected {c.expected} · Actual {c.actual} · Difference{" "}
+              {variance(c)?.difference} · Threshold {c.limit} AUD
+            </p>
+            <p>{c.enquiry}</p>
+            <p>{c.corroboration}</p>
+            <p>{c.result}</p>
+          </div>
+        ))}
       {p.kind === "report" && p.otherInformation && (
         <>
           <strong>Other information</strong>

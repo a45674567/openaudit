@@ -1,3 +1,4 @@
+import { validateProcedures } from "./procedures.ts";
 import { validateGovernance } from "./governance.ts";
 import { validateClaims } from "./claims.ts";
 import { validateLaws } from "./laws.ts";
@@ -39,6 +40,8 @@ const introduced: Partial<Record<Event["payload"]["kind"], number>> = {
   representations: 14,
   laws: 15,
   claims: 16,
+  services: 20,
+  procedures: 20,
   governance: 17,
 };
 function archiveVersion(events: Event[]) {
@@ -46,12 +49,14 @@ function archiveVersion(events: Event[]) {
   for (const { payload: p } of events) {
     minor = Math.max(minor, introduced[p.kind] ?? 0);
     if (p.kind === "report") {
-      if (p.otherInformation) return "1.19";
+      if (p.services || p.procedures) return "1.20";
+      if (p.otherInformation) minor = Math.max(minor, 19);
       if (p.kam) minor = Math.max(minor, 18);
       if (p.estimates) minor = Math.max(minor, 9);
     }
     if (p.kind === "doc") {
-      if (p.value.annualPages) return "1.19";
+      if (p.value.servicePages) return "1.20";
+      if (p.value.annualPages) minor = Math.max(minor, 19);
       if (p.value.communicationPages) minor = Math.max(minor, 17);
       if (p.value.claimPages) minor = Math.max(minor, 16);
       if (p.value.representationPages) minor = Math.max(minor, 14);
@@ -197,6 +202,8 @@ export async function restore(file: File) {
           "representations",
           "laws",
           "claims",
+          "services",
+          "procedures",
           "governance",
           "confirmation",
         ].includes(byId.get(p.revision)?.payload.kind || "")) ||
@@ -237,6 +244,18 @@ export async function restore(file: File) {
       minor < 9
     )
       throw Error("Estimates require format 1.9");
+    if (
+      minor < 20 &&
+      (p.kind === "services" ||
+        p.kind === "procedures" ||
+        (p.kind === "doc" && p.value.servicePages) ||
+        (p.kind === "report" && (p.services || p.procedures)))
+    )
+      throw Error(
+        "Service organisations and analytical procedures require format 1.20",
+      );
+    if (p.kind === "services" || p.kind === "procedures")
+      validateProcedures(e, byId);
     if (
       minor < 19 &&
       ((p.kind === "doc" && p.value.annualPages) ||
@@ -317,7 +336,9 @@ export async function restore(file: File) {
           original?.payload.kind === "representations" ||
           original?.payload.kind === "laws" ||
           original?.payload.kind === "claims" ||
-          original?.payload.kind === "governance") &&
+          original?.payload.kind === "governance" ||
+          original?.payload.kind === "services" ||
+          original?.payload.kind === "procedures") &&
         (!original.payload.ready ||
           !p.text.trim() ||
           !identity(e.by) ||

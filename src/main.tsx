@@ -14,12 +14,15 @@ import { FilingDesk } from "./filing-ui";
 import { Archive, LockKeyhole } from "lucide-react";
 import { FirmDesk } from "./firm-ui";
 import { Building2, UserCheck } from "lucide-react";
+import { ProceduresDesk, ServicesDesk } from "./procedures-ui";
 import { GovernanceDesk } from "./governance-ui";
 import { ClaimsDesk } from "./claims-ui";
 import { LawsDesk } from "./laws-ui";
 import { RepresentationsDesk } from "./representations-ui";
 import { RelatedDesk } from "./related-ui";
 import {
+  Factory,
+  ChartLine,
   MessagesSquare,
   Briefcase,
   Gavel,
@@ -146,6 +149,8 @@ const icons: Record<Destination, typeof Table2> = {
   Planning: BookOpen,
   Risks: ShieldAlert,
   Workpapers: NotebookPen,
+  "Service organisations": Factory,
+  "Analytical procedures": ChartLine,
   Governance: MessagesSquare,
   "Litigation and claims": Briefcase,
   "Laws and regulations": Gavel,
@@ -369,6 +374,7 @@ function App({ win }: { win?: WindowsUI }) {
       documents.filter(
         (d) =>
           !d.annualPages &&
+          !d.servicePages &&
           !d.communicationPages &&
           !d.claimPages &&
           !d.confirmationPages &&
@@ -805,6 +811,22 @@ function App({ win }: { win?: WindowsUI }) {
                     go("Workpapers");
                     setPaperStart(start);
                   }}
+                />
+              ) : view === "Service organisations" ? (
+                <ServicesDesk
+                  key={eng}
+                  {...context}
+                  canReview={grant?.role !== "preparer"}
+                  canPrepare={!frozen && grant?.role !== "reviewer"}
+                  open={go}
+                />
+              ) : view === "Analytical procedures" ? (
+                <ProceduresDesk
+                  key={eng}
+                  {...context}
+                  canReview={grant?.role !== "preparer"}
+                  canPrepare={!frozen && grant?.role !== "reviewer"}
+                  open={go}
                 />
               ) : view === "Governance" ? (
                 <GovernanceDesk
@@ -1275,7 +1297,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.23.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.24.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

@@ -1,0 +1,40 @@
+# OpenAudit pilot roadmap
+
+Version 0.24 implements the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+
+## What to try
+
+Start with the [walkthrough](README.md#try-the-workflow). Run the browser scenarios below against the production build on loopback port 4173. Each filename refers to a script in [test](test/). The [build workflow](.github/workflows/build.yml) also covers the desktop builds and firm database.
+
+| Stage | Pilot workflow | Verification |
+| --- | --- | --- |
+| 1. Evidence workbench | Import CSV or XLSX, inspect PDF text or OCR, match invoices, select page regions, review exceptions and export Excel with PDF links. | `browser.py`, `imports.py`, `engagement.py` |
+| 2. Financial analytics | Reconcile the trial balance, run DuckDB journal tests and repeated-line checks, inspect duplicate invoice flags, reproduce selections and evaluate sample deviations. Compare expectations with recorded amounts. | `ledger.py`, `balance.py`, `sampling.py`, `projections.py`, `procedures.py` |
+| 3. Portable engagements | Export an indexed [.audit snapshot](specifications/README.md) with history, source PDFs and ledger Parquet. Check it with the Node validator, read and rewrite in Python, then reopen it offline. | `interop.py`, `archive.test.ts`, `procedures.py` |
+| 4. Engagement manager | Set strategy and materiality. Link a risk and assertion to a procedure, evidence decisions and a reviewed workpaper. Evaluate differences, prepare draft statements and reporting, then assemble the file. | `risk.py`, `leads.py`, `reporting.py`, `filing.py` |
+| 5. Firm platform | Collect client uploads, sync offline replicas, reconcile conflicting versions, review engagement quality, monitor the firm system and search evidence with optional local model assistance. | `portal.py`, `transfers.py`, `replicas.py`, `quality_team.py`, `firm_team.py`, `research.py` |
+
+The three desktop packages use the same workspace. The macOS app has a SwiftUI shell, Windows uses Fluent 2 and Linux uses GNOME-inspired controls. The [firm deployment guide](deployment/README.md) describes PostgreSQL and the shared web app. Reconnection brings in concurrent edits automatically. Auditors reconcile substantive conflicts explicitly to retain the alternatives and the reason for resolution.
+
+## Australian workflow coverage
+
+| References | Where to work | Review focus |
+| --- | --- | --- |
+| ASA 220, ASQM 2 | Quality | Partner responsibilities, independent reviewer eligibility, significant judgements, concerns and clearance |
+| ASQM 1 | Firm quality | Objectives, risks, responses, monitoring, remediation and evaluation |
+| ASA 230, 300, 320 | Planning, Workpapers, Activity, File assembly | Strategy, materiality, documentation, changes and retention |
+| ASA 240, 315, 330 | Risks, Analytics, Workpapers | Fraud indicators, journal exceptions and responses by assertion |
+| ASA 402, 500, 505 | Service organisations, Workbench, Confirmations | Outsourcing, reliance, evidence and replies |
+| ASA 450, 520, 530, 540 | Misstatements, Analytical procedures, Sampling, Estimates | Differences, expectations, sample evaluation and estimation uncertainty |
+| ASA 570, 700 | Finalisation, Reporting | Going concern, financial statements and proposed reporting position |
+
+Additional workflows cover laws and regulations, governance and control deficiencies, litigation, related parties, subsequent events, written representations, group audits, key audit matters and other information. Review the [workflow notes](README.md#engagement-workflow) and the [applicable AUASB pronouncements](https://standards.auasb.gov.au/) for each engagement. Starting a register is a user decision. A missing optional register does not establish that the relevant work was unnecessary.
+
+## Before any real engagement
+
+- Obtain independent auditor review of methodology, sample design, precision, rounding, reporting language and applicable standard versions. Test against external reference cases.
+- Independently assess access controls, device and browser storage, offline revocation, untrusted file handling, identity, immutable retention and disaster recovery. Test restoration across versions. Plaintext exports must be protected.
+- Verify dependency maintenance, licences and redistribution rights, including OCR data and any chosen model. Inspect build notices and software bills of materials. Sign and test installers on each supported operating system.
+- Validate extraction on representative local layouts. Treat matches and repeated entries as leads for investigation. Local model tests use simulated responses. Verify all citations and conclusions against the underlying source.
+
+The commercial comparison supplied design references. The pilot uses a standalone workbench, exported spreadsheets, rule-based analytics and optional local research. It does not implement every commercial integration or offer validated feature parity.

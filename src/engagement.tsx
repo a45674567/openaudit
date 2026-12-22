@@ -129,6 +129,12 @@ const templates = [
     "Presentation",
     "Identify the annual report documents and retain final versions. Compare selected amounts and narrative with the financial report and audit knowledge. Investigate inconsistencies and evaluate reporting implications.",
   ],
+  [
+    "ASA 402",
+    "Service organisations",
+    "Completeness",
+    "Assess outsourced services and the affected assertions. Evaluate user controls and assurance reports, test operating effectiveness where relevant and document remaining evidence gaps.",
+  ],
 ];
 export function Sign({
   e,
@@ -709,6 +715,8 @@ export function Completion({ events, append }: Props) {
     leads,
     misstatements,
     estimates,
+    services,
+    procedures,
     governance,
     claims,
     laws,
@@ -733,6 +741,12 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {services.versions.length > 0 && (
+        <p>Service organisations · ASA 402 · {services.status}</p>
+      )}
+      {procedures.versions.length > 0 && (
+        <p>Analytical procedures · ASA 520 · {procedures.status}</p>
+      )}
       {governance.versions.length > 0 && (
         <p>Governance · ASA 260 / 265 · {governance.status}</p>
       )}

@@ -1,8 +1,12 @@
-# OpenAudit 0.23.0 · Evidence Workbench
+# OpenAudit 0.24.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
+See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
 ## Run
+
+**Upgrading from 0.23** — Back up the server and replicas, update the server and all clients, and close older tabs before sharing service reports or analytical procedures. Their history uses portable format 1.20. Existing files remain readable. No database migration is needed.
 
 **Upgrading from 0.22** — Back up the server and all devices. Upgrade the server and every replica and close older tabs before using annual report reviews or retained annual PDFs. These use portable format 1.19. No database migration is required.
 
@@ -24,7 +28,7 @@ An experimental local-first audit workbench for Australian external auditors. Th
 
 **Upgrading from 0.13** — Back up devices and the server. Apply the [PostgreSQL migration](deployment/README.md) before starting the new server. SQLite creates its firm table on startup. Upgrade clients and reopen older tabs.
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.23.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+Download unsigned builds from [GitHub Releases](https://github.com/a45674567/openaudit/releases). For per-commit desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.24.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -82,6 +86,18 @@ Northline,INV-1048,4850.00,2026-06-18,Fit-out,AUD
 3. In **Audit programme**, filter by assertion or risk status. Choose **Start workpaper** on a submitted procedure or select an **Audit programme link** in an existing workpaper. Record the work performed, evidence decisions, results and conclusion. Submit the paper for separate review. Standalone workpapers remain available and do not count toward programme coverage.
 4. In **Completion**, check the assessment and the procedure count separately. Every active procedure needs a linked paper and all linked papers need current reviews. If two auditors revise a risk offline, inspect both versions and reconcile them. Retire superseded risks with a reason and separate review.
 5. A revised or retired assessment invalidates previous links. Open affected papers in **Workpapers**, reassess the evidence, explicitly select the current procedure or make the paper standalone, and submit for fresh review. The Excel pack includes **Risk register** and **Audit programme** sheets with identifiers linking to **Workpapers**.
+
+## Service organisations
+
+1. Add a workpaper with **ASA 402 · Service organisations**. Record the work performed, results and conclusion and obtain review. Open **Service organisations → Start service register**. Set the audit period and proposed report date. Add each organisation, including relevant excluded subservices, and record the activities, risks, sources of understanding and user controls.
+2. Choose **None**, **Type 1** or **Type 2**. Attach a permitted synthetic PDF or provide a file reference. Document the service auditor’s competence and independence, applicable standards and scope. Type 1 concerns design and implementation at a date. Where operating effectiveness matters, document Type 2 evidence or separate tests. Address gaps in Type 2 testing and assess deviations, relevant complementary controls and work on excluded services. This pilot requires an overlapping period for the Type 2 reliance option.
+3. Record management enquiries, additional procedures, sufficiency and reporting effects. Select the reviewed paper and submit for separate review. Insufficient evidence requires an evidence limitation in the linked draft. Apply professional judgement under ASA 705. Consider [ASA 402 paragraphs 9–22](https://standards.auasb.gov.au/asa-402-apr-2022) including restrictions on referring to the service auditor. The report generator does not insert a service auditor reference.
+
+## Analytical procedures
+
+1. Use **Workpapers → ASA 520 · Analytical procedures** and **Analytical procedures → Start analytical procedures**. Add a comparison for each relationship. Assess suitability and source reliability. Establish an independent expectation, its precision and a threshold before comparing actuals. Record signed AUD amounts with up to two decimals. Actuals and references are entered manually. The app does not lock the expectation in advance.
+2. The app calculates actual less expected in integer cents. An absolute difference above the acceptable amount or a marked inconsistency requires management enquiry and corroboration. Document other procedures and your conclusion. Include an **Overall review** or **Both** comparison near the end of the audit. Consider [ASA 520 paragraphs 5–7](https://standards.auasb.gov.au/node/689). Auditors determine timing, significance and sufficiency.
+3. Link the reviewed workpaper and obtain separate approval. Each register is optional in the software. Once started, it needs a current review for completion. Changes to the workpaper or competing revisions require reassessment. In **Reporting**, refresh sources and review the revised draft. The Excel pack includes **Procedure reviews**, the applicable detail sheets and assurance PDF links. The portable snapshot retains the revision history.
 
 ## Evaluate a sample
 
@@ -387,7 +403,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.23 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.24 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -406,6 +422,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - To run the reporting walkthrough against the built server, use `OPENAUDIT_TEST_REGISTER=example.audit python test/leads.py` with an unused output path, then `python test/reporting.py example.audit`. The replica test also checks concurrent report drafts.
+- Run `python test/procedures.py` on the built app at port 4173 for offline ASA 402 and ASA 520, period gaps, threshold exceptions, reviewed sources, Excel and portable restore. The replica test covers competing edits to both registers.
 - Run `python test/other_information.py` against the built server on port 4173 to check offline annual report review, retained PDFs, exact differences, Excel, portable restore and subsequent work on a locked file. The two-replica test covers competing reviews.
 - Run `OPENAUDIT_GOVERNANCE_SAMPLE=/tmp/oa-gov python test/governance.py` then `python test/kam.py /tmp/oa-gov-synthetic.audit` for offline ASA 701 decisions, communication links, draft wording, review and 1.18 restore. The two-replica test covers competing assessments.
 - Run `python test/governance.py` against the built server on port 4173 for offline remediation tracking, targeted Word letters, retained copies, reporting, Excel and portable restore. The two-replica test covers competing governance drafts.

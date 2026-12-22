@@ -1,12 +1,12 @@
-# OpenAudit portable format 1.19
+# OpenAudit portable format 1.20
 
-Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "1.15", "1.16", "1.17", "1.18" or "1.19", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
+Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "1.15", "1.16", "1.17", "1.18", "1.19" or "1.20", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
 
 See event.schema.json for payloads. Amounts are integer cents and batch totals decimal strings of cents. Region x, y, w, h are normalised to the rendered page, origin top left, pages start at one. Decision links point to document target IDs. Concurrent revisions are those whose event IDs are not listed as parents on later decisions for that target. A resolution lists all conflicting parents. Reviews point to specific event IDs. Neither timestamps nor array order resolve conflicts.
 
 The server accepts POST /api/sync with bearer authentication and JSON containing eng, cursor (initially zero) and events (up to 256). It returns events, cursor and more. Apply all events durably before advancing the cursor. Retry the same event ID after an interruption. Server change cursors are local to a database and excluded from portable files.
 
-Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14, 1.15, 1.16, 1.17, 1.18 and 1.19. Saving writes 1.19 for annual report assessments or PDFs, otherwise 1.18 for key audit matter assessments, otherwise 1.17 for governance history or retained communication PDFs, otherwise 1.16 for claims history or counsel responses, otherwise 1.15 for laws and regulations history, otherwise 1.14 for written representations or response PDFs, otherwise 1.13 for related party history, otherwise 1.12 for group audit history, otherwise 1.11 for filing history, otherwise 1.10 for quality history, otherwise 1.9 for estimate history, otherwise 1.8 for reporting history, otherwise 1.7 for finalisation history, otherwise 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
+Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14, 1.15, 1.16, 1.17, 1.18, 1.19 and 1.20. Saving writes 1.20 for service or analytical procedure history or service reports, otherwise 1.19 for annual report assessments or PDFs, otherwise 1.18 for key audit matter assessments, otherwise 1.17 for governance history or retained communication PDFs, otherwise 1.16 for claims history or counsel responses, otherwise 1.15 for laws and regulations history, otherwise 1.14 for written representations or response PDFs, otherwise 1.13 for related party history, otherwise 1.12 for group audit history, otherwise 1.11 for filing history, otherwise 1.10 for quality history, otherwise 1.9 for estimate history, otherwise 1.8 for reporting history, otherwise 1.7 for finalisation history, otherwise 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
 
 ## Version 1.x indexes
 
@@ -29,6 +29,8 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | doc | evidence/index.json |
 | decision | evidence/decisions.json |
 | paper | workpapers/index.json |
+| services (1.20) | planning/services.json |
+| procedures (1.20) | workpapers/analytical-procedures.json |
 | governance (1.17) | reporting/governance.json |
 | claims (1.16) | workpapers/claims.json |
 | laws (1.15) | planning/laws.json |
@@ -48,6 +50,14 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | checkpoint | reporting/assessments.json |
 
 Use `python specifications/portable.py --write example.audit` to create a minimal example. Run `python specifications/portable.py engagement.audit --write migrated.audit` to verify hashes and rewrite an archive without Node or OpenAudit. The Python implementation performs structural checks. Run `node validate.mjs migrated.audit` for schema and reference checks. The ZIP writer is limited to 200 MB total, 20 MB per embedded document or ledger. This profile does not target large ZIP64 archives.
+
+## Service organisations and analytical procedures in 1.20
+
+The optional `services` and `procedures` registers each have one target per engagement. XOR the first hexadecimal digit of the engagement UUID with 11 and 12 respectively, preserving the remainder. Each event stores the complete register. All item IDs within a revision must be distinct. A merge lists its parents and records a nonblank `resolution`. Submitted registers require a workpaper event UUID in `paper`. Review applies to a specific submitted revision and requires a separate reviewer and scope. Changes to sources or competing heads invalidate reliance. Optional report fields `services` and `procedures` are event UUIDs of the respective submitted revisions. Their period ends and report dates must agree with the submitted report.
+
+A provider’s optional `doc` points to a PDF event UUID with an exclusive `servicePages` count. Store its bytes under the document target UUID. Only Type 2 permits report-based operating effectiveness reliance. Record the testing period, any gaps and additional evidence. Insufficient evidence requires the linked submitted report to identify an evidence limitation.
+
+The comparison strings `expected`, `actual` and `limit` are decimal AUD with at most two decimal places. Convert each to integer cents before subtracting. Recalculate the difference as actual minus expected. Require investigation if its absolute value exceeds the non-negative limit or `inconsistent` is true. Submitted comparisons include at least one overall review. Retain these registers, report references and PDFs even when superseded. Their presence requires 1.20.
 
 ## Annual report reviews in 1.19
 

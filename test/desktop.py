@@ -24,8 +24,12 @@ with sync_playwright() as pw:
     def click(label):
         win.get_by_role("button", name=label, exact=True).click()
 
-    assert win.locator('[data-shell="fluent"] nav .fui-Button').count()==28
+    assert win.locator('[data-shell="fluent"] nav .fui-Button').count()==30
     assert win.locator('[aria-current=page]').inner_text()=="Workbench"
+    click("Analytical procedures")
+    win.get_by_text("Start analytical procedures",exact=True).wait_for()
+    click("Service organisations")
+    win.get_by_text("Start service register",exact=True).wait_for()
     click("Governance")
     win.get_by_text("Start governance register",exact=True).wait_for()
     click("Litigation and claims")
@@ -88,7 +92,11 @@ with sync_playwright() as pw:
     mac.wait_for_function("window.shell?.canImport&&!window.shell.blocked")
     assert mac.locator('[data-shell=swift] main').bounding_box()["x"]==232
     assert mac.locator("aside").count()==0
-    assert mac.evaluate("window.shell.sections.flatMap(g=>g.items).length")==28
+    assert mac.evaluate("window.shell.sections.flatMap(g=>g.items).length")==30
+    send("Analytical procedures")
+    mac.get_by_text("Start analytical procedures",exact=True).wait_for()
+    send("Service organisations")
+    mac.get_by_text("Start service register",exact=True).wait_for()
     send("Governance")
     mac.get_by_text("Start governance register",exact=True).wait_for()
     send("Litigation and claims")

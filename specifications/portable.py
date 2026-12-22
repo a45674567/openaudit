@@ -6,6 +6,8 @@ published JSON Schemas and Node validator for additional semantic validation.
 import argparse
 from hashlib import sha256
 import json
+import re
+import unicodedata
 from pathlib import Path
 from uuid import uuid4
 from zipfile import ZipFile, ZIP_STORED
@@ -17,6 +19,7 @@ SECTIONS = {
     'doc':'evidence/index.json', 'decision':'evidence/decisions.json',
     'letter':'confirmations/requests.json', 'confirmation':'confirmations/outcomes.json',
     'quality':'reviews/quality.json', 'filing':'archive/filing.json',
+    'services':'planning/services.json', 'procedures':'workpapers/analytical-procedures.json',
     'governance':'reporting/governance.json',
     'claims':'workpapers/claims.json',
     'laws':'planning/laws.json',
@@ -133,6 +136,61 @@ def check_kam(p, governance):
             raise ValueError('Check public disclosure')
 
 
+def has_procedures(events):
+    return any(p['kind'] in ('services','procedures')
+               or (p['kind']=='doc' and p['value'].get('servicePages'))
+               or (p['kind']=='report' and ('services' in p or 'procedures' in p))
+               for p in (e['payload'] for e in events))
+
+
+def check_procedures(e, lookup):
+    p = e['payload']
+    services = p['kind']=='services'
+    if not e['by'].strip():
+        raise ValueError('Missing preparer')
+    if (e['target']!=format(int(e['eng'][0],16)^(11 if services else 12),'x')+e['eng'][1:]
+            or any(lookup[v]['payload']['kind']!=p['kind'] for v in e['parents'])
+            or (len(e['parents'])>1 and not p['resolution'].strip())):
+        raise ValueError('Invalid procedure history')
+    if p['paper'] or p['ready']:
+        work=lookup[p['paper']]['payload']
+        if work['kind']!='paper' or not work['ready']:
+            raise ValueError('Invalid procedure workpaper')
+    rows=p['providers' if services else 'comparisons']
+    if (len(set(v['id'] for v in rows))!=len(rows) or
+            (p['ready'] and (not rows or not p['periodEnd'] or p['periodEnd']>p['reportDate']))):
+        raise ValueError('Invalid procedure scope')
+    if services:
+        for v in rows:
+            if v['doc']:
+                doc=lookup[v['doc']]['payload']
+                if doc['kind']!='doc' or not doc['value'].get('servicePages') or v['reportType']=='None':
+                    raise ValueError('Missing service auditor report')
+            if v['route']=='Type 2 report' and v['reportType']!='Type 2':
+                raise ValueError('Invalid reliance on report')
+            if v['reportType']=='Type 2' and p['ready']:
+                if not v['start'] or not v['end'] or not p['periodStart'] or v['start']>v['end'] or (
+                        (v['start']>p['periodStart'] or v['end']<p['periodEnd']) and not v['bridge'].strip()):
+                    raise ValueError('Invalid testing coverage')
+                if v['route']=='Type 2 report' and (v['end']<p['periodStart'] or v['start']>p['periodEnd']):
+                    raise ValueError('No overlap with the audit period')
+    elif p['ready']:
+        if all(c['purpose']=='Substantive' for c in rows):
+            raise ValueError('Missing overall review')
+        for c in rows:
+            amounts=[]
+            for key in ('actual','expected','limit'):
+                amount=c[key].strip()
+                whole,_,fraction=amount.removeprefix('-').partition('.')
+                if not re.fullmatch(r'-?[0-9]+(?:\.[0-9]{1,2})?',amount) or len(amount)>64:
+                    raise ValueError('Invalid AUD amount')
+                amounts.append(int(whole+fraction.ljust(2,'0'))*(-1 if amount.startswith('-') else 1))
+            actual,expected,limit=amounts
+            if limit<0 or ((abs(actual-expected)>limit or c['inconsistent']) and
+                           (not c['enquiry'].strip() or not c['corroboration'].strip())):
+                raise ValueError('Invalid threshold or missing investigation')
+
+
 def has_governance(events):
     return any(p['kind']=='governance' or (p['kind']=='doc' and p['value'].get('communicationPages'))
                for p in (e['payload'] for e in events))
@@ -236,6 +294,8 @@ def check(engagement, events, blobs):
                 raise ValueError('Invalid quality report')
             if any(j['source'] not in basis for j in q.get('judgements',[])):
                 raise ValueError('Missing judgement source')
+        if p['kind'] in ('services','procedures'):
+            check_procedures(e,lookup)
         if p['kind']=='governance':
             if e['target']!=format(int(engagement[0],16)^10,'x')+engagement[1:] or any(
                     lookup[v]['payload']['kind']!='governance' for v in e['parents']):
@@ -422,11 +482,24 @@ def check(engagement, events, blobs):
                 raise ValueError('Missing estimate workpaper')
         if p['kind']=='review':
             source=lookup[p['revision']]
-            if source['payload']['kind'] in ('estimate','group','related','representations','laws','claims','governance') and (
+            if source['payload']['kind'] in ('services','procedures'):
+                authors=[' '.join(unicodedata.normalize('NFKC',v['by']).split()).lower() for v in (source,e)]
+                if not authors[1] or authors[0]==authors[1]:
+                    raise ValueError('Independent review required')
+            if source['payload']['kind'] in ('estimate','group','related','representations','laws','claims','governance','services','procedures') and (
                     not source['payload']['ready'] or e['target']!=source['target'] or
                     not p['text'].strip() or e['by']==source['by']):
                 raise ValueError('Invalid review')
         if p['kind']=='report':
+            for kind in ('services','procedures'):
+                if kind in p:
+                    register=lookup[p[kind]]['payload']
+                    if register['kind']!=kind or not register['ready'] or (
+                            p['ready'] and any(p[k]!=register[k] for k in ('periodEnd','reportDate'))):
+                        raise ValueError('Invalid procedure reference')
+                    if (kind=='services' and p['ready'] and p['matter']!='Evidence limitation'
+                            and any(s['evidence']=='Insufficient' for s in register['providers'])):
+                        raise ValueError('Missing evidence limitation')
             if 'governanceRevision' in p:
                 register=lookup[p['governanceRevision']]['payload']
                 if register['kind']!='governance' or not register['ready'] or (
@@ -579,6 +652,9 @@ def check(engagement, events, blobs):
                     if source['payload']['kind']!='decision' or source['target']!=t['row']:
                         raise ValueError('Invalid evidence revision')
         if p['kind'] == 'doc':
+            if p['value'].get('servicePages') and any(p['value'].get(k) for k in (
+                    'request','confirmationPages','claimPages','representationPages','communicationPages','annualPages')):
+                raise ValueError('Service report used for another purpose')
             if p['value'].get('annualPages') and any(p['value'].get(k) for k in (
                     'request','confirmationPages','claimPages','representationPages','communicationPages')):
                 raise ValueError('Annual report used for another purpose')
@@ -602,7 +678,7 @@ def read(source):
                 any(f.compress_type != ZIP_STORED or '..' in f.filename or f.filename.startswith('/') for f in files)):
             raise ValueError('Invalid ZIP structure')
         manifest = json.loads(archive.read('manifest.json'))
-        if manifest['version'] not in ['0.1','0.2'] + [f'1.{i}' for i in range(20)]:
+        if manifest['version'] not in ['0.1','0.2'] + [f'1.{i}' for i in range(21)]:
             raise ValueError('Unsupported version')
         if names-{'manifest.json'} != set(manifest['files']):
             raise ValueError('Incomplete manifest')
@@ -613,6 +689,8 @@ def read(source):
                 raise ValueError('Invalid fingerprint')
     events = [json.loads(s) for s in data.pop('audit-trail.jsonl').splitlines()]
     minor = int(manifest['version'][2:]) if manifest['version'].startswith('1.') else -1
+    if minor<20 and has_procedures(events):
+        raise ValueError("Procedures require format 1.20")
     if minor<19 and has_annual(events):
         raise ValueError('Other information requires format 1.19')
     if minor<18 and has_kam(events):
@@ -707,6 +785,8 @@ def write(destination, events, blobs):
         version = '1.18'
     if has_annual(events):
         version = '1.19'
+    if has_procedures(events):
+        version = '1.20'
     manifest = {'version':version, 'engagement':engagement,
                 'files':{k:sha256(v).hexdigest() for k,v in data.items()}}
     data['manifest.json'] = encode(manifest)
@@ -728,7 +808,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?')
     parser.add_argument('--write', type=Path, help='write a new archive, or an example without a source')
-    parser.add_argument('--version', action='version', version='OpenAudit format 1.19')
+    parser.add_argument('--version', action='version', version='OpenAudit format 1.20')
     options = parser.parse_args()
     if not (options.source or options.write):
         parser.error('Provide a snapshot or --write FILE')

@@ -206,6 +206,26 @@ export function readiness(events: Event[]) {
     issues.push(
       "Resolve outstanding written representations and independently review the assessment.",
     );
+  const services = assessmentState(
+      "services",
+      groups,
+      byId,
+      heads,
+      approved,
+      invalid,
+    ),
+    procedures = assessmentState(
+      "procedures",
+      groups,
+      byId,
+      heads,
+      approved,
+      invalid,
+    );
+  if (services.blocked)
+    issues.push("Complete and independently review service organisations.");
+  if (procedures.blocked)
+    issues.push("Complete and independently review analytical procedures.");
   const governance = assessmentState(
     "governance",
     groups,
@@ -262,6 +282,10 @@ export function readiness(events: Event[]) {
       p = e.payload;
     if (p.kind !== "report" || !p.ready) return "Draft";
     if (
+      services.blocked ||
+      procedures.blocked ||
+      p.services !== services.id ||
+      p.procedures !== procedures.id ||
       governance.blocked ||
       p.governanceRevision !== governance.id ||
       claims.blocked ||
@@ -374,6 +398,8 @@ export function readiness(events: Event[]) {
       );
   return {
     quality,
+    services,
+    procedures,
     governance,
     claims,
     laws,

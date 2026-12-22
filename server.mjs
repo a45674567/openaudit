@@ -7,6 +7,10 @@ import {
   representationRefs,
   validateRepresentations,
 } from "./src/representations.ts";
+import {
+  registerRefs as procedureRefs,
+  validateProcedures,
+} from "./src/procedures.ts";
 import { governanceRefs, validateGovernance } from "./src/governance.ts";
 import { claimsRefs, validateClaims } from "./src/claims.ts";
 import { lawsRefs, validateLaws } from "./src/laws.ts";
@@ -35,7 +39,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.23.0");
+  console.log("OpenAudit 0.24.0");
   process.exit();
 }
 import { authorize, storage } from "./access.mjs";
@@ -171,47 +175,49 @@ createServer(async (req, res) => {
 async function checkReferences(e) {
   const p = e.payload;
   const ids =
-    p.kind === "governance"
-      ? governanceRefs(p)
-      : p.kind === "claims"
-        ? claimsRefs(p)
-        : p.kind === "laws"
-          ? lawsRefs(p)
-          : p.kind === "representations"
-            ? representationRefs(p)
-            : p.kind === "related"
-              ? relatedRefs(p)
-              : p.kind === "group"
-                ? groupRefs(p)
-                : p.kind === "estimate"
-                  ? p.paper
-                    ? [p.paper]
-                    : []
-                  : p.kind === "report"
-                    ? reportRefs(p)
-                    : p.kind === "closing"
-                      ? closingRefs(p)
-                      : p.kind === "confirmation"
-                        ? [e.target, ...confirmationRefs(p)]
-                        : p.kind === "register"
-                          ? [e.target, ...references(p)]
-                          : p.kind === "lead"
-                            ? [
-                                ...new Set([
-                                  p.balance,
-                                  p.ledger,
-                                  ...p.notes.flatMap((n) => n.papers),
-                                ]),
-                              ]
-                            : [
-                                ...new Set([
-                                  e.target,
-                                  ...p.members,
-                                  ...p.tests.flatMap((t) =>
-                                    t.revision ? [t.revision] : [],
-                                  ),
-                                ]),
-                              ];
+    p.kind === "services" || p.kind === "procedures"
+      ? procedureRefs(p)
+      : p.kind === "governance"
+        ? governanceRefs(p)
+        : p.kind === "claims"
+          ? claimsRefs(p)
+          : p.kind === "laws"
+            ? lawsRefs(p)
+            : p.kind === "representations"
+              ? representationRefs(p)
+              : p.kind === "related"
+                ? relatedRefs(p)
+                : p.kind === "group"
+                  ? groupRefs(p)
+                  : p.kind === "estimate"
+                    ? p.paper
+                      ? [p.paper]
+                      : []
+                    : p.kind === "report"
+                      ? reportRefs(p)
+                      : p.kind === "closing"
+                        ? closingRefs(p)
+                        : p.kind === "confirmation"
+                          ? [e.target, ...confirmationRefs(p)]
+                          : p.kind === "register"
+                            ? [e.target, ...references(p)]
+                            : p.kind === "lead"
+                              ? [
+                                  ...new Set([
+                                    p.balance,
+                                    p.ledger,
+                                    ...p.notes.flatMap((n) => n.papers),
+                                  ]),
+                                ]
+                              : [
+                                  ...new Set([
+                                    e.target,
+                                    ...p.members,
+                                    ...p.tests.flatMap((t) =>
+                                      t.revision ? [t.revision] : [],
+                                    ),
+                                  ]),
+                                ];
   const byId = new Map();
   for (let offset = 0; offset < ids.length; offset += 256) {
     const slice = ids.slice(offset, offset + 256);
@@ -228,7 +234,9 @@ async function checkReferences(e) {
         JSON.parse(decrypt(row.event, e.eng + row.id + row.actor)),
       );
   }
-  if (p.kind === "governance") validateGovernance(e, byId);
+  if (p.kind === "services" || p.kind === "procedures")
+    validateProcedures(e, byId);
+  else if (p.kind === "governance") validateGovernance(e, byId);
   else if (p.kind === "claims") validateClaims(e, byId);
   else if (p.kind === "laws") validateLaws(e, byId);
   else if (p.kind === "representations") validateRepresentations(e, byId);
@@ -380,6 +388,8 @@ async function dispatch(url, user, body) {
         "representations",
         "laws",
         "claims",
+        "services",
+        "procedures",
         "governance",
       ].includes(p.kind)
     )
@@ -400,7 +410,9 @@ async function dispatch(url, user, body) {
           decision.payload.kind === "representations" ||
           decision.payload.kind === "laws" ||
           decision.payload.kind === "claims" ||
-          decision.payload.kind === "governance") &&
+          decision.payload.kind === "governance" ||
+          decision.payload.kind === "services" ||
+          decision.payload.kind === "procedures") &&
           (!identity(e.by) || identity(e.by) === identity(decision.by))) ||
         decision.target !== e.target ||
         (([
@@ -417,6 +429,8 @@ async function dispatch(url, user, body) {
           "representations",
           "laws",
           "claims",
+          "services",
+          "procedures",
           "governance",
           "risk",
         ].includes(decision.payload.kind) ||
@@ -440,6 +454,8 @@ async function dispatch(url, user, body) {
           "representations",
           "laws",
           "claims",
+          "services",
+          "procedures",
           "governance",
         ].includes(decision.payload.kind) ||
         decision.payload.ready === false

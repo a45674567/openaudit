@@ -13,6 +13,7 @@ import {
   kamSections,
   suppressed,
 } from "./kam.ts";
+import type { Services, Procedures } from "./procedures.ts";
 import type { Governance } from "./governance.ts";
 import { claimsReportIssue, type Claims } from "./claims.ts";
 import { lawsReportIssue, type Laws } from "./laws.ts";
@@ -101,6 +102,8 @@ const record = z.object({
   closing: ref,
   otherInformation: otherInformationSchema.optional(),
   kam: kamSchema.optional(),
+  services: z.uuid().optional(),
+  procedures: z.uuid().optional(),
   governanceRevision: z.uuid().optional(),
   claims: z.uuid().optional(),
   laws: z.uuid().optional(),
@@ -167,6 +170,8 @@ export function reportRefs(p: Report) {
     p.balance,
     p.register,
     p.closing,
+    p.services,
+    p.procedures,
     p.governanceRevision,
     p.claims,
     p.laws,
@@ -252,6 +257,8 @@ export type Sources = {
   trial: Inputs["trial"];
   register?: Register;
   closing?: Closing;
+  services?: Services;
+  procedures?: Procedures;
   governance?: Governance;
   claims?: Claims;
   laws?: Laws;
@@ -265,6 +272,8 @@ export function reportSources(
   const lead = byId.get(p.lead ?? "")?.payload,
     balance = byId.get(p.balance ?? "")?.payload,
     register = byId.get(p.register ?? "")?.payload,
+    services = byId.get(p.services ?? "")?.payload,
+    procedures = byId.get(p.procedures ?? "")?.payload,
     governance = byId.get(p.governanceRevision ?? "")?.payload,
     claims = byId.get(p.claims ?? "")?.payload,
     laws = byId.get(p.laws ?? "")?.payload,
@@ -284,6 +293,8 @@ export function reportSources(
   return {
     lead,
     trial: balance.trial,
+    services: services?.kind === "services" ? services : undefined,
+    procedures: procedures?.kind === "procedures" ? procedures : undefined,
     governance: governance?.kind === "governance" ? governance : undefined,
     claims: claims?.kind === "claims" ? claims : undefined,
     laws: laws?.kind === "laws" ? laws : undefined,
@@ -510,6 +521,25 @@ export function sourceIssue(p: Report, src: Sources) {
       src.governance.reportDate !== p.reportDate)
   )
     return "Align the period and report date with the governance register.";
+  for (const k of ["services", "procedures"] as const) {
+    const r = src[k];
+    if (
+      p[k] &&
+      (!r?.ready ||
+        r.periodEnd !== p.periodEnd ||
+        r.reportDate !== p.reportDate)
+    )
+      return (
+        "Align the period and report date with " +
+        (k === "services" ? "service organisations" : "analytical procedures") +
+        "."
+      );
+  }
+  if (
+    src.services?.providers.some((s) => s.evidence === "Insufficient") &&
+    p.matter !== "Evidence limitation"
+  )
+    return "Address insufficient service organisation evidence as an evidence limitation under ASA 705.";
   const issue =
     claimsReportIssue(p, src.claims) || lawsReportIssue(p, src.laws);
   if (issue) return issue;
@@ -550,6 +580,14 @@ export function validateReport(e: Event, byId: Map<string, Event>) {
   if (p.kind !== "report" || e.target !== reportTarget(e.eng))
     throw Error("Invalid reporting target");
   validateCopies(p, e.eng, byId);
+  for (const k of ["services", "procedures"] as const) {
+    const id = p[k];
+    if (id) {
+      const v = byId.get(id);
+      if (v?.eng !== e.eng || v.payload.kind !== k || !v.payload.ready)
+        throw Error("Invalid " + k + " reference");
+    }
+  }
   if (p.governanceRevision) {
     const v = byId.get(p.governanceRevision);
     if (v?.eng !== e.eng || v.payload.kind !== "governance" || !v.payload.ready)

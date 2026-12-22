@@ -385,6 +385,28 @@ with sync_playwright() as pw:
         b.locator(".governance article").get_by_text("Committee and board chair",exact=False).wait_for(timeout=25000)
         assert b.locator(".governance .riskStatus").inner_text()=="Draft"
         print("Offline governance registers reconciled and synced.")
+        for title,start,kind in (("Service organisations","Start service register","services"),
+                                 ("Analytical procedures","Start analytical procedures","procedures")):
+            root="."+kind
+            for page,position in ((a,"East division"),(b,"West division")):
+                page.context.set_offline(True)
+                page.get_by_role("button",name=title,exact=True).click()
+                page.get_by_text(start,exact=True).click()
+                page.locator("[name=conclusion]").fill(position)
+                page.get_by_text("Save draft",exact=True).click()
+                page.locator(root+" .riskStatus").filter(has_text="Draft").wait_for()
+            for page in (a,b):
+                page.context.set_offline(False)
+            for page in (a,b):
+                page.locator(root+" .riskStatus").filter(has_text="Conflict").wait_for(timeout=25000)
+                assert page.locator(root+" article").count()==2
+            a.locator(root+" article").filter(has_text="East division").get_by_text("Use this version").click()
+            a.locator("[name=resolution]").fill("Included both divisions")
+            a.locator("[name=conclusion]").fill("East and West divisions")
+            a.get_by_text("Save draft",exact=True).click()
+            b.locator(root+" article").get_by_text("East and West divisions",exact=True).wait_for(timeout=25000)
+            assert b.locator(root+" .riskStatus").inner_text()=="Draft"
+            print(title,"reconciled and synced.")
     finally:
         server.terminate()
         server.wait()

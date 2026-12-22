@@ -1,5 +1,6 @@
 import { filingSchema } from "./filing-schema.ts";
 import { qualitySchema } from "./quality.ts";
+import { servicesSchema, proceduresSchema } from "./procedures.ts";
 import { governanceSchema } from "./governance.ts";
 import { claimsSchema } from "./claims.ts";
 import { lawsSchema } from "./laws.ts";
@@ -47,12 +48,24 @@ const doc = z
     region: box.optional(),
     engine: str,
     request: id.optional(),
+    servicePages: z.number().int().min(1).max(100000).optional(),
     annualPages: z.number().int().min(1).max(100000).optional(),
     communicationPages: z.number().int().min(1).max(100000).optional(),
     claimPages: z.number().int().min(1).max(100000).optional(),
     representationPages: z.number().int().min(1).max(100000).optional(),
     confirmationPages: z.number().int().min(1).max(100000).optional(),
   })
+  .refine(
+    (d) =>
+      !d.servicePages ||
+      (!d.annualPages &&
+        !d.communicationPages &&
+        !d.claimPages &&
+        !d.representationPages &&
+        !d.confirmationPages &&
+        !d.request),
+    "Keep service reports separate from other evidence.",
+  )
   .refine(
     (d) =>
       !d.annualPages ||
@@ -106,6 +119,8 @@ export const eventSchema = z.object({
     qualitySchema,
     filingSchema,
     estimateSchema,
+    servicesSchema,
+    proceduresSchema,
     governanceSchema,
     claimsSchema,
     lawsSchema,
@@ -287,6 +302,8 @@ export function versioned(kind: string) {
     "representations",
     "laws",
     "claims",
+    "services",
+    "procedures",
     "governance",
     "confirmation",
     "evaluation",

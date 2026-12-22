@@ -8,7 +8,7 @@ export async function retainedPdf(
   eng: string,
   actor: string,
   documents: Event[],
-  purpose: "claimPages" | "communicationPages" | "annualPages",
+  purpose: "claimPages" | "communicationPages" | "annualPages" | "servicePages",
 ) {
   if (file.size > 20000000) throw Error("Use a PDF up to 20 MB.");
   const raw = new Uint8Array(await file.arrayBuffer()),

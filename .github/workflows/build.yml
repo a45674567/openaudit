@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p deliverable
-          cp LICENSE README.md dist/third-party.txt deliverable/
+          cp LICENSE README.md ROADMAP.md dist/third-party.txt deliverable/
           case "$RUNNER_OS" in
             Linux) cp src-tauri/target/release/bundle/deb/*.deb deliverable/ ;;
             Windows) cp src-tauri/target/release/bundle/nsis/*.exe deliverable/ ;;
@@ -99,6 +99,7 @@ jobs:
           OPENAUDIT_GOVERNANCE_SAMPLE="$RUNNER_TEMP/governance" python test/governance.py
           python test/kam.py "$RUNNER_TEMP/governance-synthetic.audit"
           python test/other_information.py
+          python test/procedures.py
           python test/quality.py
           python test/quality_team.py
           python test/firm.py

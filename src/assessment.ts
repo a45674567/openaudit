@@ -1,8 +1,11 @@
+import type { Services, Procedures } from "./procedures.ts";
 import type { Governance } from "./governance.ts";
 import type { Claims } from "./claims.ts";
 import type { Laws } from "./laws.ts";
 import type { Event } from "./core.ts";
-export function assessmentState<K extends "claims" | "laws" | "governance">(
+export function assessmentState<
+  K extends "claims" | "laws" | "governance" | "services" | "procedures",
+>(
   kind: K,
   groups: Event[][],
   byId: Map<string, Event>,
@@ -14,7 +17,14 @@ export function assessmentState<K extends "claims" | "laws" | "governance">(
   const versions = groups.find((g) => g[0].payload.kind === kind) ?? [];
   const e = versions[0],
     p = e?.payload as
-      { claims: Claims; laws: Laws; governance: Governance }[K] | undefined;
+      | {
+          claims: Claims;
+          laws: Laws;
+          governance: Governance;
+          services: Services;
+          procedures: Procedures;
+        }[K]
+      | undefined;
   function statusOf() {
     if (!p) return "Not started";
     if (versions.length !== 1) return "Conflict";

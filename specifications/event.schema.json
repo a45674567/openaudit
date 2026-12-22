@@ -1170,6 +1170,16 @@
               ],
               "additionalProperties": false
             },
+            "services": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "procedures": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
             "governanceRevision": {
               "type": "string",
               "format": "uuid",
@@ -2528,6 +2538,431 @@
             "paper",
             "ready",
             "retirement"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "services"
+            },
+            "periodEnd": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reportDate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "paper": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ready": {
+              "type": "boolean"
+            },
+            "conclusion": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "resolution": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "periodStart": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "providers": {
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "provider": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "scope": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "risks": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "controls": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "understanding": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "reference": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "credentials": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "coverage": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "bridge": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "complementary": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "subservice": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "testing": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "response": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "enquiries": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "impact": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "reportType": {
+                    "type": "string",
+                    "enum": [
+                      "None",
+                      "Type 1",
+                      "Type 2"
+                    ]
+                  },
+                  "doc": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "start": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "end": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "issued": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "route": {
+                    "type": "string",
+                    "enum": [
+                      "Undecided",
+                      "No reliance",
+                      "Type 2 report",
+                      "Direct tests",
+                      "Another auditor’s tests"
+                    ]
+                  },
+                  "evidence": {
+                    "type": "string",
+                    "enum": [
+                      "Pending",
+                      "Sufficient",
+                      "Insufficient"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "provider",
+                  "scope",
+                  "risks",
+                  "controls",
+                  "understanding",
+                  "reference",
+                  "credentials",
+                  "coverage",
+                  "bridge",
+                  "complementary",
+                  "subservice",
+                  "testing",
+                  "response",
+                  "enquiries",
+                  "impact",
+                  "reportType",
+                  "doc",
+                  "start",
+                  "end",
+                  "issued",
+                  "route",
+                  "evidence"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "periodEnd",
+            "reportDate",
+            "paper",
+            "ready",
+            "conclusion",
+            "resolution",
+            "periodStart",
+            "providers"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "procedures"
+            },
+            "periodEnd": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reportDate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "paper": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ready": {
+              "type": "boolean"
+            },
+            "conclusion": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "resolution": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "comparisons": {
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "area": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "suitability": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "reliability": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "basis": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "tolerance": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "source": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "enquiry": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "corroboration": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "result": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "Substantive",
+                      "Overall review",
+                      "Both"
+                    ]
+                  },
+                  "performed": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "expected": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "actual": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "limit": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "inconsistent": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "area",
+                  "suitability",
+                  "reliability",
+                  "basis",
+                  "tolerance",
+                  "source",
+                  "enquiry",
+                  "corroboration",
+                  "result",
+                  "purpose",
+                  "performed",
+                  "expected",
+                  "actual",
+                  "limit",
+                  "inconsistent"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "periodEnd",
+            "reportDate",
+            "paper",
+            "ready",
+            "conclusion",
+            "resolution",
+            "comparisons"
           ],
           "additionalProperties": false
         },
@@ -5291,6 +5726,11 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "servicePages": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
                 },
                 "annualPages": {
                   "type": "integer",

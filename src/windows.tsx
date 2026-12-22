@@ -58,6 +58,8 @@ const icons: Record<Destination, typeof Table> = {
   Planning: BookOpen,
   Risks: ShieldError,
   Workpapers: DocumentText,
+  "Service organisations": Organization20Regular,
+  "Analytical procedures": Calculator,
   Governance: PeopleCommunity20Regular,
   "Litigation and claims": Briefcase20Regular,
   "Laws and regulations": Gavel20Regular,

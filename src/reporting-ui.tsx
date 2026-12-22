@@ -111,6 +111,8 @@ function attach(p: Report, id: string, a: Audit) {
       balance: null,
       register: null,
       kam: assessment(),
+      services: undefined,
+      procedures: undefined,
       governanceRevision: undefined,
       claims: undefined,
       laws: undefined,
@@ -149,6 +151,8 @@ function attach(p: Report, id: string, a: Audit) {
               : v,
           ),
     kam: assessment(a.governance.id),
+    services: a.services.id,
+    procedures: a.procedures.id,
     governanceRevision: a.governance.id,
     claims: a.claims.id,
     laws: a.laws.id,
@@ -308,6 +312,8 @@ function ReportPanel({
   const stale =
     p.lead &&
     (!matchesEstimates(p.estimates, a.estimates.ids) ||
+      expected.services !== p.services ||
+      expected.procedures !== p.procedures ||
       expected.governanceRevision !== p.governanceRevision ||
       expected.claims !== p.claims ||
       expected.laws !== p.laws ||
@@ -318,6 +324,8 @@ function ReportPanel({
       expected.register !== p.register ||
       expected.closing !== p.closing);
   const blocked =
+    a.services.blocked ||
+    a.procedures.blocked ||
     a.governance.blocked ||
     a.claims.blocked ||
     a.laws.blocked ||
@@ -360,7 +368,7 @@ function ReportPanel({
       );
     if (ready && blocked)
       throw Error(
-        "Review governance, litigation, laws and regulations, representations, related parties, group audit, estimates, register and finalisation before submitting.",
+        "Review service organisations, analytical procedures, governance, litigation, laws and regulations, representations, related parties, group audit, estimates, register and finalisation before submitting.",
       );
     if (ready && editing && src?.governance?.listed && !p.kam)
       throw Error("Complete Key audit matters for the listed entity.");
@@ -494,6 +502,22 @@ function ReportPanel({
           started.
         </p>
       )}
+      {a.services.versions.length > 0 && (
+        <p>
+          Service organisations · {a.services.status}.{" "}
+          {a.services.record?.providers.some(
+            (s) => s.evidence === "Insufficient",
+          )
+            ? "Address the evidence limitation under ASA 705."
+            : "Check reliance and reporting implications."}
+        </p>
+      )}
+      {a.procedures.versions.length > 0 && (
+        <p>
+          Analytical procedures · {a.procedures.status}. Revisit unexplained
+          differences and the overall conclusion.
+        </p>
+      )}
       {tab !== "Other information" && a.governance.versions.length > 0 && (
         <p>
           Governance · {a.governance.status}.{" "}
@@ -593,6 +617,8 @@ function ReportPanel({
               <button onClick={() => update(expected)}>Refresh sources</button>
             )}
             <small>
+              {p.services && <>Services · {p.services.slice(0, 8)} · </>}
+              {p.procedures && <>Procedures · {p.procedures.slice(0, 8)} · </>}
               {p.governanceRevision && (
                 <>Governance · {p.governanceRevision.slice(0, 8)} · </>
               )}

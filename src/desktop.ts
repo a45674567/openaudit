@@ -17,6 +17,7 @@ export const sections = [
   {
     title: "Analysis",
     items: [
+      ["Analytical procedures", "chart.line.uptrend.xyaxis"],
       ["Analytics", "chart.bar"],
       ["Lead schedules", "tablecells"],
       ["Sampling", "list.number"],
@@ -37,6 +38,7 @@ export const sections = [
       ["Misstatements", "plusminus"],
       ["Finalisation", "calendar"],
       ["Representations", "signature"],
+      ["Service organisations", "building.2.crop.circle"],
       ["Governance", "person.3"],
       ["Reporting", "doc.richtext"],
       ["Quality", "person.2.fill"],
