@@ -786,6 +786,11 @@
                 }
               ]
             },
+            "governanceRevision": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
             "claims": {
               "type": "string",
               "format": "uuid",
@@ -2139,6 +2144,423 @@
             "paper",
             "ready",
             "retirement"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "governance"
+            },
+            "ready": {
+              "type": "boolean"
+            },
+            "periodEnd": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reportDate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "recipients": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "listed": {
+              "type": "boolean"
+            },
+            "corporations": {
+              "type": "boolean"
+            },
+            "controlOpinion": {
+              "type": "boolean"
+            },
+            "writtenFindings": {
+              "type": "boolean"
+            },
+            "process": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "scope": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "ethics": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "independence": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "fees": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "declaration": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "practices": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "difficulties": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "findings": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "controls": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "deficiencies": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "found": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "effect": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "recommendation": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "rating": {
+                    "type": "string",
+                    "enum": [
+                      "Unassessed",
+                      "Significant",
+                      "Significant in combination",
+                      "Other"
+                    ]
+                  },
+                  "group": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "basis": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "management": {
+                    "type": "string",
+                    "enum": [
+                      "Communicate",
+                      "Inappropriate",
+                      "Already informed by others",
+                      "Does not merit attention"
+                    ]
+                  },
+                  "exception": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "response": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "owner": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "due": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "stage": {
+                    "type": "string",
+                    "enum": [
+                      "Open",
+                      "In progress",
+                      "Reported fixed",
+                      "Verified",
+                      "Risk accepted"
+                    ]
+                  },
+                  "closed": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "verification": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "found",
+                  "description",
+                  "effect",
+                  "recommendation",
+                  "rating",
+                  "group",
+                  "basis",
+                  "management",
+                  "exception",
+                  "response",
+                  "owner",
+                  "due",
+                  "stage",
+                  "closed",
+                  "verification"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "communications": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "audience": {
+                    "type": "string",
+                    "enum": [
+                      "Governance",
+                      "Management"
+                    ]
+                  },
+                  "recipient": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "subject": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "Written",
+                      "Oral"
+                    ]
+                  },
+                  "due": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sent": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "topics": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "Planning",
+                        "Ethics and independence",
+                        "Significant findings"
+                      ]
+                    }
+                  },
+                  "items": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "body": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "record": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "copy": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "doc": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "audience",
+                  "recipient",
+                  "subject",
+                  "channel",
+                  "due",
+                  "sent",
+                  "topics",
+                  "items",
+                  "body",
+                  "record",
+                  "copy",
+                  "doc"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "exchange": {
+              "type": "string",
+              "enum": [
+                "Unassessed",
+                "Adequate",
+                "Inadequate"
+              ]
+            },
+            "evaluation": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "consequences": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "conclusion": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "paper": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "resolution": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          },
+          "required": [
+            "kind",
+            "ready",
+            "periodEnd",
+            "reportDate",
+            "recipients",
+            "listed",
+            "corporations",
+            "controlOpinion",
+            "writtenFindings",
+            "process",
+            "scope",
+            "ethics",
+            "independence",
+            "fees",
+            "declaration",
+            "practices",
+            "difficulties",
+            "findings",
+            "controls",
+            "deficiencies",
+            "communications",
+            "exchange",
+            "evaluation",
+            "consequences",
+            "conclusion",
+            "paper",
+            "resolution"
           ],
           "additionalProperties": false
         },
@@ -4485,6 +4907,11 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "communicationPages": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
                 },
                 "claimPages": {
                   "type": "integer",

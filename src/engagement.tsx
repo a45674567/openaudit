@@ -111,6 +111,12 @@ const templates = [
     "Completeness",
     "Inspect minutes, legal correspondence and expenses. Enquire about claims and new referrals. Evaluate counsel responses, provisions and disclosure.",
   ],
+  [
+    "ASA 260 / 265",
+    "Governance communications",
+    "Completeness",
+    "Evaluate recipients, timely two-way communication and significant findings. Assess control deficiencies individually and in combination. Check delivery and retained records.",
+  ],
 ];
 export function Sign({
   e,
@@ -691,6 +697,7 @@ export function Completion({ events, append }: Props) {
     leads,
     misstatements,
     estimates,
+    governance,
     claims,
     laws,
     representations,
@@ -714,6 +721,9 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {governance.versions.length > 0 && (
+        <p>Governance · ASA 260 / 265 · {governance.status}</p>
+      )}
       {claims.versions.length > 0 && (
         <p>Litigation and claims · ASA 502 · {claims.status}</p>
       )}

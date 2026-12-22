@@ -3,6 +3,7 @@ import type { Event } from "./core";
 import { readiness } from "./audit";
 import { Sign, type Props } from "./engagement";
 import { identity } from "./quality";
+import type { Governance } from "./governance";
 import type { Claims } from "./claims";
 import type { Laws } from "./laws";
 export type Desk = Props & {
@@ -38,7 +39,7 @@ export function Choice<T extends string>({
     </label>
   );
 }
-export function AssessmentDesk<T extends Claims | Laws>({
+export function AssessmentDesk<T extends Claims | Laws | Governance>({
   desk,
   kind,
   title,

@@ -1,3 +1,4 @@
+import type { Governance } from "./governance.ts";
 import { claimsReportIssue, type Claims } from "./claims.ts";
 import { lawsReportIssue, type Laws } from "./laws.ts";
 import { disclaimer, type Representations } from "./representations.ts";
@@ -83,6 +84,7 @@ const record = z.object({
   balance: ref,
   register: ref,
   closing: ref,
+  governanceRevision: z.uuid().optional(),
   claims: z.uuid().optional(),
   laws: z.uuid().optional(),
   representations: z.uuid().optional(),
@@ -148,6 +150,7 @@ export function reportRefs(p: Report) {
     p.balance,
     p.register,
     p.closing,
+    p.governanceRevision,
     p.claims,
     p.laws,
     p.representations,
@@ -229,6 +232,7 @@ export type Sources = {
   trial: Inputs["trial"];
   register?: Register;
   closing?: Closing;
+  governance?: Governance;
   claims?: Claims;
   laws?: Laws;
   representations?: Representations;
@@ -241,6 +245,7 @@ export function reportSources(
   const lead = byId.get(p.lead ?? "")?.payload,
     balance = byId.get(p.balance ?? "")?.payload,
     register = byId.get(p.register ?? "")?.payload,
+    governance = byId.get(p.governanceRevision ?? "")?.payload,
     claims = byId.get(p.claims ?? "")?.payload,
     laws = byId.get(p.laws ?? "")?.payload,
     representations = byId.get(p.representations ?? "")?.payload,
@@ -259,6 +264,7 @@ export function reportSources(
   return {
     lead,
     trial: balance.trial,
+    governance: governance?.kind === "governance" ? governance : undefined,
     claims: claims?.kind === "claims" ? claims : undefined,
     laws: laws?.kind === "laws" ? laws : undefined,
     representations:
@@ -475,6 +481,13 @@ export function sourceIssue(p: Report, src: Sources) {
     if (disclaimer(r) && p.opinion !== "Disclaimer")
       return "ASA 580 paragraph 20 requires a disclaimer of opinion. Reassess the evidence limitation and proposed opinion.";
   }
+  if (
+    p.governanceRevision &&
+    (!src.governance?.ready ||
+      src.governance.periodEnd !== p.periodEnd ||
+      src.governance.reportDate !== p.reportDate)
+  )
+    return "Align the period and report date with the governance register.";
   const issue =
     claimsReportIssue(p, src.claims) || lawsReportIssue(p, src.laws);
   if (issue) return issue;
@@ -507,6 +520,11 @@ export function validateReport(e: Event, byId: Map<string, Event>) {
   const p = e.payload;
   if (p.kind !== "report" || e.target !== reportTarget(e.eng))
     throw Error("Invalid reporting target");
+  if (p.governanceRevision) {
+    const v = byId.get(p.governanceRevision);
+    if (v?.eng !== e.eng || v.payload.kind !== "governance" || !v.payload.ready)
+      throw Error("Invalid governance register reference");
+  }
   if (p.claims) {
     const v = byId.get(p.claims);
     if (v?.eng !== e.eng || v.payload.kind !== "claims" || !v.payload.ready)

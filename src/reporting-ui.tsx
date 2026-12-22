@@ -89,6 +89,7 @@ function attach(p: Report, id: string, a: Audit) {
       lead: null,
       balance: null,
       register: null,
+      governanceRevision: undefined,
       claims: undefined,
       laws: undefined,
       representations: undefined,
@@ -125,6 +126,7 @@ function attach(p: Report, id: string, a: Audit) {
               ? { ...v, finding: "Pending" as const, reference: "" }
               : v,
           ),
+    governanceRevision: a.governance.id,
     claims: a.claims.id,
     laws: a.laws.id,
     representations: a.representations.id,
@@ -262,6 +264,7 @@ function ReportPanel({
   const stale =
     p.lead &&
     (!matchesEstimates(p.estimates, a.estimates.ids) ||
+      expected.governanceRevision !== p.governanceRevision ||
       expected.claims !== p.claims ||
       expected.laws !== p.laws ||
       expected.representations !== p.representations ||
@@ -271,6 +274,7 @@ function ReportPanel({
       expected.register !== p.register ||
       expected.closing !== p.closing);
   const blocked =
+    a.governance.blocked ||
     a.claims.blocked ||
     a.laws.blocked ||
     a.representations.blocked ||
@@ -312,7 +316,7 @@ function ReportPanel({
       );
     if (ready && blocked)
       throw Error(
-        "Review litigation, laws and regulations, representations, related parties, group audit, estimates, register and finalisation before submitting.",
+        "Review governance, litigation, laws and regulations, representations, related parties, group audit, estimates, register and finalisation before submitting.",
       );
     const result = reportSchema.safeParse({ ...candidate, ready });
     if (!result.success) throw Error(result.error.issues[0].message);
@@ -438,6 +442,14 @@ function ReportPanel({
           started.
         </p>
       )}
+      {a.governance.versions.length > 0 && (
+        <p>
+          Governance · {a.governance.status}.{" "}
+          {a.governance.record?.exchange === "Inadequate"
+            ? "Reassess risks and evidence given inadequate two-way communication."
+            : "Check significant findings and written communications."}
+        </p>
+      )}
       {a.claims.versions.length > 0 && (
         <p>
           Litigation and claims · {a.claims.status}.{" "}
@@ -518,6 +530,9 @@ function ReportPanel({
               <button onClick={() => update(expected)}>Refresh sources</button>
             )}
             <small>
+              {p.governanceRevision && (
+                <>Governance · {p.governanceRevision.slice(0, 8)} · </>
+              )}
               {p.claims && <>Claims · {p.claims.slice(0, 8)} · </>}
               {p.laws && <>Laws · {p.laws.slice(0, 8)} · </>}
               {p.representations && (

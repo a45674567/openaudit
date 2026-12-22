@@ -1,5 +1,6 @@
 import { filingSchema } from "./filing-schema.ts";
 import { qualitySchema } from "./quality.ts";
+import { governanceSchema } from "./governance.ts";
 import { claimsSchema } from "./claims.ts";
 import { lawsSchema } from "./laws.ts";
 import { representationSchema } from "./representations.ts";
@@ -46,10 +47,20 @@ const doc = z
     region: box.optional(),
     engine: str,
     request: id.optional(),
+    communicationPages: z.number().int().min(1).max(100000).optional(),
     claimPages: z.number().int().min(1).max(100000).optional(),
     representationPages: z.number().int().min(1).max(100000).optional(),
     confirmationPages: z.number().int().min(1).max(100000).optional(),
   })
+  .refine(
+    (d) =>
+      !d.communicationPages ||
+      (!d.claimPages &&
+        !d.representationPages &&
+        !d.confirmationPages &&
+        !d.request),
+    "Separate communication records from other evidence.",
+  )
   .refine(
     (d) =>
       !d.claimPages ||
@@ -84,6 +95,7 @@ export const eventSchema = z.object({
     qualitySchema,
     filingSchema,
     estimateSchema,
+    governanceSchema,
     claimsSchema,
     lawsSchema,
     representationSchema,
@@ -264,6 +276,7 @@ export function versioned(kind: string) {
     "representations",
     "laws",
     "claims",
+    "governance",
     "confirmation",
     "evaluation",
   ].includes(kind);

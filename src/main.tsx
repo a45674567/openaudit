@@ -14,11 +14,13 @@ import { FilingDesk } from "./filing-ui";
 import { Archive, LockKeyhole } from "lucide-react";
 import { FirmDesk } from "./firm-ui";
 import { Building2, UserCheck } from "lucide-react";
+import { GovernanceDesk } from "./governance-ui";
 import { ClaimsDesk } from "./claims-ui";
 import { LawsDesk } from "./laws-ui";
 import { RepresentationsDesk } from "./representations-ui";
 import { RelatedDesk } from "./related-ui";
 import {
+  MessagesSquare,
   Briefcase,
   Gavel,
   FileSignature,
@@ -144,6 +146,7 @@ const icons: Record<Destination, typeof Table2> = {
   Planning: BookOpen,
   Risks: ShieldAlert,
   Workpapers: NotebookPen,
+  Governance: MessagesSquare,
   "Litigation and claims": Briefcase,
   "Laws and regulations": Gavel,
   Representations: FileSignature,
@@ -364,7 +367,11 @@ function App({ win }: { win?: WindowsUI }) {
   const docs = useMemo(
     () =>
       documents.filter(
-        (d) => !d.claimPages && !d.confirmationPages && !d.representationPages,
+        (d) =>
+          !d.communicationPages &&
+          !d.claimPages &&
+          !d.confirmationPages &&
+          !d.representationPages,
       ),
     [documents],
   );
@@ -796,6 +803,14 @@ function App({ win }: { win?: WindowsUI }) {
                     go("Workpapers");
                     setPaperStart(start);
                   }}
+                />
+              ) : view === "Governance" ? (
+                <GovernanceDesk
+                  key={eng}
+                  {...context}
+                  canReview={grant?.role !== "preparer"}
+                  canPrepare={!frozen && grant?.role !== "reviewer"}
+                  open={go}
                 />
               ) : view === "Litigation and claims" ? (
                 <ClaimsDesk
@@ -1258,7 +1273,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.20.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.21.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

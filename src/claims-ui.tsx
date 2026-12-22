@@ -11,8 +11,7 @@ import { readiness } from "./audit";
 import { AssessmentDesk, Choice, type Desk } from "./assessment-ui";
 import { save } from "./store";
 import { download } from "./files";
-import { encode, hash } from "./bytes";
-import { openPdf } from "./pdf";
+import { retainedPdf } from "./retained";
 import { Viewer } from "./viewer";
 import { counselLetter } from "./claims-letter";
 import {
@@ -630,42 +629,8 @@ function Editor({
     wait(true);
     fail("");
     try {
-      if (file.size > 20000000) throw Error("Use a PDF up to 20 MB.");
-      const raw = new Uint8Array(await file.arrayBuffer()),
-        digest = await hash(raw);
-      const existing = documents.find((v) => documentOf(v)?.hash === digest);
-      if (existing) {
-        patch({ doc: existing.id, page: 1 });
-        return;
-      }
-      const data = encode(raw),
-        pdf = await openPdf(data),
-        pages = pdf.numPages;
-      await pdf.loadingTask.destroy();
-      const doc = event(
-        eng,
-        {
-          kind: "doc",
-          value: {
-            name: file.name,
-            hash: digest,
-            data,
-            claimPages: pages,
-            engine: "PDF.js",
-            supplier: "",
-            date: "",
-            invoice: "",
-            currency: "",
-            cents: 0,
-            abn: "",
-            gst: "",
-          },
-        },
-        uuid(),
-        [],
-        actor,
-      );
-      attach([...pending, doc]);
+      const doc = await retainedPdf(file, eng, actor, documents, "claimPages");
+      if (!documents.includes(doc)) attach([...pending, doc]);
       patch({ doc: doc.id, page: 1 });
     } catch (e) {
       fail(message(e));

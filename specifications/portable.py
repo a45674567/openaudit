@@ -17,6 +17,7 @@ SECTIONS = {
     'doc':'evidence/index.json', 'decision':'evidence/decisions.json',
     'letter':'confirmations/requests.json', 'confirmation':'confirmations/outcomes.json',
     'quality':'reviews/quality.json', 'filing':'archive/filing.json',
+    'governance':'reporting/governance.json',
     'claims':'workpapers/claims.json',
     'laws':'planning/laws.json',
     'representations':'reporting/representations.json',
@@ -44,6 +45,11 @@ def index(events):
         path = SECTIONS[event['payload']['kind']]
         result.setdefault(path, []).append(event['id'])
     return result
+
+
+def has_governance(events):
+    return any(p['kind']=='governance' or (p['kind']=='doc' and p['value'].get('communicationPages'))
+               for p in (e['payload'] for e in events))
 
 
 def has_claims(events):
@@ -144,6 +150,52 @@ def check(engagement, events, blobs):
                 raise ValueError('Invalid quality report')
             if any(j['source'] not in basis for j in q.get('judgements',[])):
                 raise ValueError('Missing judgement source')
+        if p['kind']=='governance':
+            if e['target']!=format(int(engagement[0],16)^10,'x')+engagement[1:] or any(
+                    lookup[v]['payload']['kind']!='governance' for v in e['parents']):
+                raise ValueError('Invalid governance register')
+            if len(e['parents'])>1 and not p['resolution'].strip():
+                raise ValueError('Missing reconciliation')
+            if p['paper'] or p['ready']:
+                work=lookup[p['paper']]['payload']
+                if work['kind']!='paper' or not work['ready']:
+                    raise ValueError('Invalid governance workpaper')
+            defects={d['id']:d for d in p['deficiencies']}
+            records=p['communications']
+            if len(defects)!=len(p['deficiencies']) or len({c['id'] for c in records})!=len(records):
+                raise ValueError('Duplicate deficiency or communication')
+            for c in records:
+                if (len(set(c['items']))!=len(c['items']) or not set(c['items'])<=defects.keys()
+                        or len(set(c['topics']))!=len(c['topics'])):
+                    raise ValueError('Invalid communication references')
+                if c['audience']=='Management' and (c['topics'] or any(
+                        defects[i]['management']!='Communicate' for i in c['items'])):
+                    raise ValueError('Invalid management disclosure')
+                if c['doc']:
+                    doc=lookup[c['doc']]['payload']
+                    if doc['kind']!='doc' or not doc['value'].get('communicationPages'):
+                        raise ValueError('Invalid communication document')
+                if c['channel']=='Oral' and (c['doc'] or c['copy']):
+                    raise ValueError('Copy on oral communication')
+                if p['ready'] and (not c['sent'] or not c['record'].strip() or
+                        (c['channel']=='Written' and not (c['doc'] or c['copy'].strip()))):
+                    raise ValueError('Missing delivery record')
+            if p['ready']:
+                for topic in ['Planning','Ethics and independence','Significant findings']:
+                    written=topic=='Ethics and independence' or (topic=='Significant findings' and p['writtenFindings'])
+                    if not any(c['audience']=='Governance' and topic in c['topics'] and
+                               (not written or c['channel']=='Written') for c in records):
+                        raise ValueError('Missing governance communication')
+                for i,d in defects.items():
+                    linked=[c for c in records if i in c['items']]
+                    if d['rating'] in ('Significant','Significant in combination'):
+                        written={c['audience'] for c in linked if c['channel']=='Written'}
+                        if ('Governance' not in written or
+                                (d['management']=='Communicate' and 'Management' not in written) or
+                                d['management'] not in ('Communicate','Inappropriate')):
+                            raise ValueError('Missing written communication')
+                    if d['management']=='Communicate' and not any(c['audience']=='Management' for c in linked):
+                        raise ValueError('Missing management communication')
         if p['kind']=='claims':
             if e['target']!=format(int(engagement[0],16)^9,'x')+engagement[1:] or any(
                     lookup[v]['payload']['kind']!='claims' for v in e['parents']):
@@ -284,11 +336,16 @@ def check(engagement, events, blobs):
                 raise ValueError('Missing estimate workpaper')
         if p['kind']=='review':
             source=lookup[p['revision']]
-            if source['payload']['kind'] in ('estimate','group','related','representations','laws','claims') and (
+            if source['payload']['kind'] in ('estimate','group','related','representations','laws','claims','governance') and (
                     not source['payload']['ready'] or e['target']!=source['target'] or
                     not p['text'].strip() or e['by']==source['by']):
                 raise ValueError('Invalid review')
         if p['kind']=='report':
+            if 'governanceRevision' in p:
+                register=lookup[p['governanceRevision']]['payload']
+                if register['kind']!='governance' or not register['ready'] or (
+                        p['ready'] and any(p[k]!=register[k] for k in ('periodEnd','reportDate'))):
+                    raise ValueError('Invalid governance register reference')
             if 'claims' in p:
                 claims=lookup[p['claims']]['payload']
                 if claims['kind']!='claims' or not claims['ready']:
@@ -432,6 +489,9 @@ def check(engagement, events, blobs):
                     if source['payload']['kind']!='decision' or source['target']!=t['row']:
                         raise ValueError('Invalid evidence revision')
         if p['kind'] == 'doc':
+            if p['value'].get('communicationPages') and any(p['value'].get(k) for k in (
+                    'request','confirmationPages','claimPages','representationPages')):
+                raise ValueError('Retained communication reused for another purpose')
             if p['value'].get('claimPages') and any(p['value'].get(k) for k in ('request','confirmationPages','representationPages')):
                 raise ValueError('Counsel response reused for another purpose')
             required['evidence/originals/'+e['target']+'.pdf'] = p['value']['hash']
@@ -449,7 +509,7 @@ def read(source):
                 any(f.compress_type != ZIP_STORED or '..' in f.filename or f.filename.startswith('/') for f in files)):
             raise ValueError('Invalid ZIP structure')
         manifest = json.loads(archive.read('manifest.json'))
-        if manifest['version'] not in ['0.1','0.2'] + [f'1.{i}' for i in range(17)]:
+        if manifest['version'] not in ['0.1','0.2'] + [f'1.{i}' for i in range(18)]:
             raise ValueError('Unsupported version')
         if names-{'manifest.json'} != set(manifest['files']):
             raise ValueError('Incomplete manifest')
@@ -460,6 +520,8 @@ def read(source):
                 raise ValueError('Invalid fingerprint')
     events = [json.loads(s) for s in data.pop('audit-trail.jsonl').splitlines()]
     minor = int(manifest['version'][2:]) if manifest['version'].startswith('1.') else -1
+    if minor<17 and has_governance(events):
+        raise ValueError('Governance requires format 1.17')
     if minor<16 and has_claims(events):
         raise ValueError('Claims require format 1.16')
     if minor<15 and any(e['payload']['kind']=='laws' for e in events):
@@ -542,6 +604,8 @@ def write(destination, events, blobs):
         version = '1.15'
     if has_claims(events):
         version = '1.16'
+    if has_governance(events):
+        version = '1.17'
     manifest = {'version':version, 'engagement':engagement,
                 'files':{k:sha256(v).hexdigest() for k,v in data.items()}}
     data['manifest.json'] = encode(manifest)
@@ -563,7 +627,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?')
     parser.add_argument('--write', type=Path, help='write a new archive, or an example without a source')
-    parser.add_argument('--version', action='version', version='OpenAudit format 1.16')
+    parser.add_argument('--version', action='version', version='OpenAudit format 1.17')
     options = parser.parse_args()
     if not (options.source or options.write):
         parser.error('Provide a snapshot or --write FILE')

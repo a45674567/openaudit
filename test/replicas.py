@@ -350,6 +350,25 @@ with sync_playwright() as pw:
         b.locator(".claims article").get_by_text("Enquired of both directors and management",exact=False).wait_for(timeout=25000)
         assert b.locator(".claims .riskStatus").inner_text()=="Draft"
         print("Offline claims registers reconciled and synced.")
+        for page,recipients in ((a,"Audit committee"),(b,"Board chair")):
+            page.context.set_offline(True)
+            page.get_by_role("button", name="Governance",exact=True).click()
+            page.get_by_text("Start governance register",exact=True).click()
+            page.locator("[name=recipients]").fill(recipients)
+            page.get_by_text("Save governance draft",exact=True).click()
+            page.get_by_text("Revise governance",exact=True).wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator(".governance .riskStatus").filter(has_text="Conflict").wait_for(timeout=25000)
+            assert page.locator(".governance article").count()==2
+        a.locator(".governance article").filter(has_text="Audit committee").get_by_text("Use this version").click()
+        a.locator("[name=resolution]").fill("Retained both recipients")
+        a.locator("[name=recipients]").fill("Committee and board chair")
+        a.get_by_text("Save governance draft",exact=True).click()
+        b.locator(".governance article").get_by_text("Committee and board chair",exact=False).wait_for(timeout=25000)
+        assert b.locator(".governance .riskStatus").inner_text()=="Draft"
+        print("Offline governance registers reconciled and synced.")
     finally:
         server.terminate()
         server.wait()

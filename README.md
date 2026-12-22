@@ -1,8 +1,10 @@
-# OpenAudit 0.20.0 · Evidence Workbench
+# OpenAudit 0.21.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
+
+**Upgrading from 0.20** — Back up each device and the server. Upgrade the server and every replica, then close older tabs before sharing governance registers or retained communications. These use portable format 1.17. No database migration is required.
 
 **Upgrading from 0.19** — Back up the server and all devices, upgrade the server and every replica, and close older tabs before sharing claims registers or counsel responses. These require portable format 1.16. No database migration is needed.
 
@@ -18,7 +20,7 @@ An experimental local-first audit workbench for Australian external auditors. Th
 
 **Upgrading from 0.13** — Back up devices and the server. Apply the [PostgreSQL migration](deployment/README.md) before starting the new server. SQLite creates its firm table on startup. Upgrade clients and reopen older tabs.
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.20.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.21.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -201,6 +203,19 @@ E1,EAST,2200,0,250.00,Eliminate intragroup payable
 
 This pilot accepts 2–100 components for submission, 10,000 accounts per balance, 50,000 component rows overall and 10,000 journal lines. Each import is limited to 10 MB, each group revision to 25 MB and the entire snapshot to 200 MB. Prepare FX conversion, ownership changes, non-controlling interests and account mappings outside the app. Reconciliation tests arithmetic. It cannot establish completeness of the group perimeter, authenticate communications or evaluate professional judgements.
 
+## Governance communications and control deficiencies
+
+Use **Governance → Start governance register** to practise [ASA 260, paragraphs 11–24](https://standards.auasb.gov.au/node/1967) and [ASA 265, paragraphs 7–11 and Aus 11.1](https://standards.auasb.gov.au/asa-265-mar-2020) on a synthetic engagement. Starting a register activates independent review and completion checks. Older engagements can continue without one.
+
+1. Under **Workpapers**, prepare an **ASA 260 / 265 · Governance communications** workpaper and obtain a separate review. In **Scope**, identify those charged with governance, consider any subgroup and overlap with management, and document timing, scope, significant risks and independence. Select the applicable listed entity and Corporations Act options.
+2. In **Findings**, record judgements on accounting practices, difficulties, discussions and reporting implications. Use wording suitable for the intended audience. Record the overall assessment of controls separately.
+3. In **Deficiencies**, describe each issue, its potential effects and the basis for its significance. Give at least two items the same group when significant in combination. Record management’s response or a follow-up plan. Assign an owner and due date. **Reported fixed** stays open until **Verified** or **Risk accepted**, each with a date and supporting record.
+4. In **Communications**, create separate entries for governance and management. Select only the relevant topics and deficiencies. Save a draft to download editable Word letters. The app sends nothing. Check all free text for sensitive details. Management letters omit governance topics, excluded deficiencies and internal assessments.
+5. Record each discussion or delivery, its date and evidence. For written communications attach a PDF or give the retained copy’s file reference. Significant deficiencies require written communication to governance and to appropriate management unless management communication is inappropriate. Explain any exception. An early oral discussion can supplement the written notice. The pilot requires ASA 260 topics by the proposed report date, ethics and independence in writing, and written findings when oral communication is inadequate. Assess timeliness separately, including for later control letters.
+6. In **Conclusion**, evaluate two-way communication and the impact of any shortcomings, link the reviewed workpaper and submit for another auditor’s review. In **Reporting**, refresh sources and review the updated report. A revised register reopens dependent checks. An open corrective action can remain visible after communication review. Review outstanding actions before locking the file.
+
+Each revision supports 100 deficiencies and 100 communications. The Excel pack includes **Governance**, **Control deficiencies** and **Communications**. All engagement members with access can read the internal notes and retained copies. Use synthetic data only. Professional judgement determines recipients, significance, timeliness and the adequacy of evidence.
+
 ## Litigation and claims
 
 Use **Litigation and claims → Start claims register** with synthetic data to practise [ASA 502, paragraphs 4–7 and Australian additions](https://standards.auasb.gov.au/node/913). The register is optional for older engagements. Starting one activates independent review, reporting and completion checks. The application cannot establish completeness or determine legal privilege. Keep real client details, advice and restricted communications outside this training workspace.
@@ -343,7 +358,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.20 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.21 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -362,6 +377,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - To run the reporting walkthrough against the built server, use `OPENAUDIT_TEST_REGISTER=example.audit python test/leads.py` with an unused output path, then `python test/reporting.py example.audit`. The replica test also checks concurrent report drafts.
+- Run `python test/governance.py` against the built server on port 4173 for offline remediation tracking, targeted Word letters, retained copies, reporting, Excel and portable restore. The two-replica test covers competing governance drafts.
 - Run `python test/claims.py` against the built server on port 4173 for offline enquiries, Word, PDF links, reporting, Excel and portable restore. The two-replica test covers competing claims registers.
 - Run `python test/laws.py` against the built server on port 4173 for the offline ASA 250 workflow, communication dates, reporting, Excel and portable restore. Run `python test/replicas.py` for competing assessments.
 - Run `python test/representations.py` against the built server on port 4173 for offline Word export, outstanding items, PDF page links, review, reporting, Excel and portable restore. The two-replica test also exercises competing letters.

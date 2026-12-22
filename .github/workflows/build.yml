@@ -96,6 +96,7 @@ jobs:
           python test/representations.py
           python test/laws.py
           python test/claims.py
+          python test/governance.py
           python test/quality.py
           python test/quality_team.py
           python test/firm.py

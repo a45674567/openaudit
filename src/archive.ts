@@ -1,3 +1,4 @@
+import { validateGovernance } from "./governance.ts";
 import { validateClaims } from "./claims.ts";
 import { validateLaws } from "./laws.ts";
 import { validateRepresentations } from "./representations.ts";
@@ -52,66 +53,75 @@ export async function snapshot(events: Event[]) {
       {
         version: events.some(
           (e) =>
-            e.payload.kind === "claims" ||
-            (e.payload.kind === "doc" && e.payload.value.claimPages),
+            e.payload.kind === "governance" ||
+            (e.payload.kind === "doc" && e.payload.value.communicationPages),
         )
-          ? "1.16"
-          : events.some((e) => e.payload.kind === "laws")
-            ? "1.15"
-            : events.some(
-                  (e) =>
-                    e.payload.kind === "representations" ||
-                    (e.payload.kind === "doc" &&
-                      e.payload.value.representationPages),
-                )
-              ? "1.14"
-              : events.some((e) => e.payload.kind === "related")
-                ? "1.13"
-                : events.some((e) => e.payload.kind === "group")
-                  ? "1.12"
-                  : events.some((e) => e.payload.kind === "filing")
-                    ? "1.11"
-                    : events.some((e) => e.payload.kind === "quality")
-                      ? "1.10"
-                      : events.some(
-                            (e) =>
-                              e.payload.kind === "estimate" ||
-                              (e.payload.kind === "report" &&
-                                e.payload.estimates),
-                          )
-                        ? "1.9"
-                        : events.some((e) => e.payload.kind === "report")
-                          ? "1.8"
-                          : events.some((e) => e.payload.kind === "closing")
-                            ? "1.7"
-                            : events.some(
-                                  (e) =>
-                                    e.payload.kind === "letter" ||
-                                    e.payload.kind === "confirmation" ||
-                                    (e.payload.kind === "doc" &&
-                                      e.payload.value.confirmationPages),
-                                )
-                              ? "1.6"
+          ? "1.17"
+          : events.some(
+                (e) =>
+                  e.payload.kind === "claims" ||
+                  (e.payload.kind === "doc" && e.payload.value.claimPages),
+              )
+            ? "1.16"
+            : events.some((e) => e.payload.kind === "laws")
+              ? "1.15"
+              : events.some(
+                    (e) =>
+                      e.payload.kind === "representations" ||
+                      (e.payload.kind === "doc" &&
+                        e.payload.value.representationPages),
+                  )
+                ? "1.14"
+                : events.some((e) => e.payload.kind === "related")
+                  ? "1.13"
+                  : events.some((e) => e.payload.kind === "group")
+                    ? "1.12"
+                    : events.some((e) => e.payload.kind === "filing")
+                      ? "1.11"
+                      : events.some((e) => e.payload.kind === "quality")
+                        ? "1.10"
+                        : events.some(
+                              (e) =>
+                                e.payload.kind === "estimate" ||
+                                (e.payload.kind === "report" &&
+                                  e.payload.estimates),
+                            )
+                          ? "1.9"
+                          : events.some((e) => e.payload.kind === "report")
+                            ? "1.8"
+                            : events.some((e) => e.payload.kind === "closing")
+                              ? "1.7"
                               : events.some(
-                                    (e) => e.payload.kind === "register",
+                                    (e) =>
+                                      e.payload.kind === "letter" ||
+                                      e.payload.kind === "confirmation" ||
+                                      (e.payload.kind === "doc" &&
+                                        e.payload.value.confirmationPages),
                                   )
-                                ? "1.5"
-                                : events.some((e) => e.payload.kind === "lead")
-                                  ? "1.4"
+                                ? "1.6"
+                                : events.some(
+                                      (e) => e.payload.kind === "register",
+                                    )
+                                  ? "1.5"
                                   : events.some(
-                                        (e) => e.payload.kind === "risk",
+                                        (e) => e.payload.kind === "lead",
                                       )
-                                    ? "1.3"
+                                    ? "1.4"
                                     : events.some(
-                                          (e) =>
-                                            e.payload.kind === "evaluation",
+                                          (e) => e.payload.kind === "risk",
                                         )
-                                      ? "1.2"
+                                      ? "1.3"
                                       : events.some(
-                                            (e) => e.payload.kind === "balance",
+                                            (e) =>
+                                              e.payload.kind === "evaluation",
                                           )
-                                        ? "1.1"
-                                        : "1.0",
+                                        ? "1.2"
+                                        : events.some(
+                                              (e) =>
+                                                e.payload.kind === "balance",
+                                            )
+                                          ? "1.1"
+                                          : "1.0",
         engagement: events[0].eng,
         files: paths,
       },
@@ -217,6 +227,7 @@ export async function restore(file: File) {
           "representations",
           "laws",
           "claims",
+          "governance",
           "confirmation",
         ].includes(byId.get(p.revision)?.payload.kind || "")) ||
       (p.kind === "resolution" &&
@@ -267,6 +278,13 @@ export async function restore(file: File) {
       if (minor < 14)
         throw Error("Written representations require format 1.14");
       if (p.kind === "representations") validateRepresentations(e, byId);
+    }
+    if (
+      p.kind === "governance" ||
+      (p.kind === "doc" && p.value.communicationPages)
+    ) {
+      if (minor < 17) throw Error("Governance requires format 1.17");
+      if (p.kind === "governance") validateGovernance(e, byId);
     }
     if (p.kind === "claims" || (p.kind === "doc" && p.value.claimPages)) {
       if (minor < 16) throw Error("Claims require format 1.16");
@@ -320,7 +338,8 @@ export async function restore(file: File) {
           original?.payload.kind === "related" ||
           original?.payload.kind === "representations" ||
           original?.payload.kind === "laws" ||
-          original?.payload.kind === "claims") &&
+          original?.payload.kind === "claims" ||
+          original?.payload.kind === "governance") &&
         (!original.payload.ready ||
           !p.text.trim() ||
           !identity(e.by) ||

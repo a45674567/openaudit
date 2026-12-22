@@ -1,3 +1,4 @@
+import { governanceFields, significant, finished } from "./governance";
 import { claimFields, totalProvision, cents, limited } from "./claims";
 import { lawFields, matterFields, matterIssue } from "./laws";
 import { disclaimer, outstanding } from "./representations";
@@ -309,6 +310,134 @@ export async function workbook(events: Event[]) {
           ]);
       if (details.rowCount > 1048576 || judgements.rowCount > 1048576)
         throw Error("Too many quality review rows for Excel.");
+    }
+  }
+  if (audit.governance.versions.length) {
+    const fields = Object.keys(
+      governanceFields,
+    ) as (keyof typeof governanceFields)[];
+    const summary = tab("Governance", [
+      "Revision",
+      "Status",
+      "Prepared by",
+      "Period end",
+      "Proposed report",
+      "Listed",
+      "Corporations Act",
+      "Control opinion",
+      "Written findings",
+      "Two-way exchange",
+      "Significant deficiencies",
+      "Open actions",
+      "Workpaper revision",
+      ...Object.values(governanceFields),
+    ]);
+    const deficiencies = tab("Control deficiencies", [
+      "Revision",
+      "Deficiency ID",
+      "Title",
+      "Identified",
+      "Description",
+      "Potential effects",
+      "Recommendation",
+      "Rating",
+      "Combination",
+      "Basis",
+      "Management route",
+      "Exception",
+      "Response",
+      "Owner",
+      "Due",
+      "Status",
+      "Closed",
+      "Evidence",
+    ]);
+    const communications = tab("Communications", [
+      "Revision",
+      "Communication ID",
+      "Audience",
+      "Recipient",
+      "Subject",
+      "Form",
+      "Planned",
+      "Communicated",
+      "Topics",
+      "Deficiency IDs",
+      "Message",
+      "Delivery record",
+      "File reference",
+      "Retained copy",
+      "Filename",
+      "SHA-256",
+    ]);
+    overview.addRow(["Governance", audit.governance.status]);
+    const byId = new Map(events.map((e) => [e.id, e]));
+    for (const e of audit.governance.versions) {
+      const p = e.payload;
+      if (p.kind !== "governance") continue;
+      summary.addRow([
+        e.id,
+        audit.governance.status,
+        e.by,
+        p.periodEnd,
+        p.reportDate,
+        p.listed,
+        p.corporations,
+        p.controlOpinion,
+        p.writtenFindings,
+        p.exchange,
+        p.deficiencies.filter(significant).length,
+        p.deficiencies.filter((d) => !finished(d)).length,
+        p.paper,
+        ...fields.map((k) => p[k]),
+      ]);
+      for (const d of p.deficiencies)
+        deficiencies.addRow([
+          e.id,
+          d.id,
+          d.title,
+          d.found,
+          d.description,
+          d.effect,
+          d.recommendation,
+          d.rating,
+          d.group,
+          d.basis,
+          d.management,
+          d.exception,
+          d.response,
+          d.owner,
+          d.due,
+          d.stage,
+          d.closed,
+          d.verification,
+        ]);
+      for (const c of p.communications) {
+        const doc = byId.get(c.doc ?? "");
+        if (c.doc && doc?.payload.kind !== "doc")
+          throw Error("Missing retained communication.");
+        const pdf = doc?.payload.kind === "doc" ? doc.payload.value : undefined;
+        communications.addRow([
+          e.id,
+          c.id,
+          c.audience,
+          c.recipient,
+          c.subject,
+          c.channel,
+          c.due,
+          c.sent,
+          c.topics.join(", "),
+          c.items.join(", "),
+          c.body,
+          c.record,
+          c.copy,
+          doc
+            ? { text: "Open PDF", hyperlink: "evidence/" + doc.target + ".pdf" }
+            : null,
+          pdf?.name,
+          pdf?.hash,
+        ]);
+      }
     }
   }
   if (audit.claims.versions.length) {
@@ -1093,6 +1222,8 @@ export async function workbook(events: Event[]) {
             ["Reviewed", v.at],
             ["Review scope", v.payload.text],
           );
+      if (p.governanceRevision)
+        fields.push(["Governance register revision", p.governanceRevision]);
       if (p.claims) fields.push(["Claims register revision", p.claims]);
       if (p.laws) fields.push(["Laws register revision", p.laws]);
       if (p.representations)
