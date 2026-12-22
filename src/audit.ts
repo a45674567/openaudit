@@ -1,3 +1,6 @@
+import { groupState } from "./group.ts";
+import { levels } from "./materiality.ts";
+export { levels };
 import { qualityState, validateQuality, qualityRecord } from "./quality.ts";
 import { estimateState, matchesEstimates } from "./estimates.ts";
 import { closingStatus } from "./closing.ts";
@@ -17,12 +20,6 @@ export type Append = (
   parents?: string[],
   saved?: () => void,
 ) => Promise<void>;
-export function levels(benchmark: number, rate: number, performance: number) {
-  const percent = (n: number, bp: number) =>
-    Number((BigInt(n) * BigInt(bp) + 5000n) / 10000n);
-  const overall = percent(benchmark, rate);
-  return { overall, performance: percent(overall, performance) };
-}
 export function materialityBand(a: bigint, threshold?: Event) {
   const t = threshold?.payload;
   if (t?.kind !== "threshold") return "No materiality selected";
@@ -35,7 +32,7 @@ export function materialityBand(a: bigint, threshold?: Event) {
       : "Below performance";
 }
 export function readiness(events: Event[]) {
-  events=events.filter(e=>e.payload.kind!=="filing");
+  events = events.filter((e) => e.payload.kind !== "filing");
   const { heads, state, rows, approved } = current(events);
   const groups = [...heads.values()],
     papers = groups.filter((g) => g[0].payload.kind === "paper");
@@ -194,6 +191,11 @@ export function readiness(events: Event[]) {
     issues.push(
       "Resolve and independently review accounting estimates and retirements.",
     );
+  const groupAudit = groupState(groups, byId, heads, approved, invalid);
+  if (groupAudit.blocked)
+    issues.push(
+      "Resolve and independently review the group audit and its sources.",
+    );
   const reports = groups.find((g) => g[0].payload.kind === "report") ?? [];
   function reportStatus() {
     if (!reports.length) return "Not started";
@@ -202,6 +204,8 @@ export function readiness(events: Event[]) {
       p = e.payload;
     if (p.kind !== "report" || !p.ready) return "Draft";
     if (
+      groupAudit.blocked ||
+      p.group !== groupAudit.id ||
       estimates.blocked ||
       !matchesEstimates(p.estimates, estimates.ids) ||
       !leads.some((l) => l.status === "Reviewed" && l.group[0].id === p.lead) ||
@@ -302,6 +306,7 @@ export function readiness(events: Event[]) {
       );
   return {
     quality,
+    groupAudit,
     estimates,
     reporting,
     closing,

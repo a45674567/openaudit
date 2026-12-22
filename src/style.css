@@ -1575,3 +1575,17 @@ select[name="response"] {
 .filing form {
   grid-template-columns: minmax(0, 1fr);
 }
+.groupDesk fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.groupDesk .heading { justify-content: space-between; }
+.groupDesk details.group { padding: 14px 18px; }
+.groupDesk pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; }
+.groupFigures { overflow: auto; max-height: 360px; }
+.groupFigures table { border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 13px; }
+.groupFigures :is(th,td) { text-align: right; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.groupFigures thead th { background: var(--sub); position: sticky; top: 0; }
+.groupFigures tr > :first-child { text-align: left; }

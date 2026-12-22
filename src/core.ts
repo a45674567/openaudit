@@ -1,5 +1,6 @@
 import { filingSchema } from "./filing-schema.ts";
 import { qualitySchema } from "./quality.ts";
+import { groupSchema } from "./group.ts";
 import { estimateSchema } from "./estimates.ts";
 import { reportSchema } from "./reporting.ts";
 import { closingSchema } from "./closing.ts";
@@ -66,6 +67,7 @@ export const eventSchema = z.object({
     qualitySchema,
     filingSchema,
     estimateSchema,
+    groupSchema,
     letterSchema,
     confirmationSchema,
     riskSchema,
@@ -236,6 +238,7 @@ export function versioned(kind: string) {
     "report",
     "quality",
     "estimate",
+    "group",
     "confirmation",
     "evaluation",
   ].includes(kind);

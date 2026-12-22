@@ -667,6 +667,7 @@ export function Completion({ events, append }: Props) {
     leads,
     misstatements,
     estimates,
+    groupAudit,
     reporting,
     closing,
     requests,
@@ -685,6 +686,9 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {groupAudit.versions.length > 0 && (
+        <p>Group audit · ASA 600 · {groupAudit.status}</p>
+      )}
       {!!estimates.cases.length && (
         <section className="group">
           <h3>Accounting estimates · ASA 540</h3>

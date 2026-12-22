@@ -253,6 +253,25 @@ with sync_playwright() as pw:
         b.get_by_text("Reconciled assumptions",exact=False).wait_for(timeout=25000)
         assert b.locator(".estimates .conflict").count()==0
         print("Concurrent estimate methods reconciled after reconnecting.")
+        for page,scope in ((a,"North unit"),(b,"East unit")):
+            page.context.set_offline(True)
+            page.get_by_role("button",name="Group audit",exact=True).click()
+            page.get_by_text("Start group audit",exact=True).click()
+            page.locator("[name=scope]").fill(scope)
+            page.get_by_text("Save group draft",exact=True).click()
+            page.get_by_text("Revise group audit",exact=True).wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator(".groupDesk .riskStatus").filter(has_text="Conflict").wait_for(timeout=25000)
+            assert page.get_by_text("Use as starting version",exact=True).count()==2
+        a.get_by_text("Use as starting version",exact=True).first.click()
+        a.locator("[name=scope]").fill("North and East units")
+        a.locator("[name=resolution]").fill("Retained both components")
+        a.get_by_text("Save group draft",exact=True).click()
+        b.locator(".groupDesk").get_by_text("North and East units",exact=False).wait_for(timeout=25000)
+        assert b.locator(".groupDesk .riskStatus").inner_text()=="Draft"
+        print("Competing group scopes preserved and reconciled.")
     finally:
         server.terminate()
         server.wait()

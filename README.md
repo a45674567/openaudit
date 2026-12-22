@@ -1,14 +1,16 @@
-# OpenAudit 0.15.0 · Evidence Workbench
+# OpenAudit 0.16.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
 
+**Upgrading from 0.15** — Back up each replica and upgrade the server and all clients together before sharing group audit records. Close older tabs. No new database migration is required. Group history uses portable format 1.12.
+
 **Upgrading from 0.14** — Back up the server and every replica. Upgrade the server and clients before filing and close older tabs. No new database migration is required for 0.14 databases.
 
 **Upgrading from 0.13** — Back up devices and the server. Apply the [PostgreSQL migration](deployment/README.md) before starting the new server. SQLite creates its firm table on startup. Upgrade clients and reopen older tabs.
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.15.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.16.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -157,6 +159,27 @@ Use **Estimates** to document individual AUD measurements and compare the assump
 
 The Excel evidence pack includes current revisions, workpaper links, judgements, annual flows and sensitivity scenarios. Follow the revision IDs to the report and review history. Keep the portable file for earlier revisions and conflicting branches.
 
+## Group audits and consolidation
+
+**Group audit** supports selected planning, coordination, evaluation and documentation procedures in [ASA 600 (December 2023), paragraphs 16–59](https://standards.auasb.gov.au/node/1102). Use synthetic data. The engagement partner determines scope, directs the work, assesses the evidence and remains responsible for the opinion.
+
+1. Set group materiality in **Planning**. Reconcile the consolidated trial balance in **Analytics**. Prepare workpapers for the component work. Obtain independent reviews of all three sources. Start **Group audit** only for a group engagement. Saving the first draft adds a completion requirement.
+2. Record the perimeter, rationale for selecting components, access restrictions, common controls, aggregation risk and risks of material misstatement. Set the amount regarded as clearly trivial for the group. Assign unique codes, responsible auditors, instructions and due dates. For each component the pilot requires positive performance materiality below group performance materiality and a misstatement reporting threshold at or below the group clearly trivial amount. Assess qualitative matters separately.
+3. For component auditors, save a draft and expand the component to download its instructions. Review all text before sharing it through an approved channel. The download includes the engagement name, period, group revision and that component’s instructions. Record sending, acknowledgement, return, ethics, cooperation, findings, supervision and follow-up. Evaluate late responses. Sending and confirmation are manual. Access to the firm engagement covers the entire group, so keep it restricted to the authorised group team.
+4. Import each component balance using the same `account,opening,closing` layout as the group trial balance. Use the same reporting period, group chart and signed AUD amounts. Import any adjustments or eliminations as a single file using the column order below. CSV and the first sheet of XLSX are supported. Preserve leading zeros with text account codes. Keep original spreadsheets separately. The app stores parsed rows, source names and SHA-256 fingerprints.
+5. Check each component and each journal balances independently in both periods. For each account, the sum of the components plus adjustments must equal the group balance. Include nil balances explicitly, including eliminated accounts. Investigate exceptions, document completeness, policy and period alignment, bias, management and governance communications, and the conclusion. Link a reviewed workpaper for each component. Submit for another auditor’s review.
+6. In **Reporting**, refresh sources and use a reviewed lead schedule based on the same consolidated balance. The proposed date must cover all component returns. Reassess reporting and quality clearance after revisions. Competing offline edits retain both versions until a preparer reconciles them and records the rationale. The Excel pack shows each current version, component work, balances, journal lines and account differences. The portable file retains prior versions.
+
+Example elimination of a reciprocal balance in the current period
+
+```csv
+journal,component,account,opening,closing,reason
+E1,HQ,1200,0,-250.00,Eliminate intragroup receivable
+E1,EAST,2200,0,250.00,Eliminate intragroup payable
+```
+
+This pilot accepts 2–100 components for submission, 10,000 accounts per balance, 50,000 component rows overall and 10,000 journal lines. Each import is limited to 10 MB, each group revision to 25 MB and the entire snapshot to 200 MB. Prepare FX conversion, ownership changes, non-controlling interests and account mappings outside the app. Reconciliation tests arithmetic. It cannot establish completeness of the group perimeter, authenticate communications or evaluate professional judgements.
+
 ## Financial statements and draft reporting
 
 **Reporting** is an optional workbench for synthetic, single-entity AUD examples under a fair presentation framework. It generates comparative statement extracts and selected report sections. Management retains responsibility for financial statement preparation. Evaluate independence and any restrictions on providing non-audit services before considering a real workflow.
@@ -259,7 +282,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.15 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.16 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -278,6 +301,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - To run the reporting walkthrough against the built server, use `OPENAUDIT_TEST_REGISTER=example.audit python test/leads.py` with an unused output path, then `python test/reporting.py example.audit`. The replica test also checks concurrent report drafts.
+- Run `python test/group.py` against the built app on port 4173 for offline coordination, reconciliation, reporting, Excel and Python round trips. The replica test also covers competing group scopes.
 - Run `python test/filing.py` to exercise offline archival, addenda and retention. Run `python test/filing_team.py` for late edits on port 4194. Both require the built app on port 4173.
 - Run `python test/firm.py` for firm monitoring, evaluations, vault and exports and `python test/firm_team.py` for two offline accounts on port 4193. Both use the built app on port 4173.
 - Run `python test/quality.py` against the built server to check eligibility, concerns, response, clearance, reassessment and exports offline. Run `python test/quality_team.py` with port 4192 available for competing offline partner and reviewer actions.

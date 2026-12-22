@@ -14,6 +14,8 @@ import { FilingDesk } from "./filing-ui";
 import { Archive, LockKeyhole } from "lucide-react";
 import { FirmDesk } from "./firm-ui";
 import { Building2, UserCheck } from "lucide-react";
+import { Network } from "lucide-react";
+import { GroupDesk } from "./group-ui";
 import { Estimates } from "./estimates-ui";
 import { Reporting } from "./reporting-ui";
 import { Finalisation } from "./closing-ui";
@@ -132,6 +134,7 @@ const icons: Record<Destination, typeof Table2> = {
   Planning: BookOpen,
   Risks: ShieldAlert,
   Workpapers: NotebookPen,
+  "Group audit": Network,
   Estimates: Calculator,
   Misstatements: Scale,
   Finalisation: CalendarCheck,
@@ -770,6 +773,14 @@ function App({ win }: { win?: WindowsUI }) {
                     setPaperStart(start);
                   }}
                 />
+              ) : view === "Group audit" ? (
+                <GroupDesk
+                  key={eng}
+                  {...context}
+                  canReview={grant?.role !== "preparer"}
+                  canPrepare={!frozen && grant?.role !== "reviewer"}
+                  open={go}
+                />
               ) : view === "Estimates" ? (
                 <Estimates
                   key={eng}
@@ -1191,7 +1202,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.15.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.16.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

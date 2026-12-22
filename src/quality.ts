@@ -170,6 +170,7 @@ function same(a: string[], b: string[]) {
 export const judgementKinds = [
   "paper",
   "estimate",
+  "group",
   "risk",
   "lead",
   "register",

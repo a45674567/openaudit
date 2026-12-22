@@ -1,3 +1,4 @@
+import { consolidate } from "./group";
 import { filingState, verifyFiling } from "./filing";
 import {
   reportSections,
@@ -306,6 +307,163 @@ export async function workbook(events: Event[]) {
         throw Error("Too many quality review rows for Excel.");
     }
   }
+  if (audit.groupAudit.versions.length) {
+    const summary = tab("Group audit", [
+      "Revision",
+      "Status",
+      "Preparer",
+      "At",
+      "Materiality revision",
+      "Balance revision",
+      "Clearly trivial AUD",
+      "Scope",
+      "Risks",
+      "Testing",
+      "Communication",
+      "Conclusion",
+      "Reconciliation of revisions",
+      "Adjustment file",
+      "SHA-256",
+    ]);
+    const components = tab("Components", [
+      "Revision",
+      "Code",
+      "Name",
+      "Team",
+      "Auditor",
+      "Performance AUD",
+      "Report above AUD",
+      "Sent",
+      "Acknowledged",
+      "Due",
+      "Received",
+      "Competence and ethics",
+      "Instructions",
+      "Findings",
+      "Review",
+      "Workpaper revision",
+      "Trial balance",
+      "SHA-256",
+    ]);
+    const inputs = tab("Component balances", [
+      "Revision",
+      "Code",
+      "Account",
+      "Opening AUD",
+      "Closing AUD",
+    ]);
+    const entries = tab("Consolidation journals", [
+      "Revision",
+      "Journal",
+      "Component",
+      "Account",
+      "Opening AUD",
+      "Closing AUD",
+      "Reason",
+    ]);
+    const tie = tab("Consolidation", [
+      "Revision",
+      "Account",
+      "Components open",
+      "Adjustments open",
+      "Group open",
+      "Opening difference",
+      "Components close",
+      "Adjustments close",
+      "Group close",
+      "Closing difference",
+      "Status",
+    ]);
+    overview.addRow(["Group audit", audit.groupAudit.status]);
+    const value = (v: string | null) => (v === null ? null : excel(BigInt(v)));
+    for (const e of audit.groupAudit.versions) {
+      const p = e.payload;
+      if (p.kind !== "group") continue;
+      summary.addRow([
+        e.id,
+        audit.groupAudit.status,
+        e.by,
+        e.at,
+        p.threshold,
+        p.balance,
+        value(p.trivial),
+        p.scope,
+        p.risks,
+        p.testing,
+        p.communication,
+        p.conclusion,
+        p.resolution,
+        p.adjustments?.source,
+        p.adjustments?.hash,
+      ]);
+      for (const c of p.components) {
+        components.addRow([
+          e.id,
+          c.code,
+          c.name,
+          c.team,
+          c.auditor,
+          value(c.performance),
+          value(c.reporting),
+          c.sent,
+          c.acknowledged,
+          c.due,
+          c.received,
+          c.competence,
+          c.instructions,
+          c.findings,
+          c.review,
+          c.paper,
+          c.data?.source,
+          c.data?.hash,
+        ]);
+        for (const r of c.data?.trial ?? [])
+          inputs.addRow([
+            e.id,
+            c.code,
+            r.account,
+            value(r.opening),
+            value(r.closing),
+          ]);
+      }
+      for (const r of p.adjustments?.lines ?? [])
+        entries.addRow([
+          e.id,
+          r.journal,
+          r.component,
+          r.account,
+          value(r.opening),
+          value(r.closing),
+          r.reason,
+        ]);
+      const source = events.find((v) => v.id === p.balance)?.payload;
+      if (source?.kind === "balance") {
+        const result = consolidate(p, source.trial);
+        overview.addRow([
+          "Consolidation exceptions · " + e.id,
+          result.exceptions,
+        ]);
+        for (const r of result.rows)
+          tie.addRow([
+            e.id,
+            r.account,
+            excel(r.components.opening),
+            excel(r.adjustments.opening),
+            excel(r.expected.opening),
+            excel(r.opening),
+            excel(r.components.closing),
+            excel(r.adjustments.closing),
+            excel(r.expected.closing),
+            excel(r.closing),
+            r.status,
+          ]);
+      }
+      if ([inputs, entries, tie, components].some((t) => t.rowCount > 1048576))
+        throw Error(
+          "Resolve group conflicts before exporting more than Excel’s row limit.",
+        );
+    }
+  }
   if (audit.estimates.cases.length) {
     const estimates = tab("Estimates", [
       "Revision",
@@ -496,6 +654,7 @@ export async function workbook(events: Event[]) {
             ["Reviewed", v.at],
             ["Review scope", v.payload.text],
           );
+      if (p.group) fields.push(["Group audit revision", p.group]);
       for (const id of p.estimates ?? [])
         fields.push(["Estimate revision", id]);
       for (const row of fields) summary.addRow([e.id, ...row]);

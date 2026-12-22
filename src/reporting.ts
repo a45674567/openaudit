@@ -80,6 +80,7 @@ const record = z.object({
   balance: ref,
   register: ref,
   closing: ref,
+  group: z.uuid().optional(),
   estimates: z
     .array(z.uuid())
     .min(1)
@@ -140,6 +141,7 @@ export function reportRefs(p: Report) {
     p.balance,
     p.register,
     p.closing,
+    p.group,
     ...(p.estimates ?? []),
   ].filter((v): v is string => !!v);
 }
@@ -216,6 +218,7 @@ export type Sources = {
   trial: Inputs["trial"];
   register?: Register;
   closing?: Closing;
+  lastReturn?: string;
 };
 export function reportSources(
   p: Report,
@@ -224,6 +227,7 @@ export function reportSources(
   const lead = byId.get(p.lead ?? "")?.payload,
     balance = byId.get(p.balance ?? "")?.payload,
     register = byId.get(p.register ?? "")?.payload,
+    group = byId.get(p.group ?? "")?.payload,
     closing = byId.get(p.closing ?? "")?.payload;
   if (
     lead?.kind !== "lead" ||
@@ -238,6 +242,13 @@ export function reportSources(
   return {
     lead,
     trial: balance.trial,
+    lastReturn:
+      group?.kind === "group"
+        ? group.components
+            .map((c) => c.received ?? "")
+            .sort()
+            .at(-1)
+        : undefined,
     register: register?.kind === "register" ? register : undefined,
     closing: closing?.kind === "closing" ? closing : undefined,
   };
@@ -431,6 +442,8 @@ export function forecastGap(src: Sources, figures: Figure[]) {
 export function sourceIssue(p: Report, src: Sources) {
   const figures = mappedFigures(p, src);
   if (!p.ready) return "";
+  if (src.lastReturn && (!p.reportDate || p.reportDate < src.lastReturn))
+    return "The proposed report date cannot precede component returns.";
   const { closing: c } = src;
   if (c && (p.periodEnd !== c.periodEnd || p.reportDate !== c.report))
     return "Align both reporting dates with Finalisation.";
@@ -458,6 +471,16 @@ export function validateReport(e: Event, byId: Map<string, Event>) {
   const p = e.payload;
   if (p.kind !== "report" || e.target !== reportTarget(e.eng))
     throw Error("Invalid reporting target");
+  if (p.group) {
+    const v = byId.get(p.group);
+    if (
+      v?.eng !== e.eng ||
+      v.payload.kind !== "group" ||
+      !v.payload.ready ||
+      v.payload.balance !== p.balance
+    )
+      throw Error("Invalid report group reference");
+  }
   const targets = new Set<string>();
   for (const id of p.estimates ?? []) {
     const v = byId.get(id);
@@ -484,7 +507,12 @@ export function reportSections(p: Report, name: string) {
         ? "Disclaimer of Opinion"
         : p.opinion + " Opinion";
   const subject =
-    "the financial report of " + name + " for the period ended " + p.periodEnd;
+    (p.group
+      ? "the consolidated financial report of "
+      : "the financial report of ") +
+    name +
+    " for the period ended " +
+    p.periodEnd;
   const scope =
     "The financial report comprises the statement of financial position, the statements of profit or loss and other comprehensive income, changes in equity and cash flows, and the accompanying notes.";
   const wording =
@@ -535,7 +563,13 @@ export function reportSections(p: Report, name: string) {
   if (p.other) sections.push(["Other Matter", p.other]);
   sections.push(
     ["Management’s responsibilities for the financial report", p.management],
-    ["Auditor’s responsibilities", p.auditor],
+    [
+      "Auditor’s responsibilities",
+      p.auditor +
+        (p.group && p.opinion !== "Disclaimer"
+          ? " We are responsible for directing, supervising and reviewing the group audit work and remain solely responsible for our audit opinion."
+          : ""),
+    ],
   );
   return sections;
 }

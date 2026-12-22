@@ -17,6 +17,7 @@ SECTIONS = {
     'doc':'evidence/index.json', 'decision':'evidence/decisions.json',
     'letter':'confirmations/requests.json', 'confirmation':'confirmations/outcomes.json',
     'quality':'reviews/quality.json', 'filing':'archive/filing.json',
+    'group':'group/audit.json',
     'estimate':'workpapers/estimates.json',
     'report':'reporting/drafts.json',
     'closing':'reporting/finalisation.json',
@@ -129,6 +130,19 @@ def check(engagement, events, blobs):
                 raise ValueError('Invalid quality report')
             if any(j['source'] not in basis for j in q.get('judgements',[])):
                 raise ValueError('Missing judgement source')
+        if p['kind']=='group':
+            if e['target']!=format(int(engagement[0],16)^6,'x')+engagement[1:]:
+                raise ValueError('Invalid group target')
+            if any(lookup[v]['payload']['kind']!='group' for v in e['parents']):
+                raise ValueError('Invalid group parent')
+            for key in ('threshold','balance'):
+                if (p['ready'] or p[key]) and lookup[p[key]]['payload']['kind']!=key:
+                    raise ValueError('Invalid group source')
+            for c in p['components']:
+                if p['ready'] or c['paper']:
+                    paper=lookup[c['paper']]['payload']
+                    if paper['kind']!='paper' or not paper['ready']:
+                        raise ValueError('Invalid component workpaper')
         if p['kind']=='estimate':
             if e['target']==engagement:
                 raise ValueError('Invalid estimate target')
@@ -140,11 +154,15 @@ def check(engagement, events, blobs):
                 raise ValueError('Missing estimate workpaper')
         if p['kind']=='review':
             source=lookup[p['revision']]
-            if source['payload']['kind']=='estimate' and (
+            if source['payload']['kind'] in ('estimate','group') and (
                     not source['payload']['ready'] or e['target']!=source['target'] or
                     not p['text'].strip() or e['by']==source['by']):
-                raise ValueError('Invalid estimate review')
+                raise ValueError('Invalid estimate or group review')
         if p['kind']=='report':
+            if 'group' in p:
+                group=lookup[p['group']]['payload']
+                if group['kind']!='group' or not group['ready'] or group['balance']!=p['balance']:
+                    raise ValueError('Invalid report group reference')
             refs=p.get('estimates',[])
             if refs!=sorted(set(refs)) or ('estimates' in p and not refs):
                 raise ValueError('Invalid estimate revision order')
@@ -259,7 +277,7 @@ def read(source):
                 any(f.compress_type != ZIP_STORED or '..' in f.filename or f.filename.startswith('/') for f in files)):
             raise ValueError('Invalid ZIP structure')
         manifest = json.loads(archive.read('manifest.json'))
-        if manifest['version'] not in ('0.1','0.2','1.0','1.1','1.2','1.3','1.4','1.5','1.6','1.7','1.8','1.9','1.10','1.11'):
+        if manifest['version'] not in ('0.1','0.2','1.0','1.1','1.2','1.3','1.4','1.5','1.6','1.7','1.8','1.9','1.10','1.11','1.12'):
             raise ValueError('Unsupported version')
         if names-{'manifest.json'} != set(manifest['files']):
             raise ValueError('Incomplete manifest')
@@ -269,32 +287,34 @@ def read(source):
             if sha256(data[path]).hexdigest() != digest:
                 raise ValueError('Invalid fingerprint')
     events = [json.loads(s) for s in data.pop('audit-trail.jsonl').splitlines()]
-    if manifest['version']!='1.11' and any(e['payload']['kind']=='filing' for e in events):
+    if manifest['version']!='1.12' and any(e['payload']['kind']=='group' for e in events):
+        raise ValueError('Group audit requires format 1.12')
+    if manifest['version'] not in ('1.11','1.12') and any(e['payload']['kind']=='filing' for e in events):
         raise ValueError('Filing requires format 1.11')
-    if manifest['version'] not in ('1.10','1.11') and any(e['payload']['kind']=='quality' for e in events):
+    if manifest['version'] not in ('1.10','1.11','1.12') and any(e['payload']['kind']=='quality' for e in events):
         raise ValueError('Quality review requires format 1.10')
-    if manifest['version'] not in ('1.9','1.10','1.11') and any(e['payload']['kind']=='estimate' or (e['payload']['kind']=='report' and 'estimates' in e['payload']) for e in events):
+    if manifest['version'] not in ('1.9','1.10','1.11','1.12') and any(e['payload']['kind']=='estimate' or (e['payload']['kind']=='report' and 'estimates' in e['payload']) for e in events):
         raise ValueError('Estimates require format 1.9')
-    if manifest['version'] not in ('1.8','1.9','1.10','1.11') and any(e['payload']['kind']=='report' for e in events):
+    if manifest['version'] not in ('1.8','1.9','1.10','1.11','1.12') and any(e['payload']['kind']=='report' for e in events):
         raise ValueError('Reporting requires format 1.8')
-    if manifest['version'] not in ('1.7','1.8','1.9','1.10','1.11') and any(e['payload']['kind']=='closing' for e in events):
+    if manifest['version'] not in ('1.7','1.8','1.9','1.10','1.11','1.12') and any(e['payload']['kind']=='closing' for e in events):
         raise ValueError('Finalisation requires format 1.7')
-    if manifest['version'] not in ('1.6','1.7','1.8','1.9','1.10','1.11') and any(
+    if manifest['version'] not in ('1.6','1.7','1.8','1.9','1.10','1.11','1.12') and any(
             e['payload']['kind'] in ('letter','confirmation') or
             (e['payload']['kind']=='doc' and e['payload']['value'].get('confirmationPages'))
             for e in events):
         raise ValueError('Confirmations require format 1.6')
-    if manifest['version'] not in ('1.5','1.6','1.7','1.8','1.9','1.10','1.11') and any(e['payload']['kind']=='register' for e in events):
+    if manifest['version'] not in ('1.5','1.6','1.7','1.8','1.9','1.10','1.11','1.12') and any(e['payload']['kind']=='register' for e in events):
         raise ValueError('Register requires format 1.5')
-    if manifest['version'] not in ('1.4','1.5','1.6','1.7','1.8','1.9','1.10','1.11') and any(e['payload']['kind']=='lead' for e in events):
+    if manifest['version'] not in ('1.4','1.5','1.6','1.7','1.8','1.9','1.10','1.11','1.12') and any(e['payload']['kind']=='lead' for e in events):
         raise ValueError('Lead schedules require format 1.4')
-    if manifest['version'] not in ('1.3','1.4','1.5','1.6','1.7','1.8','1.9','1.10','1.11') and any(e['payload']['kind']=='risk' for e in events):
+    if manifest['version'] not in ('1.3','1.4','1.5','1.6','1.7','1.8','1.9','1.10','1.11','1.12') and any(e['payload']['kind']=='risk' for e in events):
         raise ValueError('Risk register requires format 1.3')
-    if manifest['version'] not in ('1.2','1.3','1.4','1.5','1.6','1.7','1.8','1.9','1.10','1.11') and any(e['payload']['kind']=='evaluation' for e in events):
+    if manifest['version'] not in ('1.2','1.3','1.4','1.5','1.6','1.7','1.8','1.9','1.10','1.11','1.12') and any(e['payload']['kind']=='evaluation' for e in events):
         raise ValueError('Sample evaluation requires format 1.2')
-    if manifest['version'] not in ('1.1','1.2','1.3','1.4','1.5','1.6','1.7','1.8','1.9','1.10','1.11') and any(e['payload']['kind']=='balance' for e in events):
+    if manifest['version'] not in ('1.1','1.2','1.3','1.4','1.5','1.6','1.7','1.8','1.9','1.10','1.11','1.12') and any(e['payload']['kind']=='balance' for e in events):
         raise ValueError('Trial balance requires format 1.1')
-    if manifest['version'] in ('1.0','1.1','1.2','1.3','1.4','1.5','1.6','1.7','1.8','1.9','1.10','1.11'):
+    if manifest['version'] in ('1.0','1.1','1.2','1.3','1.4','1.5','1.6','1.7','1.8','1.9','1.10','1.11','1.12'):
         for path, ids in index(events).items():
             if json.loads(data.pop(path)) != ids:
                 raise ValueError('Inconsistent index')
@@ -331,6 +351,8 @@ def write(destination, events, blobs):
         version = '1.10'
     if any(e['payload']['kind']=='filing' for e in events):
         version = '1.11'
+    if any(e['payload']['kind']=='group' for e in events):
+        version = '1.12'
     manifest = {'version':version, 'engagement':engagement,
                 'files':{k:sha256(v).hexdigest() for k,v in data.items()}}
     data['manifest.json'] = encode(manifest)
@@ -352,7 +374,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?')
     parser.add_argument('--write', type=Path, help='write a new archive, or an example without a source')
-    parser.add_argument('--version', action='version', version='OpenAudit format 1.11')
+    parser.add_argument('--version', action='version', version='OpenAudit format 1.12')
     options = parser.parse_args()
     if not (options.source or options.write):
         parser.error('Provide a snapshot or --write FILE')
