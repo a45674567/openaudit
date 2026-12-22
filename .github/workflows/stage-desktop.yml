@@ -1,0 +1,30 @@
+name: Stage desktop release
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Test and build run on main
+        required: true
+        type: string
+      release_id:
+        description: Empty GitHub release draft targeting the tested commit SHA
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check build, collect installers and attach to draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ inputs.run_id }}
+          DRAFT_ID: ${{ inputs.release_id }}
+        run: python3 deployment/stage_desktop.py
