@@ -99,6 +99,12 @@ const templates = [
     "Completeness",
     "Evaluate management authority, coverage, timing and reliability. Corroborate each representation and investigate exceptions.",
   ],
+  [
+    "ASA 250",
+    "Laws and regulations",
+    "Completeness",
+    "Assess the framework, test direct effects, inspect regulator correspondence and enquire about compliance. Investigate exceptions and evaluate reporting duties.",
+  ],
 ];
 export function Sign({
   e,
@@ -679,6 +685,7 @@ export function Completion({ events, append }: Props) {
     leads,
     misstatements,
     estimates,
+    laws,
     representations,
     related,
     groupAudit,
@@ -700,6 +707,9 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {laws.versions.length > 0 && (
+        <p>Laws and regulations · ASA 250 · {laws.status}</p>
+      )}
       {representations.versions.length > 0 && (
         <p>Written representations · ASA 580 · {representations.status}</p>
       )}

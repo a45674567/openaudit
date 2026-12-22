@@ -1,3 +1,4 @@
+import { lawsReportIssue, type Laws } from "./laws.ts";
 import { disclaimer, type Representations } from "./representations.ts";
 import { z } from "zod";
 import type { Event } from "./core.ts";
@@ -81,6 +82,7 @@ const record = z.object({
   balance: ref,
   register: ref,
   closing: ref,
+  laws: z.uuid().optional(),
   representations: z.uuid().optional(),
   related: z.uuid().optional(),
   group: z.uuid().optional(),
@@ -144,6 +146,7 @@ export function reportRefs(p: Report) {
     p.balance,
     p.register,
     p.closing,
+    p.laws,
     p.representations,
     p.related,
     p.group,
@@ -223,6 +226,7 @@ export type Sources = {
   trial: Inputs["trial"];
   register?: Register;
   closing?: Closing;
+  laws?: Laws;
   representations?: Representations;
   lastReturn?: string;
 };
@@ -233,6 +237,7 @@ export function reportSources(
   const lead = byId.get(p.lead ?? "")?.payload,
     balance = byId.get(p.balance ?? "")?.payload,
     register = byId.get(p.register ?? "")?.payload,
+    laws = byId.get(p.laws ?? "")?.payload,
     representations = byId.get(p.representations ?? "")?.payload,
     group = byId.get(p.group ?? "")?.payload,
     closing = byId.get(p.closing ?? "")?.payload;
@@ -249,6 +254,7 @@ export function reportSources(
   return {
     lead,
     trial: balance.trial,
+    laws: laws?.kind === "laws" ? laws : undefined,
     representations:
       representations?.kind === "representations" ? representations : undefined,
     lastReturn:
@@ -463,6 +469,8 @@ export function sourceIssue(p: Report, src: Sources) {
     if (disclaimer(r) && p.opinion !== "Disclaimer")
       return "ASA 580 paragraph 20 requires a disclaimer of opinion. Reassess the evidence limitation and proposed opinion.";
   }
+  const issue = lawsReportIssue(p, src.laws);
+  if (issue) return issue;
   if (src.lastReturn && (!p.reportDate || p.reportDate < src.lastReturn))
     return "The proposed report date cannot precede component returns.";
   const { closing: c } = src;
@@ -492,6 +500,11 @@ export function validateReport(e: Event, byId: Map<string, Event>) {
   const p = e.payload;
   if (p.kind !== "report" || e.target !== reportTarget(e.eng))
     throw Error("Invalid reporting target");
+  if (p.laws) {
+    const v = byId.get(p.laws);
+    if (v?.eng !== e.eng || v.payload.kind !== "laws" || !v.payload.ready)
+      throw Error("Invalid laws register reference");
+  }
   if (p.representations) {
     const v = byId.get(p.representations);
     if (

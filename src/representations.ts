@@ -18,6 +18,10 @@ export const coreClauses = [
 ] as const;
 export const starters = [
   [
+    "ASA 250",
+    "We have disclosed every known or suspected instance of non-compliance with laws and regulations whose effects should be considered in preparing the financial report.",
+  ],
+  [
     "ASA 240",
     "We have disclosed our assessment of fraud risks, known or suspected fraud and allegations affecting the entity, and acknowledge our responsibilities for controls to prevent and detect fraud.",
   ],

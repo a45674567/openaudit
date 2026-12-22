@@ -7,6 +7,7 @@ import {
   representationRefs,
   validateRepresentations,
 } from "./src/representations.ts";
+import { lawsRefs, validateLaws } from "./src/laws.ts";
 import { relatedRefs, validateRelated } from "./src/related.ts";
 import { groupRefs, validateGroup } from "./src/group.ts";
 import { validateEstimate } from "./src/estimates.ts";
@@ -32,7 +33,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.18.0");
+  console.log("OpenAudit 0.19.0");
   process.exit();
 }
 import { authorize, storage } from "./access.mjs";
@@ -168,41 +169,43 @@ createServer(async (req, res) => {
 async function checkReferences(e) {
   const p = e.payload;
   const ids =
-    p.kind === "representations"
-      ? representationRefs(p)
-      : p.kind === "related"
-        ? relatedRefs(p)
-        : p.kind === "group"
-          ? groupRefs(p)
-          : p.kind === "estimate"
-            ? p.paper
-              ? [p.paper]
-              : []
-            : p.kind === "report"
-              ? reportRefs(p)
-              : p.kind === "closing"
-                ? closingRefs(p)
-                : p.kind === "confirmation"
-                  ? [e.target, ...confirmationRefs(p)]
-                  : p.kind === "register"
-                    ? [e.target, ...references(p)]
-                    : p.kind === "lead"
-                      ? [
-                          ...new Set([
-                            p.balance,
-                            p.ledger,
-                            ...p.notes.flatMap((n) => n.papers),
-                          ]),
-                        ]
-                      : [
-                          ...new Set([
-                            e.target,
-                            ...p.members,
-                            ...p.tests.flatMap((t) =>
-                              t.revision ? [t.revision] : [],
-                            ),
-                          ]),
-                        ];
+    p.kind === "laws"
+      ? lawsRefs(p)
+      : p.kind === "representations"
+        ? representationRefs(p)
+        : p.kind === "related"
+          ? relatedRefs(p)
+          : p.kind === "group"
+            ? groupRefs(p)
+            : p.kind === "estimate"
+              ? p.paper
+                ? [p.paper]
+                : []
+              : p.kind === "report"
+                ? reportRefs(p)
+                : p.kind === "closing"
+                  ? closingRefs(p)
+                  : p.kind === "confirmation"
+                    ? [e.target, ...confirmationRefs(p)]
+                    : p.kind === "register"
+                      ? [e.target, ...references(p)]
+                      : p.kind === "lead"
+                        ? [
+                            ...new Set([
+                              p.balance,
+                              p.ledger,
+                              ...p.notes.flatMap((n) => n.papers),
+                            ]),
+                          ]
+                        : [
+                            ...new Set([
+                              e.target,
+                              ...p.members,
+                              ...p.tests.flatMap((t) =>
+                                t.revision ? [t.revision] : [],
+                              ),
+                            ]),
+                          ];
   const byId = new Map();
   for (let offset = 0; offset < ids.length; offset += 256) {
     const slice = ids.slice(offset, offset + 256);
@@ -219,7 +222,8 @@ async function checkReferences(e) {
         JSON.parse(decrypt(row.event, e.eng + row.id + row.actor)),
       );
   }
-  if (p.kind === "representations") validateRepresentations(e, byId);
+  if (p.kind === "laws") validateLaws(e, byId);
+  else if (p.kind === "representations") validateRepresentations(e, byId);
   else if (p.kind === "related") validateRelated(e, byId);
   else if (p.kind === "group") validateGroup(e, byId);
   else if (p.kind === "estimate") validateEstimate(e, byId);
@@ -366,6 +370,7 @@ async function dispatch(url, user, body) {
         "group",
         "related",
         "representations",
+        "laws",
       ].includes(p.kind)
     )
       await checkReferences(e);
@@ -382,7 +387,8 @@ async function dispatch(url, user, body) {
       if (
         ((decision.payload.kind === "group" ||
           decision.payload.kind === "related" ||
-          decision.payload.kind === "representations") &&
+          decision.payload.kind === "representations" ||
+          decision.payload.kind === "laws") &&
           (!identity(e.by) || identity(e.by) === identity(decision.by))) ||
         decision.target !== e.target ||
         (([
@@ -397,6 +403,7 @@ async function dispatch(url, user, body) {
           "group",
           "related",
           "representations",
+          "laws",
           "risk",
         ].includes(decision.payload.kind) ||
           decision.payload.response) &&
@@ -417,6 +424,7 @@ async function dispatch(url, user, body) {
           "group",
           "related",
           "representations",
+          "laws",
         ].includes(decision.payload.kind) ||
         decision.payload.ready === false
       )

@@ -786,6 +786,11 @@
                 }
               ]
             },
+            "laws": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
             "representations": {
               "type": "string",
               "format": "uuid",
@@ -2129,6 +2134,334 @@
             "paper",
             "ready",
             "retirement"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "laws"
+            },
+            "ready": {
+              "type": "boolean"
+            },
+            "periodEnd": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reportDate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "framework": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "controls": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "enquiries": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "correspondence": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "obligations": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "law": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "Direct financial effect",
+                      "Other relevant law"
+                    ]
+                  },
+                  "exposure": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "testing": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "id",
+                  "law",
+                  "category",
+                  "exposure",
+                  "testing"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "matters": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "obligation": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "facts": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "found": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "owner": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "due": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "stage": {
+                    "type": "string",
+                    "enum": [
+                      "Investigating",
+                      "Suspected",
+                      "Identified",
+                      "Ruled out"
+                    ]
+                  },
+                  "procedures": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "effect": {
+                    "type": "string",
+                    "enum": [
+                      "Unassessed",
+                      "No material effect",
+                      "Material effect adequately reflected",
+                      "Material effect inadequately reflected",
+                      "Potentially material limitation imposed by management or governance",
+                      "Circumstantial limitation"
+                    ]
+                  },
+                  "impact": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "intentional": {
+                    "type": "boolean"
+                  },
+                  "discussion": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "governance": {
+                    "type": "string",
+                    "enum": [
+                      "Undecided",
+                      "Communicated",
+                      "Prohibited by law",
+                      "Clearly inconsequential",
+                      "All governance members already aware through management"
+                    ]
+                  },
+                  "communicated": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "record": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "escalation": {
+                    "type": "string",
+                    "enum": [
+                      "Unassessed",
+                      "No involvement suspected",
+                      "Higher authority notified",
+                      "No higher authority or uncertain response",
+                      "Communication prohibited"
+                    ]
+                  },
+                  "advice": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "external": {
+                    "type": "string",
+                    "enum": [
+                      "Undecided",
+                      "Reporting required",
+                      "Voluntary report appropriate",
+                      "No external report",
+                      "Reporting prohibited"
+                    ]
+                  },
+                  "reported": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decision": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "implications": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "obligation",
+                  "facts",
+                  "found",
+                  "owner",
+                  "due",
+                  "stage",
+                  "procedures",
+                  "effect",
+                  "impact",
+                  "intentional",
+                  "discussion",
+                  "governance",
+                  "communicated",
+                  "record",
+                  "escalation",
+                  "advice",
+                  "external",
+                  "reported",
+                  "decision",
+                  "implications"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "request": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "letter": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "paper": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "conclusion": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "resolution": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          },
+          "required": [
+            "kind",
+            "ready",
+            "periodEnd",
+            "reportDate",
+            "framework",
+            "controls",
+            "enquiries",
+            "correspondence",
+            "obligations",
+            "matters",
+            "request",
+            "letter",
+            "paper",
+            "conclusion",
+            "resolution"
           ],
           "additionalProperties": false
         },

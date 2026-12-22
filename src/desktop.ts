@@ -29,6 +29,7 @@ export const sections = [
       ["Planning", "book"],
       ["Risks", "exclamationmark.shield"],
       ["Workpapers", "doc.text"],
+      ["Laws and regulations", "building.columns"],
       ["Related parties", "person.2.circle"],
       ["Group audit", "square.stack.3d.up"],
       ["Estimates", "function"],

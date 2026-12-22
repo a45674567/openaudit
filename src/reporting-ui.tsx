@@ -88,6 +88,7 @@ function attach(p: Report, id: string, a: Audit) {
       lead: null,
       balance: null,
       register: null,
+      laws: undefined,
       representations: undefined,
       related: undefined,
       group: undefined,
@@ -122,6 +123,7 @@ function attach(p: Report, id: string, a: Audit) {
               ? { ...v, finding: "Pending" as const, reference: "" }
               : v,
           ),
+    laws: a.laws.id,
     representations: a.representations.id,
     related: a.related.id,
     group: a.groupAudit.balance === lead.balance ? a.groupAudit.id : undefined,
@@ -257,6 +259,7 @@ function ReportPanel({
   const stale =
     p.lead &&
     (!matchesEstimates(p.estimates, a.estimates.ids) ||
+      expected.laws !== p.laws ||
       expected.representations !== p.representations ||
       expected.related !== p.related ||
       expected.group !== p.group ||
@@ -264,6 +267,7 @@ function ReportPanel({
       expected.register !== p.register ||
       expected.closing !== p.closing);
   const blocked =
+    a.laws.blocked ||
     a.representations.blocked ||
     a.related.blocked ||
     a.groupAudit.blocked ||
@@ -303,7 +307,7 @@ function ReportPanel({
       );
     if (ready && blocked)
       throw Error(
-        "Review representations, related parties, group audit, estimates, register and finalisation before submitting.",
+        "Review laws and regulations, representations, related parties, group audit, estimates, register and finalisation before submitting.",
       );
     const result = reportSchema.safeParse({ ...candidate, ready });
     if (!result.success) throw Error(result.error.issues[0].message);
@@ -429,6 +433,16 @@ function ReportPanel({
           started.
         </p>
       )}
+      {a.laws.versions.length > 0 && (
+        <p>
+          Laws and regulations · {a.laws.status}.{" "}
+          {a.laws.record?.matters.map((m, i) => (
+            <span key={i}>
+              Matter {i + 1} · {m.effect}.{" "}
+            </span>
+          ))}
+        </p>
+      )}
       {a.representations.versions.length > 0 && (
         <p>
           Written representations · {a.representations.status}.{" "}
@@ -491,6 +505,7 @@ function ReportPanel({
               <button onClick={() => update(expected)}>Refresh sources</button>
             )}
             <small>
+              {p.laws && <>Laws · {p.laws.slice(0, 8)} · </>}
               {p.representations && (
                 <>Representations · {p.representations.slice(0, 8)} · </>
               )}

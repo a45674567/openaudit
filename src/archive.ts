@@ -1,3 +1,4 @@
+import { validateLaws } from "./laws.ts";
 import { validateRepresentations } from "./representations.ts";
 import { validateRelated } from "./related.ts";
 import { validateGroup } from "./group.ts";
@@ -48,53 +49,57 @@ export async function snapshot(events: Event[]) {
     "manifest.json",
     JSON.stringify(
       {
-        version: events.some(
-          (e) =>
-            e.payload.kind === "representations" ||
-            (e.payload.kind === "doc" && e.payload.value.representationPages),
-        )
-          ? "1.14"
-          : events.some((e) => e.payload.kind === "related")
-            ? "1.13"
-            : events.some((e) => e.payload.kind === "group")
-              ? "1.12"
-              : events.some((e) => e.payload.kind === "filing")
-                ? "1.11"
-                : events.some((e) => e.payload.kind === "quality")
-                  ? "1.10"
-                  : events.some(
-                        (e) =>
-                          e.payload.kind === "estimate" ||
-                          (e.payload.kind === "report" && e.payload.estimates),
-                      )
-                    ? "1.9"
-                    : events.some((e) => e.payload.kind === "report")
-                      ? "1.8"
-                      : events.some((e) => e.payload.kind === "closing")
-                        ? "1.7"
-                        : events.some(
-                              (e) =>
-                                e.payload.kind === "letter" ||
-                                e.payload.kind === "confirmation" ||
-                                (e.payload.kind === "doc" &&
-                                  e.payload.value.confirmationPages),
-                            )
-                          ? "1.6"
-                          : events.some((e) => e.payload.kind === "register")
-                            ? "1.5"
-                            : events.some((e) => e.payload.kind === "lead")
-                              ? "1.4"
-                              : events.some((e) => e.payload.kind === "risk")
-                                ? "1.3"
-                                : events.some(
-                                      (e) => e.payload.kind === "evaluation",
-                                    )
-                                  ? "1.2"
+        version: events.some((e) => e.payload.kind === "laws")
+          ? "1.15"
+          : events.some(
+                (e) =>
+                  e.payload.kind === "representations" ||
+                  (e.payload.kind === "doc" &&
+                    e.payload.value.representationPages),
+              )
+            ? "1.14"
+            : events.some((e) => e.payload.kind === "related")
+              ? "1.13"
+              : events.some((e) => e.payload.kind === "group")
+                ? "1.12"
+                : events.some((e) => e.payload.kind === "filing")
+                  ? "1.11"
+                  : events.some((e) => e.payload.kind === "quality")
+                    ? "1.10"
+                    : events.some(
+                          (e) =>
+                            e.payload.kind === "estimate" ||
+                            (e.payload.kind === "report" &&
+                              e.payload.estimates),
+                        )
+                      ? "1.9"
+                      : events.some((e) => e.payload.kind === "report")
+                        ? "1.8"
+                        : events.some((e) => e.payload.kind === "closing")
+                          ? "1.7"
+                          : events.some(
+                                (e) =>
+                                  e.payload.kind === "letter" ||
+                                  e.payload.kind === "confirmation" ||
+                                  (e.payload.kind === "doc" &&
+                                    e.payload.value.confirmationPages),
+                              )
+                            ? "1.6"
+                            : events.some((e) => e.payload.kind === "register")
+                              ? "1.5"
+                              : events.some((e) => e.payload.kind === "lead")
+                                ? "1.4"
+                                : events.some((e) => e.payload.kind === "risk")
+                                  ? "1.3"
                                   : events.some(
-                                        (e) => e.payload.kind === "balance",
+                                        (e) => e.payload.kind === "evaluation",
                                       )
-                                    ? "1.1"
-                                    : "1.0",
+                                    ? "1.2"
+                                    : events.some(
+                                          (e) => e.payload.kind === "balance",
+                                        )
+                                      ? "1.1"
+                                      : "1.0",
         engagement: events[0].eng,
         files: paths,
       },
@@ -126,29 +131,10 @@ export async function restore(file: File) {
       throw Error("Invalid archive entry");
   }
   const m = JSON.parse(await zip.file("manifest.json")!.async("text"));
-  if (
-    ![
-      "0.1",
-      "0.2",
-      "1.0",
-      "1.1",
-      "1.2",
-      "1.3",
-      "1.4",
-      "1.5",
-      "1.6",
-      "1.7",
-      "1.8",
-      "1.9",
-      "1.10",
-      "1.11",
-      "1.12",
-      "1.13",
-      "1.14",
-    ].includes(m.version)
-  )
+  if (!manifest.shape.version.safeParse(m.version).success)
     throw Error("Unsupported format");
   manifest.parse(m);
+  const minor = m.version.startsWith("1.") ? Number(m.version.slice(2)) : -1;
   const get = async (path: string) => {
     const raw = new Uint8Array(await zip.file(path)!.async("uint8array"));
     if ((await hash(raw)) !== m.files[path])
@@ -160,25 +146,7 @@ export async function restore(file: File) {
     .split("\n")
     .map((s) => eventSchema.parse(JSON.parse(s)));
   checkRevisions(events);
-  const index = [
-    "1.0",
-    "1.1",
-    "1.2",
-    "1.3",
-    "1.4",
-    "1.5",
-    "1.6",
-    "1.7",
-    "1.8",
-    "1.9",
-    "1.10",
-    "1.11",
-    "1.12",
-    "1.13",
-    "1.14",
-  ].includes(m.version)
-    ? indexes(events)
-    : new Map<string, string[]>();
+  const index = minor >= 0 ? indexes(events) : new Map<string, string[]>();
   for (const [path, expected] of index) {
     const actual = JSON.parse(new TextDecoder().decode(await get(path)));
     if (JSON.stringify(actual) !== JSON.stringify(expected))
@@ -235,6 +203,7 @@ export async function restore(file: File) {
           "group",
           "related",
           "representations",
+          "laws",
           "confirmation",
         ].includes(byId.get(p.revision)?.payload.kind || "")) ||
       (p.kind === "resolution" &&
@@ -265,121 +234,57 @@ export async function restore(file: File) {
       (p.kind === "letter" ||
         p.kind === "confirmation" ||
         (p.kind === "doc" && p.value.confirmationPages)) &&
-      ![
-        "1.6",
-        "1.7",
-        "1.8",
-        "1.9",
-        "1.10",
-        "1.11",
-        "1.12",
-        "1.13",
-        "1.14",
-      ].includes(m.version)
+      minor < 6
     )
       throw Error("Confirmations require format 1.6");
     if (p.kind === "confirmation") validateConfirmation(e, byId);
     if (
       (p.kind === "estimate" || (p.kind === "report" && p.estimates)) &&
-      !["1.9", "1.10", "1.11", "1.12", "1.13", "1.14"].includes(m.version)
+      minor < 9
     )
       throw Error("Estimates require format 1.9");
     if (p.kind === "quality") {
-      if (!["1.10", "1.11", "1.12", "1.13", "1.14"].includes(m.version))
-        throw Error("Quality review requires format 1.10");
+      if (minor < 10) throw Error("Quality review requires format 1.10");
       checkQuality(e, byId);
     }
     if (
       p.kind === "representations" ||
       (p.kind === "doc" && p.value.representationPages)
     ) {
-      if (m.version !== "1.14")
+      if (minor < 14)
         throw Error("Written representations require format 1.14");
       if (p.kind === "representations") validateRepresentations(e, byId);
     }
+    if (p.kind === "laws") {
+      if (minor < 15) throw Error("Laws require format 1.15");
+      validateLaws(e, byId);
+    }
     if (p.kind === "related") {
-      if (!["1.13", "1.14"].includes(m.version))
-        throw Error("Related parties require format 1.13");
+      if (minor < 13) throw Error("Related parties require format 1.13");
       validateRelated(e, byId);
     }
     if (p.kind === "group") {
-      if (!["1.12", "1.13", "1.14"].includes(m.version))
-        throw Error("Group audit requires format 1.12");
+      if (minor < 12) throw Error("Group audit requires format 1.12");
       validateGroup(e, byId);
     }
     if (p.kind === "estimate") validateEstimate(e, byId);
     if (p.kind === "report") {
-      if (
-        !["1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14"].includes(
-          m.version,
-        )
-      )
-        throw Error("Reporting requires format 1.8");
+      if (minor < 8) throw Error("Reporting requires format 1.8");
       validateReport(e, byId);
     }
     if (p.kind === "closing") {
-      if (
-        !["1.7", "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14"].includes(
-          m.version,
-        )
-      )
-        throw Error("Finalisation requires format 1.7");
+      if (minor < 7) throw Error("Finalisation requires format 1.7");
       validateClosing(e, byId);
     }
     if (p.kind === "register") {
-      if (
-        ![
-          "1.5",
-          "1.6",
-          "1.7",
-          "1.8",
-          "1.9",
-          "1.10",
-          "1.11",
-          "1.12",
-          "1.13",
-          "1.14",
-        ].includes(m.version)
-      )
-        throw Error("Register requires format 1.5");
+      if (minor < 5) throw Error("Register requires format 1.5");
       validateRegister(e, byId);
     }
     if (p.kind === "lead") {
-      if (
-        ![
-          "1.4",
-          "1.5",
-          "1.6",
-          "1.7",
-          "1.8",
-          "1.9",
-          "1.10",
-          "1.11",
-          "1.12",
-          "1.13",
-          "1.14",
-        ].includes(m.version)
-      )
-        throw Error("Lead schedules require format 1.4");
+      if (minor < 4) throw Error("Lead schedules require format 1.4");
       validateLead(e, byId);
     }
-    if (
-      p.kind === "risk" &&
-      ![
-        "1.3",
-        "1.4",
-        "1.5",
-        "1.6",
-        "1.7",
-        "1.8",
-        "1.9",
-        "1.10",
-        "1.11",
-        "1.12",
-        "1.13",
-        "1.14",
-      ].includes(m.version)
-    )
+    if (p.kind === "risk" && minor < 3)
       throw Error("Risk register requires format 1.3");
     if (
       p.kind === "paper" &&
@@ -388,24 +293,7 @@ export async function restore(file: File) {
     )
       throw Error("Invalid audit programme link");
     if (p.kind === "evaluation") {
-      if (
-        ![
-          "1.2",
-          "1.3",
-          "1.4",
-          "1.5",
-          "1.6",
-          "1.7",
-          "1.8",
-          "1.9",
-          "1.10",
-          "1.11",
-          "1.12",
-          "1.13",
-          "1.14",
-        ].includes(m.version)
-      )
-        throw Error("Sample evaluation requires format 1.2");
+      if (minor < 2) throw Error("Sample evaluation requires format 1.2");
       await validateEvaluation(e, byId);
     }
     if (p.kind === "review") {
@@ -413,7 +301,8 @@ export async function restore(file: File) {
       if (
         (original?.payload.kind === "group" ||
           original?.payload.kind === "related" ||
-          original?.payload.kind === "representations") &&
+          original?.payload.kind === "representations" ||
+          original?.payload.kind === "laws") &&
         (!original.payload.ready ||
           !p.text.trim() ||
           !identity(e.by) ||
@@ -440,26 +329,7 @@ export async function restore(file: File) {
     }
     if (p.kind === "balance") {
       const ledger = byId.get(e.target)?.payload;
-      if (
-        ![
-          "1.1",
-          "1.2",
-          "1.3",
-          "1.4",
-          "1.5",
-          "1.6",
-          "1.7",
-          "1.8",
-          "1.9",
-          "1.10",
-          "1.11",
-          "1.12",
-          "1.13",
-          "1.14",
-        ].includes(m.version) ||
-        ledger?.kind !== "ledger" ||
-        !matchesLedger(p, ledger)
-      )
+      if (minor < 1 || ledger?.kind !== "ledger" || !matchesLedger(p, ledger))
         throw Error("Invalid trial balance reference or control totals");
     }
     if (
@@ -482,10 +352,7 @@ export async function restore(file: File) {
       p.value.data = encode(raw);
     }
   }
-  if (
-    events.some((e) => e.payload.kind === "filing") &&
-    !["1.11", "1.12", "1.13", "1.14"].includes(m.version)
-  )
+  if (events.some((e) => e.payload.kind === "filing") && minor < 11)
     throw Error("Filing requires format 1.11");
   await verifyFiling(events);
   return events;

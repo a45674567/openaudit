@@ -94,6 +94,7 @@ jobs:
           python test/group.py
           python test/related.py
           python test/representations.py
+          python test/laws.py
           python test/quality.py
           python test/quality_team.py
           python test/firm.py

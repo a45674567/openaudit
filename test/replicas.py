@@ -312,6 +312,25 @@ with sync_playwright() as pw:
         b.locator(".reps article").get_by_text("Banksia Audit Group",exact=False).wait_for(timeout=25000)
         assert b.locator(".reps .riskStatus").inner_text()=="Draft"
         print("Offline representation letters reconciled and synced.")
+        for page,framework in ((a,"Permit register"),(b,"Licence register")):
+            page.context.set_offline(True)
+            page.get_by_role("button", name="Laws and regulations",exact=True).click()
+            page.get_by_text("Start assessment",exact=True).click()
+            page.locator("[name=framework]").fill(framework)
+            page.get_by_text("Save assessment draft",exact=True).click()
+            page.get_by_text("Revise assessment",exact=True).wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator(".laws .riskStatus").filter(has_text="Conflict").wait_for(timeout=25000)
+            assert page.locator(".laws article").count()==2
+        a.locator(".laws article").filter(has_text="Permit register").get_by_text("Use this version").click()
+        a.locator("[name=resolution]").fill("Checked both frameworks")
+        a.locator("[name=framework]").fill("Permits and licences")
+        a.get_by_text("Save assessment draft",exact=True).click()
+        b.locator(".laws article").get_by_text("Permits and licences",exact=False).wait_for(timeout=25000)
+        assert b.locator(".laws .riskStatus").inner_text()=="Draft"
+        print("Offline laws registers reconciled and synced.")
     finally:
         server.terminate()
         server.wait()

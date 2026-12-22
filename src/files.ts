@@ -1,3 +1,4 @@
+import { lawFields, matterFields, matterIssue } from "./laws";
 import { disclaimer, outstanding } from "./representations";
 import { procedures, listingEvents, exposure, testAmount } from "./related";
 import { consolidate } from "./group";
@@ -307,6 +308,94 @@ export async function workbook(events: Event[]) {
           ]);
       if (details.rowCount > 1048576 || judgements.rowCount > 1048576)
         throw Error("Too many quality review rows for Excel.");
+    }
+  }
+  if (audit.laws.versions.length) {
+    const lawKeys = Object.keys(lawFields) as (keyof typeof lawFields)[];
+    const matterKeys = Object.keys(
+      matterFields,
+    ) as (keyof typeof matterFields)[];
+    const summary = tab("Laws and regulations", [
+      "Revision",
+      "Status",
+      "Preparer",
+      "Period end",
+      "Proposed report",
+      "Workpaper revision",
+      "Letter revision",
+      ...Object.values(lawFields),
+    ]);
+    const obligations = tab("Obligations", [
+      "Revision",
+      "Obligation ID",
+      "Law or regulation",
+      "Category",
+      "Exposure",
+      "Audit work and evidence",
+    ]);
+    const matters = tab("Investigations", [
+      "Revision",
+      "Matter",
+      "Obligation ID",
+      "Law or regulation",
+      "Finding",
+      "Effect",
+      "Responsible auditor",
+      "Discovered",
+      "Follow-up due",
+      "Intentional and material",
+      "Governance",
+      "Communicated",
+      "Escalation",
+      "External reporting",
+      "Reported",
+      "Incomplete assessment",
+      ...Object.values(matterFields),
+    ]);
+    overview.addRow(["Laws and regulations", audit.laws.status]);
+    for (const e of audit.laws.versions) {
+      const p = e.payload;
+      if (p.kind !== "laws") continue;
+      summary.addRow([
+        e.id,
+        audit.laws.status,
+        e.by,
+        p.periodEnd,
+        p.reportDate,
+        p.paper,
+        p.letter,
+        ...lawKeys.map((k) => p[k]),
+      ]);
+      for (const o of p.obligations)
+        obligations.addRow([
+          e.id,
+          o.id,
+          o.law,
+          o.category,
+          o.exposure,
+          o.testing,
+        ]);
+      p.matters.forEach((m, i) =>
+        matters.addRow([
+          e.id,
+          i + 1,
+          m.obligation,
+          p.obligations.find((o) => o.id === m.obligation)?.law,
+          m.stage,
+          m.effect,
+          m.owner,
+          m.found,
+          m.due,
+          m.intentional,
+          m.governance,
+          m.communicated,
+          m.escalation,
+          m.external,
+          m.reported,
+          matterIssue(m, p.reportDate),
+          ...matterKeys.map((k) => m[k]),
+        ]),
+      );
     }
   }
   if (audit.representations.versions.length) {
@@ -883,6 +972,7 @@ export async function workbook(events: Event[]) {
             ["Reviewed", v.at],
             ["Review scope", v.payload.text],
           );
+      if (p.laws) fields.push(["Laws register revision", p.laws]);
       if (p.representations)
         fields.push(["Representation revision", p.representations]);
       if (p.related) fields.push(["Related party revision", p.related]);
