@@ -9,6 +9,7 @@ import {
 } from "./desktop";
 import "./apple.css";
 type WindowsUI = typeof import("./windows");
+import { identity as auditIdentity } from "./quality";
 import { QualityDesk } from "./quality-ui";
 import { FilingDesk } from "./filing-ui";
 import { Archive, LockKeyhole } from "lucide-react";
@@ -1297,7 +1298,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.24.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.25.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
@@ -1325,7 +1326,11 @@ function App({ win }: { win?: WindowsUI }) {
                     !account.engagements.includes(id)
                   )
                     throw Error("No staff access to this engagement");
-                  Object.assign(c, { name: account.name, role: account.role });
+                  Object.assign(c, {
+                    name: account.name,
+                    role: account.role,
+                    hardened: account.hardened,
+                  });
                   await sync(id, c);
                   if (!(await db.events.where({ eng: id }).count()))
                     throw Error("Engagement not found");
@@ -1341,6 +1346,12 @@ function App({ win }: { win?: WindowsUI }) {
                 download it. Local changes and original PDFs upload
                 automatically while connected. After connecting, the firm limits
                 offline access to this engagement.
+                {connect(eng)?.hardened && (
+                  <strong>
+                    {" "}
+                    Hardened server · Encrypted workspace required
+                  </strong>
+                )}
                 {grant && (
                   <>
                     <br />
@@ -1411,6 +1422,7 @@ function App({ win }: { win?: WindowsUI }) {
                   const text = String(
                     new FormData(e.currentTarget).get("note"),
                   );
+                  if (!text.trim()) return;
                   append(
                     (e.nativeEvent as SubmitEvent).submitter?.id === "approve"
                       ? {
@@ -1431,7 +1443,9 @@ function App({ win }: { win?: WindowsUI }) {
                 <button disabled={frozen}>Add comment</button>
                 {state(row.id).decision &&
                   status(row) !== "Reviewed" &&
-                  state(row.id).versions[0].by !== context.actor && (
+                  !!auditIdentity(context.actor) &&
+                  auditIdentity(state(row.id).versions[0].by) !==
+                    auditIdentity(context.actor) && (
                     <button disabled={frozen} className="primary" id="approve">
                       Approve revision
                     </button>

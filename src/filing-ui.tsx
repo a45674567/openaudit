@@ -294,7 +294,10 @@ export function FilingDesk({ events, actor, role, connection, open }: Args) {
   const issue = <p role="alert">{error}</p>;
   const count = events.length - s.chain.length;
   const ready =
-    !!a.signed.length && a.quality.status === "Cleared" && reportDate;
+    (!a.quality.listed || a.quality.plan?.required) &&
+    !!a.signed.length &&
+    a.quality.status === "Cleared" &&
+    reportDate;
   return (
     <div className="quality filing">
       <div className="heading">
@@ -617,6 +620,12 @@ export function FilingDesk({ events, actor, role, connection, open }: Args) {
             </p>
             <button onClick={() => open("Completion")}>View completion</button>
           </div>
+          {a.quality.listed && !a.quality.plan?.required && (
+            <p role="alert">
+              Revise the quality plan to require independent review for the
+              listed entity.
+            </p>
+          )}
           {ready && !manager && (
             <p>Only {partner} can record the report date.</p>
           )}

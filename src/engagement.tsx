@@ -1,3 +1,5 @@
+import { standards } from "./standards";
+import { identity } from "./quality";
 import { isFrozen } from "./core";
 import type { PaperStart, ResponseLink } from "./risk";
 import { project, populationRows } from "./sampling";
@@ -158,7 +160,8 @@ export function Sign({
             {x.payload.kind === "review" && x.payload.text}
           </p>
         ))
-      ) : isFrozen(events) ? null : e.by === actor ? (
+      ) : isFrozen(events) ? null : !identity(actor) ||
+        identity(e.by) === identity(actor) ? (
         <p>Another auditor must review this revision.</p>
       ) : (
         <form
@@ -703,6 +706,8 @@ export function Materiality(props: Props) {
   );
 }
 export function Completion({ events, append }: Props) {
+  const audit = readiness(events);
+  const report = standards(events, audit);
   const {
     quality,
     issues,
@@ -729,10 +734,40 @@ export function Completion({ events, append }: Props) {
     evaluations,
     risks,
     samplingScope,
-  } = readiness(events);
+  } = audit;
   return (
     <>
       <h2>Completion review</h2>
+      <details className="group standards">
+        <summary>
+          Australian standards checks · {report.attention}{" "}
+          {report.attention === 1 ? "needs" : "need"} attention ·{" "}
+          {report.manual} manual
+        </summary>
+        <p>
+          These checks look for documentation and consistent references. Confirm
+          the applicable standards, actual work dates and sufficiency of
+          evidence separately. A recorded item does not establish compliance.
+        </p>
+        {report.checks.map((c) => (
+          <section key={c.code}>
+            <strong>
+              {c.reference} · {c.result}
+            </strong>
+            <p>{c.detail}</p>
+            {c.revisions.length > 0 && (
+              <small>
+                Revisions ·{" "}
+                {c.revisions
+                  .slice(0, 8)
+                  .map((id) => id.slice(0, 8))
+                  .join(", ")}
+                {c.revisions.length > 8 ? " …" : ""}
+              </small>
+            )}
+          </section>
+        ))}
+      </details>
       <p>
         Engagement quality · {quality.status}
         {!quality.history.length &&

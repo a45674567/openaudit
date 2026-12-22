@@ -1645,6 +1645,9 @@ select[name="response"] {
 .reps .group .tools strong { max-width: 42%; }
 .reps .group label.check { align-items:center; }
 .reps .group > button { margin-top: 8px; }
+.standards { padding: 16px; overflow-wrap: anywhere; }
+.standards section { padding: 12px 0; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+.standards section p { margin: 6px 0; }
 .assessment .lawPair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
 .assessment :is(select, input) { min-width: 0; max-width: 100%; }
 .assessment .group > button { margin-top: 8px; }

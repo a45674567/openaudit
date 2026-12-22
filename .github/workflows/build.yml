@@ -39,7 +39,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p deliverable
-          cp LICENSE README.md ROADMAP.md dist/third-party.txt deliverable/
+          cp LICENSE README.md ROADMAP.md STANDARDS.md dist/third-party.txt deliverable/
+          mkdir -p deliverable/deployment
+          cp deployment/{README,HARDENING}.md deliverable/deployment/
           case "$RUNNER_OS" in
             Linux) cp src-tauri/target/release/bundle/deb/*.deb deliverable/ ;;
             Windows) cp src-tauri/target/release/bundle/nsis/*.exe deliverable/ ;;
@@ -83,6 +85,7 @@ jobs:
           trap 'docker compose down' EXIT
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:4173/ -o /dev/null
           python test/desktop.py
+          python test/hardened.py
           python test/balance.py
           python test/sampling.py
           python test/risk.py

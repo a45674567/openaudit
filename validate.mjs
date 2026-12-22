@@ -1,24 +1,103 @@
 #!/usr/bin/env node
 import { stat, readFile } from "node:fs/promises";
 import { restore } from "./src/archive.ts";
-const args = process.argv.slice(2);
-if (args.includes("--help"))
-  console.log(
-    "Usage: openaudit-validate [OPTION] FILE...\nVerify portable engagement structure, links and file fingerprints.\n  --help     display this help and exit\n  --version  display version and exit",
-  );
-else if (args.includes("--version")) console.log("openaudit-validate 0.24.0");
-else if (!args.length) {
-  console.error("openaudit-validate: missing operand. Try --help.");
-  process.exitCode = 2;
-} else
-  for (const path of args) {
+import { standards } from "./src/standards.ts";
+import { parseArgs } from "node:util";
+async function main() {
+  let args;
+  try {
+    args = parseArgs({
+      allowPositionals: true,
+      options: {
+        help: { type: "boolean", short: "h" },
+        version: { type: "boolean" },
+        standards: { type: "boolean" },
+        json: { type: "boolean" },
+      },
+    });
+  } catch (e) {
+    console.error("openaudit-validate: " + e.message);
+    return 2;
+  }
+  const { values, positionals } = args;
+  if (values.help) {
+    console.log(`Usage: openaudit-validate [OPTION]... FILE...
+Verify portable engagement structure, links and file fingerprints.
+  --standards  check selected Australian audit documentation criteria
+  --json       write one JSON object per file
+  -h, --help   display this help and exit
+  --version    display version and exit
+
+Exit status is 0 for successful checks, 1 for invalid files or attention
+items, and 2 for usage errors. Manual checks require auditor judgement.`);
+    return 0;
+  }
+  if (values.version) {
+    console.log("openaudit-validate 0.25.0");
+    return 0;
+  }
+  if (!positionals.length) {
+    console.error("openaudit-validate: missing operand. Try --help.");
+    return 2;
+  }
+  let status = 0;
+  for (const path of positionals) {
     try {
       if ((await stat(path)).size > 200000000)
         throw Error("Package over 200 MB");
       const events = await restore(new File([await readFile(path)], path));
-      console.log(path + " OK (" + events.length + " events)");
+      const report = values.standards ? standards(events) : undefined;
+      if (report?.attention) status = 1;
+      if (values.json)
+        console.log(
+          JSON.stringify({
+            path,
+            integrity: true,
+            events: events.length,
+            standards: report,
+          }),
+        );
+      else {
+        console.log(path + " OK (" + events.length + " events)");
+        if (report) {
+          console.log(
+            "Australian documentation checks " +
+              report.criteriaVersion +
+              " · " +
+              report.attention +
+              (report.attention === 1
+                ? " needs attention · "
+                : " need attention · ") +
+              report.manual +
+              " manual",
+          );
+          for (const c of report.checks)
+            console.log(
+              c.result +
+                " · " +
+                c.reference +
+                " · " +
+                c.detail +
+                (c.revisions.length ? " [" + c.revisions.join(", ") + "]" : ""),
+            );
+          console.log(
+            "Verify applicability and evidence independently. These checks cannot certify compliance.",
+          );
+        }
+      }
     } catch (e) {
-      console.error("openaudit-validate: " + path + ": " + e.message);
-      process.exitCode = 1;
+      status = 1;
+      if (values.json)
+        console.log(
+          JSON.stringify({
+            path,
+            integrity: false,
+            error: "Unable to validate file",
+          }),
+        );
+      else console.error("openaudit-validate: " + path + ": " + e.message);
     }
   }
+  return status;
+}
+process.exitCode = await main();

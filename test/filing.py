@@ -70,16 +70,24 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
             writeFileSync(process.argv[1],await snapshot((await filingFixture()).work));
             """,str(source)],check=True)
     page=workspace()
+    with ZipFile(source) as existing:
+        version=json.loads(existing.read("manifest.json"))["version"]
     import_file(source)
     actor("Pat")
     click("File assembly")
     assert page.get_by_role("button",name="Record report date").is_disabled()
     click("View completion")
+    page.locator(".standards summary").click()
+    assert "1 needs attention" in page.locator(".standards summary").inner_text()
     values(summary="Considered all procedures, misstatements and subsequent events.",
            quality="Partner clearance and independent review recorded.",
            report="Reviewed proposed reporting position and disclosures.")
     click("Record assessment")
     wait("Current assessment recorded")
+    page.locator(".standards summary").filter(has_text="0 need attention").wait_for()
+    if sample:
+        page.locator(".content").evaluate("e=>e.scrollTop=0")
+        page.screenshot(path=sample+"-checks.png")
     click("File assembly")
     click("Record report date")
     values(reference="Training report TR-2026-09, recorded separately.",
@@ -141,7 +149,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     package=export("Portable audit file","file.audit")
     excel=export("Excel evidence pack","file.zip")
     with ZipFile(package) as archive:
-        assert json.loads(archive.read("manifest.json"))["version"]=="1.11"
+        assert json.loads(archive.read("manifest.json"))["version"]=="1."+str(max(11,int(version.split(".")[1])))
         ids=json.loads(archive.read("archive/filing.json"))
         assert len(ids)==5
     with ZipFile(excel) as archive:
@@ -151,7 +159,8 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert dict(list(book["Summary"].values)[1:])["Retention hold"]=="Active"
     copy=Path(tmp)/"copy.audit"
     subprocess.run(["python","specifications/portable.py",package,"--write",copy],check=True)
-    subprocess.run(["node","validate.mjs",copy],check=True)
+    checks=subprocess.check_output(["node","validate.mjs","--standards","--json",copy],text=True)
+    assert json.loads(checks)["standards"]["attention"]==0
     page=workspace()
     import_file(copy)
     click("File assembly")

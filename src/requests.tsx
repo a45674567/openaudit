@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { bytes, encode } from "./bytes";
 import { event, type Event } from "./core";
 import { extract } from "./pdf";
-import { save, type Connection } from "./store";
+import { vaultMessage, vaultHeaders, save, type Connection } from "./store";
 type Request = {
   id: string;
   title: string;
@@ -12,7 +12,12 @@ type Request = {
   name?: string;
   status: string;
 };
-type Identity = { name: string; role: string; engagements: string[] };
+type Identity = {
+  hardened?: boolean;
+  name: string;
+  role: string;
+  engagements: string[];
+};
 async function api<T>(c: Connection, route: string, body: object): Promise<T> {
   const server = new URL(c.url);
   if (
@@ -26,6 +31,7 @@ async function api<T>(c: Connection, route: string, body: object): Promise<T> {
   const res = await fetch(server.origin + "/api/" + route, {
     method: "POST",
     headers: {
+      ...vaultHeaders(),
       Authorization: "Bearer " + c.token,
       "Content-Type": "application/json",
     },
@@ -33,6 +39,7 @@ async function api<T>(c: Connection, route: string, body: object): Promise<T> {
     redirect: "error",
     signal: AbortSignal.timeout(45000),
   });
+  if (res.status === 428) throw Error(vaultMessage);
   if (!res.ok)
     throw Error(
       "Request failed (" +

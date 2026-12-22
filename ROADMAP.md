@@ -1,6 +1,6 @@
 # OpenAudit pilot roadmap
 
-Version 0.24 implements the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.25 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## What to try
 
@@ -29,6 +29,10 @@ The three desktop packages use the same workspace. The macOS app has a SwiftUI s
 | ASA 570, 700 | Finalisation, Reporting | Going concern, financial statements and proposed reporting position |
 
 Additional workflows cover laws and regulations, governance and control deficiencies, litigation, related parties, subsequent events, written representations, group audits, key audit matters and other information. Review the [workflow notes](README.md#engagement-workflow) and the [applicable AUASB pronouncements](https://standards.auasb.gov.au/) for each engagement. Starting a register is a user decision. A missing optional register does not establish that the relevant work was unnecessary.
+
+## Production readiness work in 0.25
+
+The [hardened profile](deployment/HARDENING.md) adds configuration checks, mandatory encrypted server storage, author checks and shorter offline access. The [standards validation matrix](STANDARDS.md) describes selected AUASB criteria and the corresponding automated and manual checks. The archive reader verifies stored ZIP structure before processing the manifest.
 
 ## Before any real engagement
 

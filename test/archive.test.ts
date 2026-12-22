@@ -76,3 +76,45 @@ test("portable format retains extension metadata and detects revision cycles", a
   a.parents.push(b.id);
   await assert.rejects(async () => restore(await file([root, a, b])), /Cyclic/);
 });
+
+test("portable import enforces stored ZIP entries before parsing content", async () => {
+  const eng = uuid(),
+    source = event(
+      eng,
+      { kind: "eng", name: "Test", period: "2026" },
+      eng,
+      [],
+      "Tester",
+    );
+  const original = await snapshot([source]);
+  const zip = await JSZip.loadAsync(original);
+  const load = (data: Uint8Array<ArrayBuffer>) =>
+    restore(new File([data], "input.audit"));
+  const packed = await zip.generateAsync({
+    type: "uint8array",
+    compression: "DEFLATE",
+  });
+  await assert.rejects(load(packed), /stored ZIP/);
+  const changed = original.slice();
+  const header = new DataView(
+    changed.buffer,
+    changed.byteOffset,
+    changed.byteLength,
+  );
+  const directory = header.getUint32(changed.length - 6, true);
+  const local = header.getUint32(directory + 42, true);
+  changed[local + 30] = 0;
+  await assert.rejects(load(changed), /stored ZIP/);
+  const duplicate = new JSZip();
+  duplicate.file("one.json", "a");
+  duplicate.file("two.json", "b");
+  const bytes = await duplicate.generateAsync({ type: "uint8array" });
+  const sameName = new Uint8Array(
+    Buffer.from(
+      Buffer.from(bytes).toString("latin1").replaceAll("two.json", "one.json"),
+      "latin1",
+    ),
+  );
+  await assert.rejects(load(sameName), /stored ZIP/);
+  assert.deepEqual(await load(original), [source]);
+});

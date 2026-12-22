@@ -42,7 +42,10 @@ def collect(artifacts, sha, version, downloads, output):
                 out = output / (prefix + suffix)
                 out.write_bytes(z.read(member))
                 files.append(out)
-                for doc in ["LICENSE", "README.md", "ROADMAP.md"]:
+                documents = ["LICENSE", "README.md", "ROADMAP.md"]
+                if "STANDARDS.md" in z.namelist():
+                    documents.extend(["STANDARDS.md", "deployment/HARDENING.md", "deployment/README.md"])
+                for doc in documents:
                     data = z.read(doc).replace(b"\r\n", b"\n")
                     if doc not in shared:
                         shared[doc] = data

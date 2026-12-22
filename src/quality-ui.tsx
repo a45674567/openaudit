@@ -299,7 +299,9 @@ function Editor({
   const resume =
     previous?.outcome === "In progress" ||
     previous?.outcome === "Concerns raised";
-  const [required, requireReview] = useState(q.plan?.required ?? true);
+  const [required, requireReview] = useState(
+    q.listed || (q.plan?.required ?? true),
+  );
   const [former, setFormer] = useState(q.plan?.formerPartner ?? false);
   const withdrawalOnly =
     q.impaired ||
@@ -394,6 +396,10 @@ function Editor({
       );
     }
     const p = result.data.record;
+    if (q.listed && p.stage === "Plan" && !required)
+      return fail(
+        "Listed entities require independent review under ASQM 1 paragraph 34(f).",
+      );
     if (p.stage === "Plan" && required && q.team.has(identity(p.reviewer)))
       return fail(
         "Choose an independent reviewer who has not worked on this engagement.",
@@ -454,7 +460,9 @@ function Editor({
                 onChange={(e) => requireReview(e.target.value === "Required")}
               >
                 <option>Required</option>
-                <option disabled={q.plan?.required}>Not required</option>
+                <option disabled={q.listed || q.plan?.required}>
+                  Not required
+                </option>
               </select>
             </label>
             {note("scope")}
@@ -716,6 +724,7 @@ export function QualityDesk(desk: Desk) {
   const canClear =
     partner &&
     plan &&
+    (!q.listed || plan.required) &&
     !q.workIssues.length &&
     (!plan.required || status === "Review complete") &&
     status !== "Cleared";
@@ -768,6 +777,15 @@ export function QualityDesk(desk: Desk) {
                 ? "Assess the engagement · ASA 220"
                 : "Review and clearance"}
             </h3>
+            {q.listed && (
+              <p>
+                ASQM 1 paragraph 34(f) requires independent review for a listed
+                entity.{" "}
+                {plan && !plan.required
+                  ? "Revise the quality plan before clearance."
+                  : ""}
+              </p>
+            )}
             {!history.length && (
               <p>
                 Record the partner’s quality responsibilities and determine

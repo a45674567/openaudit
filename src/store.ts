@@ -14,6 +14,10 @@ type Config = {
 };
 let key: CryptoKey | undefined;
 export const isUnlocked = () => !!key;
+export const vaultHeaders = (): Record<string, string> =>
+  key ? { "X-OpenAudit-Vault": "unlocked" } : {};
+export const vaultMessage =
+  "This firm requires an encrypted workspace. Enable or unlock the local vault in Settings before connecting.";
 export const db = new Dexie("openaudit") as Dexie & {
   events: Table<Event | Sealed, string>;
   config: Table<Config, string>;
@@ -323,6 +327,7 @@ export async function seed() {
   return eng;
 }
 export type Connection = {
+  hardened?: boolean;
   url: string;
   token: string;
   role?: string;
@@ -338,6 +343,7 @@ export async function sync(eng: string, c: Connection, command?: Event) {
     )
   )
     throw Error("Use HTTPS for firm sync");
+  if (c.hardened && !key) throw Error(vaultMessage);
   const previous = await db.grants.get(eng);
   if (previous && previous.origin !== url.origin)
     throw Error("This engagement belongs to a different firm server.");
@@ -354,6 +360,7 @@ export async function sync(eng: string, c: Connection, command?: Event) {
     const r = await fetch(url.origin + "/api/" + path, {
       method: "POST",
       headers: {
+        ...vaultHeaders(),
         Authorization: "Bearer " + c.token,
         "Content-Type": "application/json",
       },
@@ -361,6 +368,7 @@ export async function sync(eng: string, c: Connection, command?: Event) {
       redirect: "error",
       signal: AbortSignal.timeout(30000),
     });
+    if (r.status === 428) throw Error(vaultMessage);
     if (r.status === 409) {
       const problem = await r.json();
       if (problem.frozen) return { frozen: true };
@@ -370,13 +378,19 @@ export async function sync(eng: string, c: Connection, command?: Event) {
         );
     }
     if (!r.ok) {
-      if (
-        r.status === 403 &&
-        previous &&
-        previous.name === c.name &&
-        (await r.json()).denied
-      )
-        await db.grants.update(eng, { expires: 0 });
+      if (r.status === 403) {
+        const problem = await r.json();
+        if (previous && previous.name === c.name && problem.denied)
+          await db.grants.update(eng, { expires: 0 });
+        if (problem.invalidReview)
+          throw Error(
+            "Review not accepted. Check the recorded author, review extent, device clock and source revision.",
+          );
+        if (problem.authorMismatch)
+          throw Error(
+            "Reconnect as the original author before syncing pending records.",
+          );
+      }
       throw Error("Sync failed (" + r.status + ")");
     }
     return await r.json();
@@ -415,6 +429,10 @@ export async function sync(eng: string, c: Connection, command?: Event) {
   if (queue.some((e) => e.payload.kind === "filing"))
     throw Error("Keep standalone archives separate from live server files.");
   if (command) queue.push(command);
+  if (c.hardened && queue.some((e) => e.by !== c.name))
+    throw Error(
+      "This server requires every pending record to match the connected account. Keep the original work and connect from its author’s workspace.",
+    );
   // Send source records and risk assessments before dependent work, then reviews.
   const order = (e: Event) =>
     e.payload.kind === "quality"

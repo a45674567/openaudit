@@ -1,4 +1,4 @@
-import { readFirm, writeFirm } from "./store";
+import { vaultHeaders, vaultMessage, readFirm, writeFirm } from "./store";
 import { readJournal, appendEntry, type Entry, type FirmRole } from "./firm";
 import { z } from "zod";
 
@@ -56,6 +56,7 @@ async function exchange(s: Session, cursor: number, entries: Entry[]) {
     signal: AbortSignal.timeout(20000),
     headers: {
       "Content-Type": "application/json",
+      ...vaultHeaders(),
       Authorization: "Bearer " + s.token,
     },
     body: JSON.stringify({
@@ -65,6 +66,7 @@ async function exchange(s: Session, cursor: number, entries: Entry[]) {
       pending: entries.slice(cursor, cursor + 256),
     }),
   });
+  if (r.status === 428) throw Error(vaultMessage);
   if (r.status === 403) return null;
   if (!r.ok)
     throw Error("Firm sync rejected (" + r.status + "). Local edits retained.");

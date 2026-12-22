@@ -1,0 +1,33 @@
+# Australian audit documentation checks
+
+OpenAudit 0.25 compares recorded facts with selected documentation requirements. The [shared checks](src/standards.ts) run in **Completion → Australian standards checks** and in the portable validator. This is a software validation matrix for synthetic trials. It carries no AUASB endorsement, independent professional validation or opinion about an engagement.
+
+## Interpret the result
+
+- **Attention** indicates missing, inconsistent or outstanding documentation under the selected rules. Investigate the revision IDs and retain the original records. A hardened server requires zero attention items before it records the report date.
+- **Recorded** means that the specified facts were present. Confirm the truth, quality, actual dates and sufficiency of the underlying work separately.
+- **Manual** identifies a judgement or workflow outside the available automated evidence. Zero attention items can coexist with manual checks. The checklist cannot determine whether all necessary procedures have been selected.
+
+Use the pronouncements applicable to the engagement period. The references below identify the AUASB compilations used for this mapping. They are not a mechanism for automatically determining effective dates or later amendments.
+
+| Criteria and AUASB reference | Implemented check | What the reviewer still determines |
+| --- | --- | --- |
+| [ASA 230, December 2023, paragraphs 8–9](https://standards.auasb.gov.au/node/1749) | Submitted current workpapers, evidence revision status, recorded preparer and reviewer, review text and timestamps in sequence. The separate-person rule is a product control. | Actual performance and completion dates, identifying characteristics, completeness of procedures, discussions and significant judgements. Device timestamps are recording times. |
+| [ASA 230, paragraphs 13–16](https://standards.auasb.gov.au/node/1749) | Assembly against the recorded target, pending and returned addenda. Filing replay also checks the original work digest, chronology, explanations for delays, review links and retention floors. | Exceptional circumstances, timeliness, applicable law, physical and electronic custody, retention and external copies. |
+| [ASQM 1, January 2025, paragraph 34(f)](https://standards.auasb.gov.au/node/1914) | A listed flag in current Governance, a listed key audit matter mandate or a listed other information assessment requires independent review. An unresolved positive branch also triggers the check. | Entity status, legal or regulatory requirements, other quality risks and the firm’s policy for requiring review. Broader firm controls need their own evaluation. |
+| [ASA 220, December 2023, paragraphs 32–33, 36, 40–41](https://standards.auasb.gov.au/node/1741) | Quality plan, partner clearance linked to the reviewed report and current work, and current Completion assessment. The checkpoint is OpenAudit’s way to record the assessment. | Partner involvement, appropriate supervision, independence, ethics, consultations and resolution of differences. |
+| [ASQM 2, January 2025, paragraphs 18–30](https://standards.auasb.gov.au/node/1931) | Quality replay checks appointment, recorded cooling-off dates, participation conflicts, concerns, responses, selected judgements, completion date and notification. The report checks the current review when required. | Real eligibility, objectivity, competence, available time, assistants, professional scepticism and evidence supporting the conclusion. |
+| [ASA 520, December 2021, paragraphs 5–7](https://standards.auasb.gov.au/node/689) | An active register requires an overall comparison, a current review and investigation when the threshold is exceeded or an inconsistency is recorded. An absent register prompts manual review. | Reliability of inputs, timing near completion, independent expectations, precision, thresholds and corroboration. |
+| [ASA 402, December 2023, paragraphs 9–22](https://standards.auasb.gov.au/asa-402-apr-2022) | An active register requires review. Submission and report checks cover report type, period, complementary controls, further work and recorded limitations. | Completeness of service and subservice coverage, auditor competence, report suitability, evidence sufficiency and opinion consequences. |
+
+## Repeatable checks
+
+```sh
+node validate.mjs --standards engagement.audit
+node validate.mjs --standards --json engagement.audit > assessment.jsonl
+node --test test/standards.test.ts test/hardening.test.ts test/quality.test.ts test/filing.test.ts test/procedures.test.ts
+```
+
+The validator checks archive integrity first. With `--standards`, status 1 indicates a file error or attention items. Status 2 indicates a command usage error. Status 0 leaves all professional judgement with the reviewer. JSON output is one object per path with file integrity, event count, criteria version, counts, rule identifiers, references and relevant revision IDs. Protect paths and IDs as engagement metadata. Without `--standards` the validator runs its original integrity checks.
+
+The synthetic fixtures cover incomplete and stale reviews, identity variations, missing scope, reversed timestamps, listed-status conflicts, the clearance and completion sequence, late assembly, subsequent changes, exact-cent exceptions and service report coverage. The browser walkthrough in `test/filing.py` compares the assessment before and after completion and verifies a Python round trip. Independent validation should add external cases, version-specific applicability and a documented review by a qualified auditor.

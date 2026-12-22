@@ -1,10 +1,18 @@
-# OpenAudit 0.24.0 · Evidence Workbench
+# OpenAudit 0.25.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
 
+## New in 0.25
+
+**Completion → Australian standards checks** now identifies documentation gaps, recorded facts and matters requiring professional judgement. See the [AUASB reference and validation matrix](STANDARDS.md). Run `node validate.mjs --standards --json engagement.audit` for a machine-readable report.
+
+The optional [hardened server profile](deployment/HARDENING.md) checks the uploaded author against the authenticated account, requires server encryption, limits offline grants to 24 hours and requires an unlocked vault signal from staff clients. Use a fresh dedicated database. Run `node server.mjs --check-config` before startup.
+
 ## Run
+
+**Upgrading from 0.24** — Back up all devices and the server. Update the server and clients together and close older tabs. Existing databases stay in evaluation mode. Review account names and credentials for ambiguous identities before restarting. The portable format remains 1.20. The updated reader checks ZIP structure and names before loading file contents.
 
 **Upgrading from 0.23** — Back up the server and replicas, update the server and all clients, and close older tabs before sharing service reports or analytical procedures. Their history uses portable format 1.20. Existing files remain readable. No database migration is needed.
 
@@ -28,7 +36,7 @@ See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, 
 
 **Upgrading from 0.13** — Back up devices and the server. Apply the [PostgreSQL migration](deployment/README.md) before starting the new server. SQLite creates its firm table on startup. Upgrade clients and reopen older tabs.
 
-Download unsigned builds from [GitHub Releases](https://github.com/a45674567/openaudit/releases). For per-commit desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.24.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+Download unsigned builds from [GitHub Releases](https://github.com/a45674567/openaudit/releases). For per-commit desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.25.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -386,7 +394,7 @@ Excel exports include **Quality review**, **Quality assessments** and **Signific
 
 ## Firm server evaluation
 
-The same server serves the built UI and an optional event log. SQLite is the default. See [firm storage](deployment/README.md) to configure PostgreSQL with row-level security. With no configuration, sync is disabled. Use one server per firm. Bind to loopback behind a TLS reverse proxy. Set the request size limit to 30 MB or greater. Configure AUDIT_USERS in the server environment, never in the repository. Generate a separate long random token for each account. Copy the engagement ID from Local workspace.
+The following defaults apply to evaluation mode. The same server serves the built UI and an optional event log. SQLite is the default. See [firm storage](deployment/README.md) to configure PostgreSQL with row-level security. With no configuration, sync is disabled. Use one server per firm. Bind to loopback behind a TLS reverse proxy. Set the request size limit to 30 MB or greater. Configure AUDIT_USERS in the server environment, never in the repository. Generate a separate long random token for each account. Copy the engagement ID from Local workspace.
 
 ```json
 [
@@ -397,19 +405,19 @@ The same server serves the built UI and an optional event log. SQLite is the def
 ]
 ```
 
-Start with `npm start` or `docker compose up --build`. On the originating device enter the server URL, engagement ID and preparer's token in Local workspace. On a second device enter the same ID and server with its own token. This explicitly shares the entire engagement. Use a blank engagement for sync tests. The sample includes synthetic authors. For ordinary events managers may submit all types, preparers all except approvals, and reviewers notes and approvals only. Quality actions follow the separate partner and reviewer rules above. The server prohibits approval by the decision's uploader. The displayed local author is self-declared. Never upload a reviewer’s work through a preparer account.
+Start with `npm start` or `docker compose up --build`. On the originating device enter the server URL, engagement ID and preparer's token in Local workspace. On a second device enter the same ID and server with its own token. This explicitly shares the entire engagement. Use a blank engagement for sync tests. The sample includes synthetic authors. For ordinary events managers may submit all types, preparers all except approvals, and reviewers notes and approvals only. Quality actions follow the separate partner and reviewer rules above. The server prohibits approval by the decision's uploader. Evaluation mode accepts self-declared authors for ordinary work. Never upload a reviewer’s work through a preparer account.
 
 The active engagement polls every five seconds. Changes queue locally while disconnected. Tokens last for the tab session, reconnect after reopening. The server stores completed PDF and ledger events inline. Large payloads use resumable chunks. The server automatically combines disjoint draft fields derived from the same parent. Changes to conclusions, findings, assessments and evidence require manual resolution. Revoke tokens by restarting with updated configuration. Revocation cannot remove cached data. Back up the database with SQLite's online backup API. Do not swap server databases under live replicas. HOST, PORT, AUDIT_DB and AUDIT_ORIGINS configure binding, storage and additional trusted origins (comma-separated replacement list including Tauri origins).
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.24 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.25 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
 With sync connected, preparers and managers can create a PDF request using the exact name of a configured client account. Configure a separate account with role `client` and only the relevant engagement IDs. The client uses `https://your-server/#client` and their own token. Share credentials through a secure channel. Client accounts may read their own requests and submit a single PDF for each. Use Refresh on the staff side and import the document. The Received marker indicates local intake, not reviewer acceptance or completed sync. Treat uploads as untrusted input and run in isolation.
 
-For identity provider access tokens set AUDIT_ISSUER and AUDIT_JWKS to HTTPS URLs and AUDIT_AUDIENCE to the API audience. Supply the subject in each account's `sub` field instead of a token. This mode verifies bearer JWT signatures, issuer, audience and expiry with JOSE. Use your existing identity provider to obtain access tokens. The app has no browser login redirect or automatic token refresh. The server enforces roles and records the authenticated uploader separately from the self-declared author.
+For identity provider access tokens set AUDIT_ISSUER and AUDIT_JWKS to HTTPS URLs and AUDIT_AUDIENCE to the API audience. Supply the subject in each account's `sub` field instead of a token. This mode verifies bearer JWT signatures, issuer, audience and expiry with JOSE. Use your existing identity provider to obtain access tokens. The app has no browser login redirect or automatic token refresh. The server records the authenticated uploader separately from the author. Hardened mode requires them to match for submitted events.
 
 ## Storage and recovery
 
@@ -420,7 +428,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 ## Testing and limitations
 
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
-- This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
+- This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, proof of original offline authorship and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - To run the reporting walkthrough against the built server, use `OPENAUDIT_TEST_REGISTER=example.audit python test/leads.py` with an unused output path, then `python test/reporting.py example.audit`. The replica test also checks concurrent report drafts.
 - Run `python test/procedures.py` on the built app at port 4173 for offline ASA 402 and ASA 520, period gaps, threshold exceptions, reviewed sources, Excel and portable restore. The replica test covers competing edits to both registers.
 - Run `python test/other_information.py` against the built server on port 4173 to check offline annual report review, retained PDFs, exact differences, Excel, portable restore and subsequent work on a locked file. The two-replica test covers competing reviews.
@@ -447,7 +455,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 
 ## Validate portable snapshots
 
-Run `npm run validate -- engagement.audit` to check an archive without opening the UI. The Node.js validator uses the same schema, fingerprint and link checks as the importer. It is an integrity check only. Regenerate the event schema with `node schema.mjs` after model changes.
+Run `npm run validate -- engagement.audit` to check an archive without opening the UI. The Node.js validator uses the same schema, fingerprint and link checks as the importer. By default it checks integrity only. Add `--standards` to run the documentation checks. Regenerate the event schema with `node schema.mjs` after model changes.
 
 ## Optional ledger analytics
 

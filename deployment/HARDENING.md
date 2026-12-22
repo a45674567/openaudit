@@ -1,0 +1,40 @@
+# Hardened firm evaluation
+
+The 0.25 profile is for a controlled trial with synthetic data. It is opt-in. Local work and existing servers default to `AUDIT_MODE=evaluation`. Changing the profile is a new deployment. The database key check binds a fresh hardened store to this mode, so reopening it with evaluation settings fails. There is no automated migration or re-attribution of legacy work.
+
+## Before starting
+
+1. Provision a new dedicated SQLite path or a new PostgreSQL database using the [firm storage guide](README.md). Keep the key and environment settings in an access-controlled secret store. Restrict service and backup access. Use one firm per server.
+2. Bind the service to loopback or an isolated container network behind a trusted TLS reverse proxy. Keep the backend port private. Enforce HTTPS, request limits, rate limits, timeouts and access logging at that boundary. Exclude request bodies, authorisation headers and query parameters from logs. Forward the original Origin header. Accept the `X-OpenAudit-Vault` header. The server does not terminate TLS.
+3. Configure the following settings. Use a new random 32-byte key encoded as standard base64 with padding. For example, `openssl rand -base64 32` can produce a key. Store it separately from database backups. Rotation requires a planned migration. Never commit environment or backup files.
+
+| Setting | Hardened profile |
+| --- | --- |
+| `AUDIT_MODE` | `hardened` |
+| `AUDIT_DATA_KEY` | Required. Protects event and request bodies, firm records and staged transfer data. Routing and actor metadata remain visible. |
+| `AUDIT_ORIGINS` | Comma-separated exact origins. Include the web app itself, e.g. `https://audit.example.org`, and only the desktop origins required, chosen from `tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost`. Loopback HTTP is available for local testing. Wildcards, paths and external HTTP origins are rejected. |
+| `AUDIT_OFFLINE_HOURS` | Defaults to 24, with a maximum of 24. Choose a shorter window if required. This is an application safeguard using the device clock. |
+| `AUDIT_USERS` | Nonempty JSON array of accounts as described in the [server guide](../README.md#firm-server-evaluation). Assign distinct engagement UUIDs within each account. Names must be unique after Unicode normalisation, case folding and spacing checks. Never recycle an identity. |
+| `AUDIT_ISSUER`, `AUDIT_JWKS`, `AUDIT_AUDIENCE` | Configure all three and give each user a unique `sub` for identity provider tokens. Prefer short-lived access tokens. Otherwise assign each account a unique, randomly generated static bearer token of at least 32 characters. Length checks cannot measure randomness. |
+
+Run the following with the same environment as the service. The preflight validates settings without contacting the identity provider, opening the database, printing secrets or binding a port. Verify the account count, identity method, expiry window, encryption and **hardened** mode. The name of this mode does not establish operational readiness.
+
+```sh
+node server.mjs --check-config
+npm start
+```
+
+## Check the client boundary
+
+- Start with a clean managed profile. Under **Settings** set the local preparer name exactly as provisioned. Enable **Encrypt local workspace**, then unlock. Create a new synthetic engagement and copy the engagement ID from **Local workspace** for account provisioning. Do this before entering shared work. The example engagement uses a local identity.
+- Connect with the matching account. Staff sync, firm quality, transfer and staff portal access require the unlocked vault signal. The application sends this header only when the vault is unlocked. A header cannot attest to device security. The profile lookup and the client-only request portal operate without that header.
+- The first connection checks pending author names before staging files. The server checks each submitted event against the authenticated name. Offline changes, original authorship before first upload and client clocks still rely on the device. One account cannot upload an entire multi-author archive as authenticated work. Preserve original archives separately.
+- Test a second account and an offline conflict. Reconnect and reconcile it, then verify that independent review applies to the intended revision. Reviewers need a separate identity and a documented scope. Rejected records remain on the device. Preserve an encrypted backup before remediation. Investigate account, role, clock or source mismatches without rewriting historical authors.
+- A browser Origin outside the list is rejected. Non-browser API clients may send no Origin and remain subject to authentication and authorisation. The service also sets anti-framing, no-referrer, MIME, cache and device permission headers. Restrict the network separately.
+
+## Operational checks before any pilot expansion
+
+1. Run `npm test`, `npm run build`, `python test/interop.py`, `python test/projections.py` and `bash test/postgres.sh`. The database fixture uses a temporary Docker container and separate encrypted databases for the two modes. With the app on port 4173, run `python test/hardened.py` and `python test/filing.py`. See the [standards validation matrix](../STANDARDS.md).
+2. Restore database backups on an isolated host with the original profile and key. Test a large transfer, revocation, expiry, late offline edits and reconciliation after recovery. Validate exported files independently. Protect plaintext Excel and audit exports. Keep tested backup copies outside the server.
+3. Commission an independent assessment of identity lifecycle, token storage, dependencies, untrusted document isolation, retention and tamper resistance. Verify key recovery, incident response, role changes and device management. Remote revocation cannot erase cached or exported records. The built-in vault leaves metadata and possible historical device remnants.
+4. Have a qualified Australian auditor evaluate the methodology and retained evidence against the applicable standards. Obtain independent security review, platform signing, deployment approval and a recovery drill before considering live records.

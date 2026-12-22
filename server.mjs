@@ -1,7 +1,8 @@
 import { permitted, verifyFiling } from "./src/filing.ts";
 import { filingId } from "./src/filing-schema.ts";
 import { firmService } from "./firm.mjs";
-import { checkQuality } from "./src/audit.ts";
+import { reviewIssue, standards } from "./src/standards.ts";
+import { checkQuality, readiness } from "./src/audit.ts";
 import { canRecordQuality, identity } from "./src/quality.ts";
 import {
   representationRefs,
@@ -34,17 +35,31 @@ import { createHash } from "node:crypto";
 import { eventSchema, versioned } from "./src/core.ts";
 if (process.argv.includes("--help")) {
   console.log(
-    "Usage: node server.mjs [--help] [--version]\nServe OpenAudit. Configure HOST, PORT, AUDIT_DB, AUDIT_USERS and AUDIT_ORIGINS in the environment.",
+    "Usage: node server.mjs [--help] [--version] [--check-config]\nServe OpenAudit. Configure HOST, PORT, AUDIT_DB, AUDIT_USERS and AUDIT_ORIGINS in the environment.",
   );
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.24.0");
+  console.log("OpenAudit 0.25.0");
   process.exit();
 }
-import { authorize, storage } from "./access.mjs";
+import { authorize, storage, settings } from "./access.mjs";
 import { transfers } from "./transfer.mjs";
 import { clientService } from "./portal.mjs";
+const { hardened, offlineHours, origins } = settings;
+if (process.argv.includes("--check-config")) {
+  console.log(
+    JSON.stringify({
+      mode: settings.mode,
+      accounts: settings.users.length,
+      authentication: settings.jwks ? "OIDC" : "static",
+      encrypted: !!settings.key,
+      offlineHours,
+      originCount: origins.length,
+    }),
+  );
+  process.exit();
+}
 const db = await openDatabase();
 db.exec(
   "PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS changes(seq INTEGER PRIMARY KEY,eng TEXT,id TEXT UNIQUE,actor TEXT,event TEXT);CREATE INDEX IF NOT EXISTS room ON changes(eng,seq)",
@@ -61,9 +76,6 @@ async function get(id, eng) {
   return record;
 }
 const files = transfers(db, protection, get);
-const offlineHours = Number(process.env.AUDIT_OFFLINE_HOURS || 168);
-if (!Number.isFinite(offlineHours) || offlineHours <= 0 || offlineHours > 8760)
-  throw Error("AUDIT_OFFLINE_HOURS must be positive and at most 8760");
 const firmSync = firmService(db, protection, offlineHours);
 const put = db.prepare(
   "INSERT INTO changes(eng,id,actor,event) VALUES(?,?,?,?)",
@@ -91,6 +103,17 @@ createServer(async (req, res) => {
   };
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
+  res.setHeader(
+    "Content-Security-Policy",
+    "frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+  );
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()",
+  );
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
   try {
     if (
       ![
@@ -119,18 +142,18 @@ createServer(async (req, res) => {
       createReadStream(path).pipe(res);
       return;
     }
+    res.setHeader("Vary", "Origin");
     if (
-      (
-        process.env.AUDIT_ORIGINS ||
-        "tauri://localhost,http://tauri.localhost,https://tauri.localhost"
-      )
-        .split(",")
-        .includes(req.headers.origin)
-    ) {
+      hardened &&
+      req.headers.origin !== undefined &&
+      !origins.includes(req.headers.origin)
+    )
+      return reply(403);
+    if (origins.includes(req.headers.origin)) {
       res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
       res.setHeader(
         "Access-Control-Allow-Headers",
-        "authorization,content-type",
+        "authorization,content-type,x-openaudit-vault",
       );
       res.setHeader("Access-Control-Allow-Methods", "POST");
     }
@@ -142,9 +165,18 @@ createServer(async (req, res) => {
         name: user.name,
         role: user.role,
         engagements: user.engagements,
+        hardened,
       });
     if (user.role === "client" && req.url !== "/api/requests")
       return reply(403);
+    // A client capability check prevents accidental plaintext caching by old
+    // clients. This is not remote attestation of the device or its storage.
+    if (
+      hardened &&
+      user.role !== "client" &&
+      req.headers["x-openaudit-vault"] !== "unlocked"
+    )
+      return reply(428, { vaultRequired: true });
     let size = 0,
       parts = [];
     for await (const chunk of req) {
@@ -287,6 +319,14 @@ async function checkQualityAction(e, user) {
     if (plan?.required && actors.has(identity(plan.reviewer))) return false;
   }
   checkQuality(e, byId);
+  if (
+    hardened &&
+    (q.stage === "Clearance" || (q.stage === "Plan" && !q.required))
+  ) {
+    const a = readiness([...byId.values(), e]);
+    if (a.quality.listed && !a.quality.plan?.required) return false;
+    if (q.stage === "Clearance" && a.quality.status !== "Cleared") return false;
+  }
   return true;
 }
 
@@ -308,6 +348,12 @@ async function validateFilingCommand(e) {
     if (count < 256) break;
   }
   await verifyFiling([...history, e]);
+  if (
+    hardened &&
+    e.payload.record.stage === "Report" &&
+    standards(history).attention
+  )
+    throw Error("Resolve outstanding documentation checks before filing.");
 }
 async function dispatch(url, user, body) {
   const reply = (status, data = {}) => ({ status, data });
@@ -330,6 +376,8 @@ async function dispatch(url, user, body) {
     const e = eventSchema.parse(raw),
       p = e.payload;
     if (e.eng !== eng) return reply(400);
+    if (hardened && e.by !== user.name)
+      return reply(403, { authorMismatch: true });
     if (e.parents.length && !versioned(p.kind)) return reply(400);
     if (body.chunked) {
       const bucket = await files.hydrate(e, user);
@@ -404,6 +452,8 @@ async function dispatch(url, user, body) {
       const record = await get(p.revision, eng);
       if (!record || record.actor === user.name) return reply(403);
       const decision = JSON.parse(record.event);
+      if (hardened && reviewIssue(e, decision))
+        return reply(403, { invalidReview: true });
       if (
         ((decision.payload.kind === "group" ||
           decision.payload.kind === "related" ||

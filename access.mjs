@@ -1,54 +1,9 @@
-import { identity } from "./src/quality.ts";
+import { configuration } from "./configuration.mjs";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
-const users = JSON.parse(process.env.AUDIT_USERS || "[]");
-const issuer = process.env.AUDIT_ISSUER,
-  audience = process.env.AUDIT_AUDIENCE,
-  jwks = process.env.AUDIT_JWKS;
-if (
-  (issuer || audience || jwks) &&
-  (!issuer?.startsWith("https://") ||
-    !jwks?.startsWith("https://") ||
-    !audience)
-)
-  throw Error("Configure HTTPS issuer, JWKS URL and audience together");
+export const settings = configuration(process.env);
+const { users, issuer, audience, jwks, key } = settings;
 const keys = jwks ? createRemoteJWKSet(new URL(jwks)) : null;
-for (const u of users) {
-  if (
-    (u.qualityRole !== undefined || u.qualityFirm !== undefined) &&
-    (!["director", "officer"].includes(u.qualityRole) ||
-      u.role === "client" ||
-      typeof u.qualityFirm !== "string" ||
-      !/^[A-Za-z0-9_-]{1,80}$/.test(u.qualityFirm) ||
-      typeof u.name !== "string" ||
-      !u.name.trim() ||
-      u.name.trim() !== u.name ||
-      u.name.length > 160 ||
-      users.some(
-        (x) =>
-          x !== u &&
-          x.qualityFirm === u.qualityFirm &&
-          identity(x.name) === identity(u.name),
-      ))
-  )
-    throw Error("Invalid firm quality assignment or ambiguous name");
-  if (
-    !u.name ||
-    !Array.isArray(u.engagements) ||
-    !["manager", "preparer", "reviewer", "client"].includes(u.role) ||
-    (!keys && !u.token) ||
-    (keys && !u.sub)
-  )
-    throw Error("Incomplete account");
-  if (
-    users.some(
-      (x) =>
-        x !== u &&
-        (x.name === u.name || (keys ? x.sub === u.sub : x.token === u.token)),
-    )
-  )
-    throw Error("Duplicate account");
-}
 export async function authorize(header = "") {
   if (!header.startsWith("Bearer ")) return;
   const token = header.slice(7);
@@ -66,11 +21,9 @@ export async function authorize(header = "") {
   }
 }
 export async function storage(db) {
-  const key = process.env.AUDIT_DATA_KEY
-    ? Buffer.from(process.env.AUDIT_DATA_KEY, "base64")
-    : null;
-  if (key && key.length !== 32)
-    throw Error("AUDIT_DATA_KEY needs 32 random bytes encoded as base64");
+  // Separate the two database profiles so an older server or missing mode
+  // cannot silently resume writes with a weaker author policy.
+  const context = settings.hardened ? "protection/hardened-v1" : "protection";
   function encrypt(text, context) {
     if (!key) return text;
     const iv = randomBytes(12),
@@ -101,8 +54,13 @@ export async function storage(db) {
     .prepare("SELECT value FROM settings WHERE name='protection'")
     .get();
   if (check) {
-    if (decrypt(check.value, "protection") !== "OpenAudit")
-      throw Error("Incorrect database key or mode");
+    try {
+      if (decrypt(check.value, context) !== "OpenAudit") throw Error();
+    } catch {
+      throw Error(
+        "Incorrect database key or mode. Hardened mode requires a fresh store.",
+      );
+    }
   } else {
     if (key && (await db.prepare("SELECT 1 FROM changes LIMIT 1").get()))
       throw Error(
@@ -110,7 +68,7 @@ export async function storage(db) {
       );
     await db
       .prepare("INSERT INTO settings VALUES('protection',?)")
-      .run(encrypt("OpenAudit", "protection"));
+      .run(encrypt("OpenAudit", context));
   }
   return { encrypt, decrypt };
 }

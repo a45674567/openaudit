@@ -1,3 +1,4 @@
+import { storedEntries } from "./archive-envelope.ts";
 import { validateProcedures } from "./procedures.ts";
 import { validateGovernance } from "./governance.ts";
 import { validateClaims } from "./claims.ts";
@@ -111,14 +112,18 @@ export async function snapshot(events: Event[]) {
 }
 export async function restore(file: File) {
   if (file.size > 200000000) throw Error("Package over 200 MB");
-  const zip = await JSZip.loadAsync(await file.arrayBuffer());
-  let size = 0;
+  const raw = await file.arrayBuffer();
+  const names = storedEntries(raw);
+  const zip = await JSZip.loadAsync(raw);
+  if (
+    names.size !== Object.keys(zip.files).length ||
+    Object.keys(zip.files).some((name) => !names.has(name))
+  )
+    throw Error("Ambiguous archive entry");
+
   for (const f of Object.values(zip.files)) {
     if (f.dir) continue;
-    const meta = (f as any)._data;
     if (
-      meta.compressedSize !== meta.uncompressedSize ||
-      (size += meta.uncompressedSize) > 200000000 ||
       f.unsafeOriginalName !== f.name ||
       (!indexNames.has(f.name) &&
         !/^(financials\/[a-f0-9-]+\.parquet|manifest\.json|audit-trail\.jsonl|evidence\/originals\/[a-f0-9-]+\.pdf)$/.test(
@@ -127,7 +132,10 @@ export async function restore(file: File) {
     )
       throw Error("Invalid archive entry");
   }
-  const m = JSON.parse(await zip.file("manifest.json")!.async("text"));
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const m = JSON.parse(
+    decoder.decode(await zip.file("manifest.json")!.async("uint8array")),
+  );
   if (!manifest.shape.version.safeParse(m.version).success)
     throw Error("Unsupported format");
   manifest.parse(m);
@@ -138,14 +146,14 @@ export async function restore(file: File) {
       throw Error("Fingerprint mismatch");
     return raw;
   };
-  const events = new TextDecoder()
+  const events = decoder
     .decode(await get("audit-trail.jsonl"))
     .split("\n")
     .map((s) => eventSchema.parse(JSON.parse(s)));
   checkRevisions(events);
   const index = minor >= 0 ? indexes(events) : new Map<string, string[]>();
   for (const [path, expected] of index) {
-    const actual = JSON.parse(new TextDecoder().decode(await get(path)));
+    const actual = JSON.parse(decoder.decode(await get(path)));
     if (JSON.stringify(actual) !== JSON.stringify(expected))
       throw Error("Invalid event index");
   }

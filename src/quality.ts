@@ -357,6 +357,16 @@ export function qualityState(
   report: Event | undefined,
   issues: string[],
 ) {
+  // A positive indication on any competing live branch takes precedence
+  // until the entity classification is reconciled.
+  const listed = [...heads.values()].some((group) =>
+    group.some(
+      ({ payload: p }) =>
+        (p.kind === "governance" && p.listed) ||
+        (p.kind === "report" &&
+          (p.kam?.mandate === "Listed entity" || p.otherInformation?.listed)),
+    ),
+  );
   const history = events.filter((e) => e.payload.kind === "quality");
   const group = history.length
     ? (heads.get(qualityTarget(history[0].eng)) ?? [])
@@ -415,6 +425,7 @@ export function qualityState(
                         : "Partner assessment";
   const blocked = !!history.length && status !== "Cleared";
   return {
+    listed,
     history,
     group,
     head,

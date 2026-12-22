@@ -4,6 +4,7 @@ services:
     ports:
       - "127.0.0.1:4173:4173"
     environment:
+      AUDIT_MODE: ${AUDIT_MODE:-evaluation}
       AUDIT_USERS: ${AUDIT_USERS:-[]}
       AUDIT_ISSUER:
       AUDIT_AUDIENCE:
