@@ -1,3 +1,4 @@
+import { isFrozen } from "./core";
 import { useMemo, useState } from "react";
 import { CheckCircle2, FileSpreadsheet, CircleAlert } from "lucide-react";
 import { current, money, type Event } from "./core";
@@ -246,7 +247,9 @@ function Editor({
             <p>Conclusion · {p.conclusion}</p>
             {!conflict && same && <Sign {...{ e, actor, events, append }} />}
             <button
-              disabled={busy || typeof controls === "string"}
+              disabled={
+                isFrozen(events) || busy || typeof controls === "string"
+              }
               onClick={() => {
                 fail("");
                 set({
@@ -271,7 +274,7 @@ function Editor({
             <input
               type="file"
               accept=".csv,.xlsx"
-              disabled={busy}
+              disabled={isFrozen(events) || busy}
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
@@ -317,12 +320,12 @@ function Editor({
                   Reconciliation conclusion
                   <textarea name="conclusion" maxLength={10000} required />
                 </label>
-                <button className="primary" disabled={busy}>
+                <button className="primary" disabled={isFrozen(events) || busy}>
                   Submit reconciliation for review
                 </button>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={isFrozen(events) || busy}
                   onClick={() => {
                     set(undefined);
                     fail("");

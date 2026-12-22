@@ -158,7 +158,9 @@ export function qualityRecord(e?: Event) {
 }
 export function workIds(events: Event[]) {
   return events
-    .filter((e) => !["quality", "checkpoint"].includes(e.payload.kind))
+    .filter(
+      (e) => !["quality", "checkpoint", "filing"].includes(e.payload.kind),
+    )
     .map((e) => e.id)
     .sort();
 }
@@ -245,7 +247,9 @@ export function validateQuality(e: Event, byId: Map<string, Event>) {
   }
   const work = p.basis.map(get);
   if (
-    work.some((v) => ["quality", "checkpoint"].includes(v.payload.kind)) ||
+    work.some((v) =>
+      ["quality", "checkpoint", "filing"].includes(v.payload.kind),
+    ) ||
     !work.some((v) => v.payload.kind === "eng")
   )
     throw Error("Invalid quality work basis.");

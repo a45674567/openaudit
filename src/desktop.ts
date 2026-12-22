@@ -35,6 +35,7 @@ export const sections = [
       ["Reporting", "doc.richtext"],
       ["Quality", "person.2.fill"],
       ["Completion", "checkmark.seal"],
+      ["File assembly", "archivebox"],
       ["Activity", "clock.arrow.circlepath"],
     ],
   },

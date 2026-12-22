@@ -35,6 +35,7 @@ export function materialityBand(a: bigint, threshold?: Event) {
       : "Below performance";
 }
 export function readiness(events: Event[]) {
+  events=events.filter(e=>e.payload.kind!=="filing");
   const { heads, state, rows, approved } = current(events);
   const groups = [...heads.values()],
     papers = groups.filter((g) => g[0].payload.kind === "paper");

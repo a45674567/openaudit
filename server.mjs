@@ -1,3 +1,5 @@
+import { permitted, verifyFiling } from "./src/filing.ts";
+import { filingId } from "./src/filing-schema.ts";
 import { firmService } from "./firm.mjs";
 import { checkQuality } from "./src/audit.ts";
 import { canRecordQuality, identity } from "./src/quality.ts";
@@ -24,7 +26,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.14.0");
+  console.log("OpenAudit 0.15.0");
   process.exit();
 }
 import { authorize, storage } from "./access.mjs";
@@ -253,6 +255,25 @@ async function checkQualityAction(e, user) {
   return true;
 }
 
+// Filing commands run inside the engagement's serialised transaction. Never
+// trust the caller's snapshot or report date without replaying the stored work.
+async function validateFilingCommand(e) {
+  const history = [];
+  let cursor = 0;
+  for (;;) {
+    let count = 0;
+    for await (const row of changes.iterate(e.eng, cursor)) {
+      const v = JSON.parse(decrypt(row.event, e.eng + row.id + row.actor));
+      if (v.payload.kind === "ledger") v.payload.data = "";
+      if (v.payload.kind === "doc") v.payload.value.data = "";
+      history.push(v);
+      cursor = row.seq;
+      count++;
+    }
+    if (count < 256) break;
+  }
+  await verifyFiling([...history, e]);
+}
 async function dispatch(url, user, body) {
   const reply = (status, data = {}) => ({ status, data });
   if (url === "/api/requests") return portal(user, body, reply);
@@ -266,6 +287,7 @@ async function dispatch(url, user, body) {
     events.length > 256
   )
     return reply(400);
+  const barrier = events.length && (await get(filingId(eng), eng));
   const pending = [],
     buckets = [],
     drafts = [];
@@ -286,7 +308,18 @@ async function dispatch(url, user, body) {
       if (existing.event !== JSON.stringify(e)) return reply(409);
       continue;
     }
-    if (p.kind === "quality") {
+    if (p.kind === "filing") {
+      if (events.length !== 1) return reply(400);
+      if (e.by !== user.name || !permitted(user.role, p.record.stage))
+        return reply(403);
+      try {
+        await validateFilingCommand(e);
+      } catch {
+        return reply(409, { stale: true });
+      }
+    } else if (barrier) return reply(409, { frozen: true });
+    else if (e.id === filingId(eng)) return reply(400);
+    else if (p.kind === "quality") {
       if (
         e.by !== user.name ||
         !canRecordQuality(user.role, p.record) ||

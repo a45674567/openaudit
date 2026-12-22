@@ -95,4 +95,6 @@ jobs:
           python test/quality_team.py
           python test/firm.py
           python test/firm_team.py
+          python test/filing.py
+          python test/filing_team.py
           python test/replicas.py

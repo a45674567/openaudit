@@ -1,3 +1,5 @@
+import { filingId } from "./filing-schema";
+import { verifyFiling } from "./filing";
 import { canRecordQuality } from "./quality";
 import { stage, receive, type Part, type Grant } from "./transfer";
 import Dexie, { type Table } from "dexie";
@@ -22,7 +24,7 @@ export const db = new Dexie("openaudit") as Dexie & {
   parts: Table<Part, string>;
   grants: Table<Grant, string>;
   receipts: Table<{ id: string; actor: string }, string>;
-  outbox: Table<{ id: string; eng: string }, string>;
+  outbox: Table<{ id: string; eng: string; held?: boolean }, string>;
 };
 db.version(1).stores({ events: "id,eng", outbox: "id,eng" });
 db.version(2).stores({ config: "id" });
@@ -91,8 +93,24 @@ async function readEvent(stored: Event | Sealed): Promise<Event> {
     throw Error("Unexpected record");
   return e;
 }
-export async function loadEvents() {
+async function allEvents() {
   return Promise.all((await db.events.toArray()).map(readEvent));
+}
+export async function loadEvents() {
+  const held = new Set(
+    (await db.outbox.filter((row) => !!row.held).toArray()).map((x) => x.id),
+  );
+  return (await allEvents()).filter((e) => !held.has(e.id));
+}
+export async function heldEvents(eng: string) {
+  const grant = await db.grants.get(eng);
+  if (!grant || expired(grant)) return [];
+  const ids = (await db.outbox.where({ eng }).toArray())
+    .filter((e) => e.held)
+    .map((e) => e.id);
+  return Promise.all(
+    (await db.events.bulkGet(ids)).map((row) => readEvent(row!)),
+  );
 }
 export async function openVault(password: string) {
   const config = await db.config.get("vault");
@@ -105,7 +123,7 @@ export async function enableVault(password: string) {
   const s = salt(),
     k = await derive(password, s),
     check = await seal(k, "vault", new Uint8Array());
-  const events = await loadEvents();
+  const events = await allEvents();
   const encrypted = await Promise.all(events.map((e) => lockEvent(e, k)));
   await db.transaction(
     "rw",
@@ -150,6 +168,31 @@ export async function save(events: Event[]) {
       const grants = new Map(
         (await db.grants.toArray()).map((g) => [g.eng, g]),
       );
+      for (const eng of new Set(events.map((e) => e.eng))) {
+        const extra = events.filter((e) => e.eng === eng),
+          filing = extra.some((e) => e.payload.kind === "filing");
+        if (
+          extra.some(
+            (e) => e.id === filingId(eng) && e.payload.kind !== "filing",
+          )
+        )
+          throw Error("Reserved file identifier.");
+        if (filing) {
+          if (grants.has(eng))
+            throw Error("Shared files require a connected filing command.");
+          const stored = await db.events.where({ eng }).toArray();
+          await Dexie.waitFor(
+            (async () =>
+              verifyFiling([
+                ...(await Promise.all(stored.map(readEvent))),
+                ...extra,
+              ]))(),
+          );
+        } else if (await db.events.get(filingId(eng)))
+          throw Error(
+            "Read-only after the report date. Record changes in File assembly.",
+          );
+      }
       for (const e of events) {
         const grant = grants.get(e.eng);
         if (
@@ -285,7 +328,7 @@ export type Connection = {
   role?: string;
   name?: string;
 };
-export async function sync(eng: string, c: Connection) {
+export async function sync(eng: string, c: Connection, command?: Event) {
   const url = new URL(c.url || location.origin);
   if (
     url.protocol !== "https:" &&
@@ -301,7 +344,10 @@ export async function sync(eng: string, c: Connection) {
   if (
     previous &&
     previous.name !== c.name &&
-    (await db.outbox.where({ eng }).count())
+    (await db.outbox
+      .where({ eng })
+      .filter((e) => !e.held)
+      .count())
   )
     throw Error("Pending changes must first be synced by their author.");
   const post = async (path: string, body: object) => {
@@ -315,6 +361,14 @@ export async function sync(eng: string, c: Connection) {
       redirect: "error",
       signal: AbortSignal.timeout(30000),
     });
+    if (r.status === 409) {
+      const problem = await r.json();
+      if (problem.frozen) return { frozen: true };
+      if (problem.stale || command)
+        throw Error(
+          "File changed on the server. Sync and check the latest filing history.",
+        );
+    }
     if (!r.ok) {
       if (
         r.status === 403 &&
@@ -330,6 +384,7 @@ export async function sync(eng: string, c: Connection) {
   const transfer = (body: object) => post("transfer", body);
   const request = async (body: object) => {
     return (await post("sync", { ...body, chunked: true })) as {
+      frozen?: boolean;
       grant: { name: string; seconds: number; role: string };
       blobs: Record<string, number>;
       actors?: Record<string, string>;
@@ -338,13 +393,28 @@ export async function sync(eng: string, c: Connection) {
       more: boolean;
     };
   };
-  const pending = await db.outbox.where({ eng }).toArray();
+  const pending = await db.outbox
+    .where({ eng })
+    .filter((e) => !e.held)
+    .toArray();
+  if (
+    command &&
+    (!previous ||
+      expired(previous) ||
+      pending.length ||
+      command.eng !== eng ||
+      command.payload.kind !== "filing")
+  )
+    throw Error("Reconnect and sync all outstanding work first.");
   const queue = await Promise.all(
     (await db.events.bulkGet(pending.map((p) => p.id))).map((e) => {
       if (!e) throw Error("Missing outbound record");
       return readEvent(e);
     }),
   );
+  if (queue.some((e) => e.payload.kind === "filing"))
+    throw Error("Keep standalone archives separate from live server files.");
+  if (command) queue.push(command);
   // Send source records and risk assessments before dependent work, then reviews.
   const order = (e: Event) =>
     e.payload.kind === "quality"
@@ -387,6 +457,13 @@ export async function sync(eng: string, c: Connection) {
         cursor: Number(localStorage.getItem(cursorKey)),
         events: await Promise.all(sent.map((e) => stage(e, transfer))),
       });
+    if (res.frozen) {
+      // A different device froze the file while this one was offline. Pull the
+      // authoritative journal first. Unacknowledged edits stay on this device.
+      queue.length = 0;
+      more = true;
+      continue;
+    }
     const incoming = res.events.map((x) => eventSchema.parse(x));
     if (incoming.some((e) => e.eng !== eng)) throw Error("Wrong engagement");
     if (
@@ -429,7 +506,11 @@ export async function sync(eng: string, c: Connection) {
           )
             throw Error("Event ID collision");
         }
-        await db.outbox.bulkDelete(sent.map((e) => e.id));
+        await db.outbox.bulkDelete([...sent, ...incoming].map((e) => e.id));
+        if (incoming.some((e) => e.payload.kind === "filing")) {
+          await db.outbox.where({ eng }).modify({ held: true });
+          queue.length = 0;
+        }
       },
     );
     localStorage.setItem(cursorKey, String(res.cursor));

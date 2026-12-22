@@ -1,3 +1,4 @@
+import { isFrozen } from "./core";
 import {
   useMacShell,
   windows,
@@ -9,6 +10,8 @@ import {
 import "./apple.css";
 type WindowsUI = typeof import("./windows");
 import { QualityDesk } from "./quality-ui";
+import { FilingDesk } from "./filing-ui";
+import { Archive, LockKeyhole } from "lucide-react";
 import { FirmDesk } from "./firm-ui";
 import { Building2, UserCheck } from "lucide-react";
 import { Estimates } from "./estimates-ui";
@@ -136,6 +139,7 @@ const icons: Record<Destination, typeof Table2> = {
   Quality: UserCheck,
   "Firm quality": Building2,
   Completion: ShieldCheck,
+  "File assembly": Archive,
   Activity: History,
 };
 const label = (e: Event) =>
@@ -410,6 +414,7 @@ function App({ win }: { win?: WindowsUI }) {
       </button>
     </div>
   );
+  const frozen = isFrozen(ev);
   const firm = view === "Firm quality";
   const controls: Controls = {
     state: {
@@ -421,7 +426,7 @@ function App({ win }: { win?: WindowsUI }) {
       sync: syncState || (grant ? "Offline copy" : "Local workspace"),
       exceptions: exceptions.length,
       side,
-      canImport: !firm && !locked && grant?.role !== "reviewer",
+      canImport: !frozen && !firm && !locked && grant?.role !== "reviewer",
       canExport: !firm && !locked,
       blocked: !!(modal || busy),
       vault: isUnlocked(),
@@ -533,6 +538,15 @@ function App({ win }: { win?: WindowsUI }) {
           </header>
         )}
         {!modal && notice}
+        {!firm && frozen && view !== "File assembly" && (
+          <div className="fileNotice">
+            <LockKeyhole />
+            Original work is read-only.
+            <button onClick={() => go("File assembly")}>
+              View filing history
+            </button>
+          </div>
+        )}
         {firm && <FirmDesk localName={profile()} />}
         {!firm && locked && grants && (
           <div className="gate group">
@@ -723,7 +737,7 @@ function App({ win }: { win?: WindowsUI }) {
                 <Confirmations
                   key={eng}
                   {...context}
-                  canPrepare={grant?.role !== "reviewer"}
+                  canPrepare={!frozen && grant?.role !== "reviewer"}
                   openPaper={(target) => {
                     go("Workpapers");
                     setPaperStart({ target });
@@ -735,7 +749,7 @@ function App({ win }: { win?: WindowsUI }) {
                 <Leads
                   key={eng}
                   {...context}
-                  canPrepare={grant?.role !== "reviewer"}
+                  canPrepare={!frozen && grant?.role !== "reviewer"}
                   analytics={() => go("Analytics")}
                   openPaper={(target) => {
                     go("Workpapers");
@@ -750,7 +764,7 @@ function App({ win }: { win?: WindowsUI }) {
                 <Risks
                   key={eng}
                   {...context}
-                  canPrepare={grant?.role !== "reviewer"}
+                  canPrepare={!frozen && grant?.role !== "reviewer"}
                   openPaper={(start) => {
                     go("Workpapers");
                     setPaperStart(start);
@@ -760,7 +774,7 @@ function App({ win }: { win?: WindowsUI }) {
                 <Estimates
                   key={eng}
                   {...context}
-                  canPrepare={grant?.role !== "reviewer"}
+                  canPrepare={!frozen && grant?.role !== "reviewer"}
                   openPaper={(target) => {
                     go("Workpapers");
                     setPaperStart({ target });
@@ -770,7 +784,7 @@ function App({ win }: { win?: WindowsUI }) {
                 <Misstatements
                   key={eng}
                   {...context}
-                  canPrepare={grant?.role !== "reviewer"}
+                  canPrepare={!frozen && grant?.role !== "reviewer"}
                   planning={() => go("Planning")}
                   openPaper={(target) => {
                     go("Workpapers");
@@ -781,7 +795,7 @@ function App({ win }: { win?: WindowsUI }) {
                 <Finalisation
                   key={eng}
                   {...context}
-                  canPrepare={grant?.role !== "reviewer"}
+                  canPrepare={!frozen && grant?.role !== "reviewer"}
                   openPaper={(target) => {
                     go("Workpapers");
                     setPaperStart({ target });
@@ -791,13 +805,21 @@ function App({ win }: { win?: WindowsUI }) {
                 <Reporting
                   key={eng}
                   {...context}
-                  canPrepare={grant?.role !== "reviewer"}
+                  canPrepare={!frozen && grant?.role !== "reviewer"}
                 />
               ) : view === "Quality" ? (
                 <QualityDesk
                   key={eng}
                   {...context}
                   role={grant?.role}
+                  open={go}
+                />
+              ) : view === "File assembly" ? (
+                <FilingDesk
+                  key={eng}
+                  {...context}
+                  role={grant?.role}
+                  connection={connect(eng)}
                   open={go}
                 />
               ) : view === "Completion" ? (
@@ -891,7 +913,9 @@ function App({ win }: { win?: WindowsUI }) {
                         />
                       </label>
                     ))}
-                    <button className="primary">Save plan</button>
+                    <button disabled={frozen} className="primary">
+                      Save plan
+                    </button>
                   </form>
                 </>
               ) : (
@@ -1167,7 +1191,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.14.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.15.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
@@ -1298,11 +1322,11 @@ function App({ win }: { win?: WindowsUI }) {
                   placeholder="Comment or extent of review"
                   required
                 />
-                <button>Add comment</button>
+                <button disabled={frozen}>Add comment</button>
                 {state(row.id).decision &&
                   status(row) !== "Reviewed" &&
                   state(row.id).versions[0].by !== context.actor && (
-                    <button className="primary" id="approve">
+                    <button disabled={frozen} className="primary" id="approve">
                       Approve revision
                     </button>
                   )}
@@ -1320,6 +1344,7 @@ function App({ win }: { win?: WindowsUI }) {
   );
 }
 function Inspect({
+  ev,
   row,
   docs,
   info,
@@ -1333,6 +1358,7 @@ function Inspect({
   append: (p: Event["payload"], target: string, parents: string[]) => unknown;
   notes: () => void;
 }) {
+  const frozen = isFrozen(ev);
   const ranked = useMemo(
     () =>
       docs
@@ -1467,16 +1493,20 @@ function Inspect({
       <input
         placeholder={info.decision?.reason || "Decision note"}
         aria-label="Decision note"
+        disabled={frozen}
         value={reason}
         onChange={(e) => N(e.target.value)}
       />
       <footer>
-        <button disabled={!reason.trim()} onClick={() => decide("Exception")}>
+        <button
+          disabled={frozen || !reason.trim()}
+          onClick={() => decide("Exception")}
+        >
           <TriangleAlert />
           Flag
         </button>
         <button
-          disabled={!reason.trim() || !d}
+          disabled={frozen || !reason.trim() || !d}
           onClick={() => decide("Rejected")}
         >
           Reject
@@ -1485,6 +1515,7 @@ function Inspect({
         <button
           className="primary"
           disabled={
+            frozen ||
             !d ||
             !!(
               (warning ||

@@ -1,3 +1,4 @@
+import { filingSchema } from "./filing-schema.ts";
 import { qualitySchema } from "./quality.ts";
 import { estimateSchema } from "./estimates.ts";
 import { reportSchema } from "./reporting.ts";
@@ -63,6 +64,7 @@ export const eventSchema = z.object({
     closingSchema,
     reportSchema,
     qualitySchema,
+    filingSchema,
     estimateSchema,
     letterSchema,
     confirmationSchema,
@@ -218,6 +220,8 @@ export function event(
     at: new Date().toISOString(),
   });
 }
+export const isFrozen = (events: Event[]) =>
+  events.some((e) => e.payload.kind === "filing");
 export function versioned(kind: string) {
   return [
     "plan",

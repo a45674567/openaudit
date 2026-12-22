@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { FluentProvider } from "@fluentui/react-provider";
 import { webLightTheme, webDarkTheme } from "@fluentui/react-theme";
 import { Toolbar, ToolbarButton } from "@fluentui/react-toolbar";
+import { Archive20Regular } from "@fluentui/react-icons/svg/archive";
 import { Building20Regular } from "@fluentui/react-icons/svg/building";
 import { PersonShield20Regular } from "@fluentui/react-icons/svg/person-shield";
 import { Button } from "@fluentui/react-button";
@@ -58,6 +59,7 @@ const icons: Record<Destination, typeof Table> = {
   Quality: PersonShield20Regular,
   "Firm quality": Building20Regular,
   Completion: ShieldCheckmark,
+  "File assembly": Archive20Regular,
   Activity: History,
 };
 const scheme = matchMedia("(prefers-color-scheme: dark)");

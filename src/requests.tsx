@@ -1,3 +1,4 @@
+import { isFrozen } from "./core";
 import { useEffect, useState } from "react";
 import { bytes, encode } from "./bytes";
 import { event, type Event } from "./core";
@@ -151,7 +152,7 @@ export function Requests({
             Clients use {new URL(c.url).origin}/#client with a separate client
             token.
           </p>
-          {c.role !== "reviewer" && (
+          {!isFrozen(events) && c.role !== "reviewer" && (
             <form
               className="group"
               onSubmit={(f) => {
@@ -217,38 +218,41 @@ export function Requests({
               />
             </label>
           )}
-          {!client && c.role !== "reviewer" && r.status === "Submitted" && (
-            <button
-              disabled={pending}
-              onClick={() =>
-                run(async () => {
-                  const payload = await send<{ name: string; data: string }>(
-                    "download",
-                    { id: r.id },
-                  );
-                  const value = await extract(
-                    new File([bytes(payload.data)], payload.name),
-                  );
-                  if (
-                    !events.some(
-                      (e) =>
-                        e.payload.kind === "doc" &&
-                        e.payload.value.hash === value.hash,
+          {!client &&
+            !isFrozen(events) &&
+            c.role !== "reviewer" &&
+            r.status === "Submitted" && (
+              <button
+                disabled={pending}
+                onClick={() =>
+                  run(async () => {
+                    const payload = await send<{ name: string; data: string }>(
+                      "download",
+                      { id: r.id },
+                    );
+                    const value = await extract(
+                      new File([bytes(payload.data)], payload.name),
+                    );
+                    if (
+                      !events.some(
+                        (e) =>
+                          e.payload.kind === "doc" &&
+                          e.payload.value.hash === value.hash,
+                      )
                     )
-                  )
-                    await save([
-                      event(eng, {
-                        kind: "doc",
-                        value: { ...value, request: r.id },
-                      }),
-                    ]);
-                  await send("accept", { id: r.id });
-                })
-              }
-            >
-              Import into evidence
-            </button>
-          )}
+                      await save([
+                        event(eng, {
+                          kind: "doc",
+                          value: { ...value, request: r.id },
+                        }),
+                      ]);
+                    await send("accept", { id: r.id });
+                  })
+                }
+              >
+                Import into evidence
+              </button>
+            )}
         </div>
       ))}
     </>

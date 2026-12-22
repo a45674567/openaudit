@@ -1542,3 +1542,36 @@ select[name="response"] {
 .quality .qRecord[open] p {
   margin-block: 12px;
 }
+.fileNotice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--active);
+  font-size: 13px;
+  padding: 6px 12px;
+}
+.fileNotice button,
+.filing button {
+  white-space: normal;
+}
+.filing .qSteps small {
+  display: block;
+}
+.filing .group {
+  margin-top: 16px;
+}
+.filing .heading {
+  justify-content: space-between;
+}
+.filing .group small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.filing [role="alert"] {
+  color: light-dark(#ad2917, #ffb5af);
+}
+.filing form {
+  grid-template-columns: minmax(0, 1fr);
+}

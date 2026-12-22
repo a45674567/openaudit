@@ -1,3 +1,4 @@
+import { isFrozen } from "./core";
 import { useState } from "react";
 import type { Result } from "./ledger";
 import { Reconciliation } from "./balance-ui";
@@ -70,7 +71,7 @@ export function Ledger({
         <input
           type="file"
           accept=".csv"
-          disabled={busy}
+          disabled={isFrozen(events) || busy}
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";

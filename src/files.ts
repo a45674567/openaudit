@@ -1,3 +1,4 @@
+import { filingState, verifyFiling } from "./filing";
 import {
   reportSections,
   reportSources,
@@ -178,6 +179,57 @@ export async function workbook(events: Event[]) {
       : v > 999999999999999n || v < -999999999999999n
         ? decimal(v)
         : Number(v) / 100;
+  const filing = filingState(events);
+  if (filing.first) {
+    const fingerprint = await verifyFiling(events);
+    overview.addRow(["File status", filing.status]);
+    overview.addRow(["Report date", filing.first.payload.date]);
+    overview.addRow(["Assembly target", filing.due]);
+    overview.addRow([
+      "Assembly completed",
+      filing.lock?.payload.date ?? "Pending",
+    ]);
+    overview.addRow(["Retain through", filing.until]);
+    overview.addRow(["Retention hold", filing.hold ? "Active" : "None"]);
+    overview.addRow([
+      "Addendum",
+      filing.pending
+        ? "Awaiting review"
+        : filing.returned
+          ? "Changes required"
+          : "No outstanding review",
+    ]);
+    overview.addRow(["File SHA-256", fingerprint]);
+    const log = tab("File assembly", [
+      "Revision",
+      "Action",
+      "Action date",
+      "By",
+      "Recorded",
+      "Previous",
+      "Prior SHA-256",
+    ]);
+    const details = tab("Filing details", ["Revision", "Field", "Value"]);
+    for (const e of filing.chain) {
+      const p = e.payload;
+      log.addRow([
+        e.id,
+        p.record.stage,
+        p.date,
+        e.by,
+        e.at,
+        p.previous,
+        p.digest,
+      ]);
+      for (const [k, v] of Object.entries(p.record)) {
+        if (k === "stage" || v === null) continue;
+        if (k === "exceptional") {
+          for (const [field, value] of Object.entries(v))
+            details.addRow([e.id, field, value]);
+        } else details.addRow([e.id, k, v]);
+      }
+    }
+  }
   const q = audit.quality;
   overview.addRow(["Engagement quality", q.status]);
   if (q.history.length) {

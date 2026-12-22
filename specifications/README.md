@@ -1,12 +1,12 @@
-# OpenAudit portable format 1.10
+# OpenAudit portable format 1.11
 
-Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7" or "1.8", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
+Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10" or "1.11", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
 
 See event.schema.json for payloads. Amounts are integer cents and batch totals decimal strings of cents. Region x, y, w, h are normalised to the rendered page, origin top left, pages start at one. Decision links point to document target IDs. Concurrent revisions are those whose event IDs are not listed as parents on later decisions for that target. A resolution lists all conflicting parents. Reviews point to specific event IDs. Neither timestamps nor array order resolve conflicts.
 
 The server accepts POST /api/sync with bearer authentication and JSON containing eng, cursor (initially zero) and events (up to 256). It returns events, cursor and more. Apply all events durably before advancing the cursor. Retry the same event ID after an interruption. Server change cursors are local to a database and excluded from portable files.
 
-Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9 and 1.10. Saving writes 1.10 for quality history, otherwise 1.9 for estimate history, otherwise 1.8 for reporting history, otherwise 1.7 for finalisation history, otherwise 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
+Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10 and 1.11. Saving writes 1.11 for filing history, otherwise 1.10 for quality history, otherwise 1.9 for estimate history, otherwise 1.8 for reporting history, otherwise 1.7 for finalisation history, otherwise 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
 
 ## Version 1.x indexes
 
@@ -29,6 +29,7 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | doc | evidence/index.json |
 | decision | evidence/decisions.json |
 | paper | workpapers/index.json |
+| filing (1.11) | archive/filing.json |
 | quality (1.10) | reviews/quality.json |
 | review | reviews/approvals.json |
 | note | reviews/comments.json |
@@ -42,13 +43,24 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 
 Use `python specifications/portable.py --write example.audit` to create a minimal example. Run `python specifications/portable.py engagement.audit --write migrated.audit` to verify hashes and rewrite an archive without Node or OpenAudit. The Python implementation performs structural checks. Run `node validate.mjs migrated.audit` for schema and reference checks. The ZIP writer is limited to 200 MB total, 20 MB per embedded document or ledger. This profile does not target large ZIP64 archives.
 
+## Filing history in 1.11
+
+The optional `filing` stream freezes an engagement. Store the event IDs in `archive/filing.json` in audit-trail order. Reconstruct the single chain using payload.previous, starting at null. Each entry targets the engagement ID and has no revision parents. The Report entry uses the engagement UUID with its first hexadecimal digit XOR 1, rendered in lowercase, as its event ID. This ID is reserved for the write barrier. Reject forks, missing predecessors, cycles and decreasing business dates. Preserve both the entered action date and the actual entry timestamp.
+
+- Report references a reviewed report, its cleared partner decision and a current Completion checkpoint. Keep all non-filing records, including older revisions and checkpoints. Exclude filing entries from the original readiness, quality and checkpoint bases.
+- Assembly can occur once. Record administrative checks, custody and any late explanation. It requires no outstanding addendum or return.
+- Addendum references an original event or prior addition. Exceptional work carries separate procedure, evidence, conclusion and report impact fields. Review references the pending entry and must be by a different person. A returned entry requires a new Addendum with the same source and type, referring to that Review.
+- Retention extends the minimum period or toggles a hold with reasons. Never reduce the date. Only the original partner may administer the lock and retention.
+
+For Report, payload.digest is the SHA-256 of the non-filing event array sorted lexically by event ID. Use schema-parsed values and empty strings in PDF and ledger data fields. Their content hashes remain in place. For later entries hash the complete preceding filing event, including its own digest. Serialise recursively using ECMAScript JSON.stringify with object keys inserted in ascending UTF-16 order, arrays in original order and no whitespace. ECMAScript integer index keys retain numeric enumeration order. Hash UTF-8 bytes and encode lowercase hexadecimal. The current fingerprint is the digest of the latest filing event. Store it independently to detect truncation or replacement. The Python reader checks structure, links and ZIP hashes. Use the Node validator for the full filing, digest, retention and readiness checks.
+
 ## Engagement quality in 1.10
 
 The `quality` event payload has a `record` with stage Plan, Review, Response or Clearance. Use one versioned stream per engagement. Its target is the engagement UUID with the first hexadecimal digit XOR 2 and all other characters unchanged. Retain original event timestamps and procedure dates separately. The Plan author is the engagement partner. A replacement plan names all competing heads as parents and documents the reason. Other actions have one parent and reference their exact Plan event by ID.
 
 Review contains an outcome, procedure notes, communications and judgement evaluations. Each evaluation names a reviewed source revision. Only the appointed independent reviewer may record an evaluation. Concerns raised requires a partner Response followed by reviewer evaluation. Withdrawal requires replacement. The appointment and subsequent procedure dates are chronological. Completion requires the reviewed report and must occur on or before its proposed date. An impaired reviewer may record withdrawal.
 
-Review and Clearance carry `basis`, the sorted unique IDs of all engagement events except quality and checkpoint events. Preserve this historical set when new work arrives. Clearance is recorded by the partner against a reviewed report on its proposed date. Where review is required, the immediate parent must be a completed Review with the same report ID and work basis. A partner response, a routine approval or an ordinary checkpoint cannot replace it. A later conflict, change of work or failed prerequisite prevents current clearance. Checkpoints in turn include the quality stream in their basis. Quality does not sign or issue an audit report.
+Review and Clearance carry `basis`, the sorted unique IDs of all engagement events except quality, checkpoint and filing events. Preserve this historical set when new work arrives. Clearance is recorded by the partner against a reviewed report on its proposed date. Where review is required, the immediate parent must be a completed Review with the same report ID and work basis. A partner response, a routine approval or an ordinary checkpoint cannot replace it. A later conflict, change of work or failed prerequisite prevents current clearance. Checkpoints in turn include the quality stream in their basis. Quality does not sign or issue an audit report.
 
 ## Accounting estimates in 1.9
 

@@ -1,3 +1,4 @@
+import { isFrozen } from "./core";
 import { useState } from "react";
 import { ClipboardCheck, Users, FileCheck2, X, Plus } from "lucide-react";
 import { current, event, type Event } from "./core";
@@ -595,9 +596,11 @@ export function QualityDesk(desk: Desk) {
   const byId = new Map(events.map((v) => [v.id, v]));
   const { plan, latest, planEvent, status, history, report } = q;
   const partner =
+    !isFrozen(events) &&
     (!role || role === "manager") &&
     (!planEvent || identity(planEvent.by) === identity(actor));
   const reviewer =
+    !isFrozen(events) &&
     (!role || role === "reviewer") &&
     plan?.required &&
     identity(plan.reviewer) === identity(actor);

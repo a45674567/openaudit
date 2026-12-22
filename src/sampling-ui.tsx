@@ -1,3 +1,4 @@
+import { isFrozen } from "./core";
 import { useState } from "react";
 import { amount, current, decimal, money, uuid } from "./core";
 import { Sign, type Props } from "./engagement";
@@ -68,7 +69,7 @@ export function Sampling(props: Props) {
           <textarea required name="reason" />
         </label>
         {error && <p role="alert">{error}</p>}
-        <button disabled={!rows.length} className="primary">
+        <button disabled={isFrozen(events) || !rows.length} className="primary">
           Draw sample
         </button>
       </form>
@@ -504,11 +505,11 @@ function EvaluationPanel({
             Only untouched rows outside the samples are excluded. All testing
             decisions still require review.
           </p>
-          <button disabled={busy} id="draftEvaluation">
+          <button disabled={isFrozen(events) || busy} id="draftEvaluation">
             Save evaluation draft
           </button>
           <button
-            disabled={!ready || busy}
+            disabled={isFrozen(events) || !ready || busy}
             id="submitEvaluation"
             className="primary"
           >
@@ -549,7 +550,9 @@ function EvaluationPanel({
               Reason for retiring this evaluation
               <textarea required name="reason" maxLength={10000} />
             </label>
-            <button disabled={busy}>Submit retirement for review</button>
+            <button disabled={isFrozen(events) || busy}>
+              Submit retirement for review
+            </button>
           </form>
         </details>
       )}

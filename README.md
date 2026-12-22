@@ -1,12 +1,14 @@
-# OpenAudit 0.14.0 · Evidence Workbench
+# OpenAudit 0.15.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
 
-**Upgrading from 0.13** — Back up devices and the server. Apply the [PostgreSQL migration](deployment/README.md) before starting the 0.14 server. SQLite creates its firm table on startup. Upgrade clients and reopen older tabs.
+**Upgrading from 0.14** — Back up the server and every replica. Upgrade the server and clients before filing and close older tabs. No new database migration is required for 0.14 databases.
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.14.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+**Upgrading from 0.13** — Back up devices and the server. Apply the [PostgreSQL migration](deployment/README.md) before starting the new server. SQLite creates its firm table on startup. Upgrade clients and reopen older tabs.
+
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.15.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -169,6 +171,21 @@ The Excel evidence pack includes current revisions, workpaper links, judgements,
 
 The Excel pack includes Reporting, Statement mapping, Financial statements, Disclosure checks and Draft report. The portable file retains revision history. Starting a reporting draft activates the reporting check in Completion. Reconcile competing drafts explicitly and obtain fresh review of the merged revision.
 
+## Audit file assembly and retention
+
+**File assembly** supports selected documentation procedures in [ASA 230 paragraphs 13–16 and A20–A24](https://standards.auasb.gov.au/asa-230-apr-2022). This is an internal simulation. Check the applicable standards, legislation, ethical obligations, firm policy and legal holds. A simulated report date does not issue an opinion.
+
+1. Review the proposed auditor’s report in **Reporting**, obtain partner clearance in **Quality**, then record a current **Completion** assessment. For shared work, reconnect and reconcile all devices first. Preserve a pre-filing backup.
+2. The named engagement partner chooses **File assembly → Record report date**. Enter the external report reference, applicable retention requirements and any group report date. Check the proposed report date before freezing. The app locks ordinary edits immediately to distinguish administrative assembly from new work. There is no unlock or overwrite action.
+3. Complete administrative work such as checking the index and cross-references. Record custody arrangements and backup checks. The assembly target defaults to 60 calendar days from the report and can be shortened. Late assembly requires a documented explanation and escalation. **Complete assembly** records the final lock after any outstanding addenda have been reviewed.
+4. During assembly or after locking, link an addendum to a specific retained record and explain the circumstances and change. Exceptional procedures or conclusions require the work performed, evidence obtained, conclusions and effect on the report. Keep supplemental evidence in a controlled repository and record its reference. A different person records the scope, date and outcome of review. Respond to a return by adding a revised entry. Earlier entries remain available.
+5. The partner can extend retention, place a hold and record a reasoned release. Releasing a hold leaves the retention date unchanged. Nothing is automatically deleted. The ordinary training floor is five years from the later applicable audit or group report. For Corporations Act files the app also enforces seven years from the audit report and uses the later floor. It does not support an earlier ASIC determination. Leap day anniversaries roll to 1 March in other years. Enter longer requirements manually.
+6. Export the portable file and the Excel evidence pack. **File assembly** and **Filing details** in Excel preserve the filing history, links, dates and actors. Compare the latest SHA-256 fingerprint with a separately protected record. Preserve previous snapshots and test recovery in a separate device profile.
+
+Standalone filing works offline with self-declared names. On a shared engagement use a connected account. The named partner needs a manager account. Preparers and managers may submit addenda, and reviewers and managers may review another person’s entry. The server validates and serialises each filing action against the exact stored work. A stale filing command needs a refresh and reassessment. An offline replica cannot know about a new lock until reconnection. Any unsent edits excluded by that lock remain separately recoverable in **File assembly → Export offline edits** on the originating device. This JSON contains unencrypted event data, potentially including attachments. Secure the export, review it and record any necessary additions through the addendum process. Standalone archived copies cannot be pushed into a live team engagement.
+
+The lock is enforced by the app and sync API. It cannot prevent device owners from clearing storage or administrators from altering or deleting files. Fingerprints cannot prove authorship, prevent rollback or substitute for managed immutable storage, access logs, independent backups and retention controls. Separately manage the client request portal, firm records, earlier exports and external correspondence.
+
 ## Firm quality management
 
 **Firm quality** supports selected procedures from [ASQM 1, paragraphs 19–60](https://standards.auasb.gov.au/asqm-1-jan-2025). Check the applicable compilation, laws, ethics requirements and firm policies. The firm remains responsible for designing, implementing, operating and evaluating its system. This training tool cannot establish compliance, determine independence or provide assurance.
@@ -221,7 +238,7 @@ For a local walkthrough, use distinct names under **Settings**. Local identities
 
 Excel exports include **Quality review**, **Quality assessments** and **Significant judgements**. Match source and review revision IDs to the engagement history. Use the portable archive for full evidence and historical links.
 
-**Upgrade firm servers and all replicas to 0.14 before sharing quality records.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Quality history uses format 1.10. Estimate history without quality records uses 1.9. Reporting history without estimates uses 1.8. Other engagements use 1.7 for finalisation, 1.6 for confirmation records or PDFs, 1.5 for misstatement registers, 1.4 for lead schedules, 1.3 for risk history, 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
+**Upgrade firm servers and all replicas to 0.15 before sharing filing records.** Back up each device first. Close older browser tabs and reopen the app after upgrading. Filing history uses format 1.11. Quality history without filing uses 1.10. Estimate history without quality records uses 1.9. Reporting history without estimates uses 1.8. Other engagements use 1.7 for finalisation, 1.6 for confirmation records or PDFs, 1.5 for misstatement registers, 1.4 for lead schedules, 1.3 for risk history, 1.2 for sample evaluations, 1.1 for trial balances or 1.0 otherwise.
 
 ## Firm server evaluation
 
@@ -242,7 +259,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.14 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.15 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -261,6 +278,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - To run the reporting walkthrough against the built server, use `OPENAUDIT_TEST_REGISTER=example.audit python test/leads.py` with an unused output path, then `python test/reporting.py example.audit`. The replica test also checks concurrent report drafts.
+- Run `python test/filing.py` to exercise offline archival, addenda and retention. Run `python test/filing_team.py` for late edits on port 4194. Both require the built app on port 4173.
 - Run `python test/firm.py` for firm monitoring, evaluations, vault and exports and `python test/firm_team.py` for two offline accounts on port 4193. Both use the built app on port 4173.
 - Run `python test/quality.py` against the built server to check eligibility, concerns, response, clearance, reassessment and exports offline. Run `python test/quality_team.py` with port 4192 available for competing offline partner and reviewer actions.
 - Run `python test/estimates.py` with Playwright, Chromium, openpyxl and the built server to check offline sensitivity, range validation, reviews, Excel, restore and stale workpaper handling.

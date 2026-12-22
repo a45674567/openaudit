@@ -1,3 +1,4 @@
+import { isFrozen } from "./core";
 import type { PaperStart, ResponseLink } from "./risk";
 import { project, populationRows } from "./sampling";
 import { compare } from "./balance";
@@ -109,7 +110,7 @@ export function Sign({
             {x.payload.kind === "review" && x.payload.text}
           </p>
         ))
-      ) : e.by === actor ? (
+      ) : isFrozen(events) ? null : e.by === actor ? (
         <p>Another auditor must review this revision.</p>
       ) : (
         <form
@@ -188,7 +189,11 @@ export function Papers(props: Props & { start?: PaperStart }) {
       <>
         <div className="heading">
           <h2>Workpapers</h2>
-          <button className="primary" onClick={() => edit(uuid())}>
+          <button
+            disabled={isFrozen(events)}
+            className="primary"
+            onClick={() => edit(uuid())}
+          >
             <Plus />
             New workpaper
           </button>
@@ -533,8 +538,12 @@ export function Papers(props: Props & { start?: PaperStart }) {
           Conclusion
           <textarea name="conclusion" defaultValue={p?.conclusion} />
         </label>
-        <button disabled={stale}>Save draft</button>
-        <button disabled={stale} id="submit" className="primary">
+        <button disabled={isFrozen(events) || stale}>Save draft</button>
+        <button
+          disabled={isFrozen(events) || stale}
+          id="submit"
+          className="primary"
+        >
           Submit for review
         </button>
       </form>
@@ -630,7 +639,9 @@ export function Materiality(props: Props) {
           <textarea name="why" required defaultValue={p?.rationale} />
         </label>
         {err && <p role="alert">{err}</p>}
-        <button className="primary">Calculate and save</button>
+        <button disabled={isFrozen(events)} className="primary">
+          Calculate and save
+        </button>
       </form>
       {l && thresholds.length === 1 && (
         <>
@@ -920,7 +931,7 @@ export function Completion({ events, append }: Props) {
                     Reconciliation and corrective work
                     <textarea name="reason" required />
                   </label>
-                  <button>Record resolution</button>
+                  <button disabled={isFrozen(events)}>Record resolution</button>
                 </form>
               )}
             </div>
@@ -965,7 +976,7 @@ export function Completion({ events, append }: Props) {
         </p>
         <button
           className="primary"
-          disabled={issues.length > 0 || !!signed.length}
+          disabled={isFrozen(events) || issues.length > 0 || !!signed.length}
         >
           Record assessment
         </button>
