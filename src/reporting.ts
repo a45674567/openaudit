@@ -1,3 +1,4 @@
+import { disclaimer, type Representations } from "./representations.ts";
 import { z } from "zod";
 import type { Event } from "./core.ts";
 import { adjusted, type Register } from "./misstatements.ts";
@@ -80,6 +81,7 @@ const record = z.object({
   balance: ref,
   register: ref,
   closing: ref,
+  representations: z.uuid().optional(),
   related: z.uuid().optional(),
   group: z.uuid().optional(),
   estimates: z
@@ -142,6 +144,7 @@ export function reportRefs(p: Report) {
     p.balance,
     p.register,
     p.closing,
+    p.representations,
     p.related,
     p.group,
     ...(p.estimates ?? []),
@@ -220,6 +223,7 @@ export type Sources = {
   trial: Inputs["trial"];
   register?: Register;
   closing?: Closing;
+  representations?: Representations;
   lastReturn?: string;
 };
 export function reportSources(
@@ -229,6 +233,7 @@ export function reportSources(
   const lead = byId.get(p.lead ?? "")?.payload,
     balance = byId.get(p.balance ?? "")?.payload,
     register = byId.get(p.register ?? "")?.payload,
+    representations = byId.get(p.representations ?? "")?.payload,
     group = byId.get(p.group ?? "")?.payload,
     closing = byId.get(p.closing ?? "")?.payload;
   if (
@@ -244,6 +249,8 @@ export function reportSources(
   return {
     lead,
     trial: balance.trial,
+    representations:
+      representations?.kind === "representations" ? representations : undefined,
     lastReturn:
       group?.kind === "group"
         ? group.components
@@ -444,6 +451,18 @@ export function forecastGap(src: Sources, figures: Figure[]) {
 export function sourceIssue(p: Report, src: Sources) {
   const figures = mappedFigures(p, src);
   if (!p.ready) return "";
+  if (p.representations) {
+    const r = src.representations;
+    if (
+      !r?.ready ||
+      r.reportDate !== p.reportDate ||
+      r.periodEnd !== p.periodEnd ||
+      r.framework !== p.framework
+    )
+      return "Align the period, report date and framework with the written representations.";
+    if (disclaimer(r) && p.opinion !== "Disclaimer")
+      return "ASA 580 paragraph 20 requires a disclaimer of opinion. Reassess the evidence limitation and proposed opinion.";
+  }
   if (src.lastReturn && (!p.reportDate || p.reportDate < src.lastReturn))
     return "The proposed report date cannot precede component returns.";
   const { closing: c } = src;
@@ -473,6 +492,15 @@ export function validateReport(e: Event, byId: Map<string, Event>) {
   const p = e.payload;
   if (p.kind !== "report" || e.target !== reportTarget(e.eng))
     throw Error("Invalid reporting target");
+  if (p.representations) {
+    const v = byId.get(p.representations);
+    if (
+      v?.eng !== e.eng ||
+      v.payload.kind !== "representations" ||
+      !v.payload.ready
+    )
+      throw Error("Invalid written representation reference");
+  }
   if (p.related) {
     const v = byId.get(p.related);
     if (v?.eng !== e.eng || v.payload.kind !== "related" || !v.payload.ready)

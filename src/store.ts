@@ -431,6 +431,7 @@ export async function sync(eng: string, c: Connection, command?: Event) {
                 "estimate",
                 "group",
                 "related",
+                "representations",
               ].includes(e.payload.kind)
             ? 2
             : ["balance", "evaluation", "paper"].includes(e.payload.kind)

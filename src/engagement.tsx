@@ -93,6 +93,12 @@ const templates = [
     "Completeness",
     "Inspect declarations, minutes and confirmations. Trace related transactions to agreements, approval, accounting and disclosures.",
   ],
+  [
+    "ASA 580",
+    "Written representations",
+    "Completeness",
+    "Evaluate management authority, coverage, timing and reliability. Corroborate each representation and investigate exceptions.",
+  ],
 ];
 export function Sign({
   e,
@@ -673,6 +679,7 @@ export function Completion({ events, append }: Props) {
     leads,
     misstatements,
     estimates,
+    representations,
     related,
     groupAudit,
     reporting,
@@ -693,6 +700,9 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {representations.versions.length > 0 && (
+        <p>Written representations · ASA 580 · {representations.status}</p>
+      )}
       {related.versions.length > 0 && (
         <p>Related parties · ASA 550 · {related.status}</p>
       )}

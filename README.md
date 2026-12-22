@@ -1,8 +1,10 @@
-# OpenAudit 0.17.0 · Evidence Workbench
+# OpenAudit 0.18.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
+
+**Upgrading from 0.17** — Back up all devices and the server. Upgrade the server and every replica, then close older tabs before sharing written representations or response PDFs. These use portable format 1.14. No database migration is required.
 
 **Upgrading from 0.16** — Back up the server and all devices. Upgrade all replicas before sharing related party registers and close older tabs. These records use portable format 1.13. No new database migration is required.
 
@@ -12,7 +14,7 @@ An experimental local-first audit workbench for Australian external auditors. Th
 
 **Upgrading from 0.13** — Back up devices and the server. Apply the [PostgreSQL migration](deployment/README.md) before starting the new server. SQLite creates its firm table on startup. Upgrade clients and reopen older tabs.
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.17.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.18.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -195,6 +197,19 @@ E1,EAST,2200,0,250.00,Eliminate intragroup payable
 
 This pilot accepts 2–100 components for submission, 10,000 accounts per balance, 50,000 component rows overall and 10,000 journal lines. Each import is limited to 10 MB, each group revision to 25 MB and the entire snapshot to 200 MB. Prepare FX conversion, ownership changes, non-controlling interests and account mappings outside the app. Reconciliation tests arithmetic. It cannot establish completeness of the group perimeter, authenticate communications or evaluate professional judgements.
 
+## Written representations
+
+Use synthetic data to practise [ASA 580, paragraphs 9–20](https://standards.auasb.gov.au/node/472). The desk is optional for compatibility with existing workspaces. The absence of a register does not establish that the auditor has obtained required representations.
+
+1. In **Representations → Prepare letter**, identify the auditor, responsible management or governance signers (one per line), framework, financial report and all periods covered. Set the return deadline no later than the proposed report date. Tailor the three core requests to the engagement terms. Add relevant requests from the examples or write your own. Check all applicable standards and any schedules separately.
+2. Save the draft and choose **Download Word draft**. The editable training letter includes the requested wording and signature lines. Keep internal notes in the assessment fields, which are excluded from Word. Review all text before sharing. OpenAudit does not send letters, attach schedules, verify signatures or authenticate signers.
+3. Use **Revise letter → Responses** to log dispatch and follow-up. The desk counts pending and inconsistent items as outstanding and flags overdue requests using the device date. Import response PDFs and link each item to a page. Record signers, dates and how you checked the response. Only use a statutory public statement for core matters when law or regulation requires the statement and the auditor determines it covers those responsibilities. Explain that decision.
+4. Investigate inconsistencies. Keep unanswered requests pending until resolved or assessed as **Not provided**. Discuss missing responses with management, reassess integrity and reliability, and document the effect on other evidence and reporting. Under paragraph 20, non-provision of a core representation or sufficient doubts about management integrity that make core representations unreliable require a disclaimer. Evaluate other exceptions under ASA 705.
+5. Complete **Evaluation** and link an independently reviewed workpaper. The **ASA 580 · Written representations** template is available in **Workpapers**. Explain how close the representations are to the report date. The pilot requires signing and receipt by that date. Corroborate responses with other audit evidence. Submit for another auditor to review.
+6. In **Reporting**, refresh sources and match the period end, proposed report date and framework. Starting or changing this register reopens dependent reviews. Resolve competing offline drafts explicitly, record the rationale and obtain fresh review. Revisit Quality and Completion before assembly.
+
+The Excel pack contains **Representations**, **Representation items** and **Representation evidence**, including internal notes and links to the original PDFs. Treat the pack and portable file as confidential. Each revision supports up to 100 requests and 20 response documents.
+
 ## Financial statements and draft reporting
 
 **Reporting** is an optional workbench for synthetic, single-entity AUD examples under a fair presentation framework. It generates comparative statement extracts and selected report sections. Management retains responsibility for financial statement preparation. Evaluate independence and any restrictions on providing non-audit services before considering a real workflow.
@@ -297,7 +312,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.17 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.18 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -316,6 +331,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - To run the reporting walkthrough against the built server, use `OPENAUDIT_TEST_REGISTER=example.audit python test/leads.py` with an unused output path, then `python test/reporting.py example.audit`. The replica test also checks concurrent report drafts.
+- Run `python test/representations.py` against the built server on port 4173 for offline Word export, outstanding items, PDF page links, review, reporting, Excel and portable restore. The two-replica test also exercises competing letters.
 - Run `python test/related.py` against the built server on port 4173 for relationship mapping, supplier matching, credits, evidence links, review, disclosure reassessment, Excel and portable restore. Run `python test/replicas.py` for offline register conflicts.
 - Run `python test/group.py` against the built app on port 4173 for offline coordination, reconciliation, reporting, Excel and Python round trips. The replica test also covers competing group scopes.
 - Run `python test/filing.py` to exercise offline archival, addenda and retention. Run `python test/filing_team.py` for late edits on port 4194. Both require the built app on port 4173.

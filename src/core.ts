@@ -1,5 +1,6 @@
 import { filingSchema } from "./filing-schema.ts";
 import { qualitySchema } from "./quality.ts";
+import { representationSchema } from "./representations.ts";
 import { relatedSchema } from "./related.ts";
 import { groupSchema } from "./group.ts";
 import { estimateSchema } from "./estimates.ts";
@@ -32,18 +33,24 @@ const fields = {
   currency: str,
 };
 const row = z.object({ ...fields, description: str, source: str, line: num });
-const doc = z.object({
-  ...fields,
-  name: str,
-  abn: str,
-  gst: str,
-  hash: z.string().regex(/^[a-f0-9]{64}$/),
-  data: z.string().max(28000000),
-  region: box.optional(),
-  engine: str,
-  request: id.optional(),
-  confirmationPages: z.number().int().min(1).max(100000).optional(),
-});
+const doc = z
+  .object({
+    ...fields,
+    name: str,
+    abn: str,
+    gst: str,
+    hash: z.string().regex(/^[a-f0-9]{64}$/),
+    data: z.string().max(28000000),
+    region: box.optional(),
+    engine: str,
+    request: id.optional(),
+    representationPages: z.number().int().min(1).max(100000).optional(),
+    confirmationPages: z.number().int().min(1).max(100000).optional(),
+  })
+  .refine(
+    (d) => !d.representationPages || (!d.confirmationPages && !d.request),
+    "Separate written representations from confirmation and portal documents.",
+  );
 const decision = z.object({
   status: z.enum(["Matched", "Exception", "Rejected"]),
   links: z.array(z.object({ doc: id, region: box.optional() })),
@@ -68,6 +75,7 @@ export const eventSchema = z.object({
     qualitySchema,
     filingSchema,
     estimateSchema,
+    representationSchema,
     relatedSchema,
     groupSchema,
     letterSchema,
@@ -242,6 +250,7 @@ export function versioned(kind: string) {
     "estimate",
     "group",
     "related",
+    "representations",
     "confirmation",
     "evaluation",
   ].includes(kind);

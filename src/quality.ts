@@ -172,6 +172,7 @@ export const judgementKinds = [
   "estimate",
   "group",
   "related",
+  "representations",
   "risk",
   "lead",
   "register",

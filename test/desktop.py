@@ -24,8 +24,10 @@ with sync_playwright() as pw:
     def click(label):
         win.get_by_role("button", name=label, exact=True).click()
 
-    assert win.locator('[data-shell="fluent"] nav .fui-Button').count()==24
+    assert win.locator('[data-shell="fluent"] nav .fui-Button').count()==25
     assert win.locator('[aria-current=page]').inner_text()=="Workbench"
+    click("Representations")
+    win.get_by_text("Prepare letter",exact=True).wait_for()
     click("Related parties")
     win.get_by_text("Start register",exact=True).wait_for()
     click("Group audit")
@@ -80,7 +82,9 @@ with sync_playwright() as pw:
     mac.wait_for_function("window.shell?.canImport&&!window.shell.blocked")
     assert mac.locator('[data-shell=swift] main').bounding_box()["x"]==232
     assert mac.locator("aside").count()==0
-    assert mac.evaluate("window.shell.sections.flatMap(g=>g.items).length")==24
+    assert mac.evaluate("window.shell.sections.flatMap(g=>g.items).length")==25
+    send("Representations")
+    mac.get_by_text("Prepare letter",exact=True).wait_for()
     send("Related parties")
     mac.get_by_text("Start register",exact=True).wait_for()
     send("Group audit")

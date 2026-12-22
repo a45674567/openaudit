@@ -1,3 +1,4 @@
+import { disclaimer, outstanding } from "./representations";
 import { procedures, listingEvents, exposure, testAmount } from "./related";
 import { consolidate } from "./group";
 import { filingState, verifyFiling } from "./filing";
@@ -306,6 +307,118 @@ export async function workbook(events: Event[]) {
           ]);
       if (details.rowCount > 1048576 || judgements.rowCount > 1048576)
         throw Error("Too many quality review rows for Excel.");
+    }
+  }
+  if (audit.representations.versions.length) {
+    const summary = tab("Representations", [
+      "Revision",
+      "Status",
+      "Preparer",
+      "At",
+      "Period end",
+      "Report date",
+      "All periods",
+      "Framework",
+      "Auditor",
+      "Management",
+      "Authority",
+      "Terms",
+      "Other requirements",
+      "Sent",
+      "Due",
+      "Dispatch",
+      "Follow-up",
+      "Unresolved",
+      "Integrity",
+      "Reliability",
+      "Timing",
+      "Implications",
+      "Conclusion",
+      "ASA 580 disclaimer",
+      "Workpaper",
+      "Conflict resolution",
+    ]);
+    const items = tab("Representation items", [
+      "Revision",
+      "Reference",
+      "Wording",
+      "Response",
+      "Evidence event",
+      "Page",
+      "Assessment",
+    ]);
+    const evidence = tab("Representation evidence", [
+      "Revision",
+      "Evidence event",
+      "Document",
+      "Source",
+      "SHA-256",
+      "Form",
+      "Dated",
+      "Received",
+      "Signers",
+      "Basis",
+    ]);
+    const byId = new Map(events.map((v) => [v.id, v]));
+    overview.addRow(["Written representations", audit.representations.status]);
+    for (const e of audit.representations.versions) {
+      const p = e.payload;
+      if (p.kind !== "representations") continue;
+      summary.addRow([
+        e.id,
+        audit.representations.status,
+        e.by,
+        e.at,
+        p.periodEnd,
+        p.reportDate,
+        p.periods,
+        p.framework,
+        p.auditor,
+        p.management,
+        p.authority,
+        p.terms,
+        p.other,
+        p.sent,
+        p.due,
+        p.dispatch,
+        p.followUp,
+        outstanding(p).length,
+        p.integrity,
+        p.reliability,
+        p.timing,
+        p.implications,
+        p.conclusion,
+        disclaimer(p) ? "Required" : "Assess separately",
+        p.paper,
+        p.resolution,
+      ]);
+      for (const c of p.clauses)
+        items.addRow([
+          e.id,
+          c.reference,
+          c.wording,
+          c.status,
+          c.doc,
+          c.doc ? c.page : null,
+          c.assessment,
+        ]);
+      for (const s of p.sources) {
+        const doc = byId.get(s.doc);
+        if (doc?.payload.kind !== "doc")
+          throw Error("Missing written representation document.");
+        evidence.addRow([
+          e.id,
+          s.doc,
+          { text: "Open PDF", hyperlink: "evidence/" + doc.target + ".pdf" },
+          doc.payload.value.name,
+          doc.payload.value.hash,
+          s.form,
+          s.signed,
+          s.received,
+          s.signers,
+          s.basis,
+        ]);
+      }
     }
   }
   if (audit.related.versions.length) {
@@ -770,6 +883,8 @@ export async function workbook(events: Event[]) {
             ["Reviewed", v.at],
             ["Review scope", v.payload.text],
           );
+      if (p.representations)
+        fields.push(["Representation revision", p.representations]);
       if (p.related) fields.push(["Related party revision", p.related]);
       if (p.group) fields.push(["Group audit revision", p.group]);
       for (const id of p.estimates ?? [])

@@ -293,6 +293,25 @@ with sync_playwright() as pw:
         b.locator(".related .riskStatus").filter(has_text="Draft").wait_for(timeout=25000)
         assert b.locator(".related article .partyLine").count()==2
         print("Two offline related party registers reconciled with both suppliers.")
+        for page,auditor in ((a,"Banksia Audit"),(b,"Eastern Audit")):
+            page.context.set_offline(True)
+            page.get_by_role("button", name="Representations",exact=True).click()
+            page.get_by_text("Prepare letter",exact=True).click()
+            page.locator("[name=auditor]").fill(auditor)
+            page.get_by_text("Save letter draft",exact=True).click()
+            page.get_by_text("Revise letter",exact=True).wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator(".reps .riskStatus").filter(has_text="Conflict").wait_for(timeout=25000)
+            assert page.locator(".reps article").count()==2
+        a.locator(".reps article").filter(has_text="Banksia Audit").get_by_text("Use this version").click()
+        a.locator("[name=resolution]").fill("Checked both addresses")
+        a.locator("[name=auditor]").fill("Banksia Audit Group")
+        a.get_by_text("Save letter draft",exact=True).click()
+        b.locator(".reps article").get_by_text("Banksia Audit Group",exact=False).wait_for(timeout=25000)
+        assert b.locator(".reps .riskStatus").inner_text()=="Draft"
+        print("Offline representation letters reconciled and synced.")
     finally:
         server.terminate()
         server.wait()

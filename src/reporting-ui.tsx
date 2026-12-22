@@ -1,3 +1,4 @@
+import { disclaimer } from "./representations";
 import { matchesEstimates } from "./estimates";
 import { useState } from "react";
 import { Download, ScrollText } from "lucide-react";
@@ -87,6 +88,7 @@ function attach(p: Report, id: string, a: Audit) {
       lead: null,
       balance: null,
       register: null,
+      representations: undefined,
       related: undefined,
       group: undefined,
       estimates: undefined,
@@ -120,6 +122,7 @@ function attach(p: Report, id: string, a: Audit) {
               ? { ...v, finding: "Pending" as const, reference: "" }
               : v,
           ),
+    representations: a.representations.id,
     related: a.related.id,
     group: a.groupAudit.balance === lead.balance ? a.groupAudit.id : undefined,
     estimates: a.estimates.ids.length ? a.estimates.ids : undefined,
@@ -254,12 +257,14 @@ function ReportPanel({
   const stale =
     p.lead &&
     (!matchesEstimates(p.estimates, a.estimates.ids) ||
+      expected.representations !== p.representations ||
       expected.related !== p.related ||
       expected.group !== p.group ||
       expected.lead !== p.lead ||
       expected.register !== p.register ||
       expected.closing !== p.closing);
   const blocked =
+    a.representations.blocked ||
     a.related.blocked ||
     a.groupAudit.blocked ||
     (a.groupAudit.id !== undefined && p.group !== a.groupAudit.id) ||
@@ -298,7 +303,7 @@ function ReportPanel({
       );
     if (ready && blocked)
       throw Error(
-        "Review related parties, group audit, estimates, register and finalisation before submitting.",
+        "Review representations, related parties, group audit, estimates, register and finalisation before submitting.",
       );
     const result = reportSchema.safeParse({ ...candidate, ready });
     if (!result.success) throw Error(result.error.issues[0].message);
@@ -424,6 +429,14 @@ function ReportPanel({
           started.
         </p>
       )}
+      {a.representations.versions.length > 0 && (
+        <p>
+          Written representations · {a.representations.status}.{" "}
+          {a.representations.record && disclaimer(a.representations.record)
+            ? "ASA 580 paragraph 20 requires a disclaimer of opinion."
+            : "Check dates, coverage, framework and reliability before reporting."}
+        </p>
+      )}
       {a.related.versions.length > 0 && (
         <p>
           Related parties · {a.related.status}. Revisit the disclosure checklist
@@ -478,6 +491,9 @@ function ReportPanel({
               <button onClick={() => update(expected)}>Refresh sources</button>
             )}
             <small>
+              {p.representations && (
+                <>Representations · {p.representations.slice(0, 8)} · </>
+              )}
               {p.related && <>Related parties · {p.related.slice(0, 8)} · </>}
               {p.group && <>Group audit · {p.group.slice(0, 8)} · </>}Register ·{" "}
               {p.register?.slice(0, 8) ?? "None linked"} · Finalisation ·{" "}

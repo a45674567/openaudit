@@ -93,6 +93,7 @@ jobs:
           python test/estimates.py
           python test/group.py
           python test/related.py
+          python test/representations.py
           python test/quality.py
           python test/quality_team.py
           python test/firm.py

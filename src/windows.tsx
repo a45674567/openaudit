@@ -3,6 +3,7 @@ import { FluentProvider } from "@fluentui/react-provider";
 import { webLightTheme, webDarkTheme } from "@fluentui/react-theme";
 import { Toolbar, ToolbarButton } from "@fluentui/react-toolbar";
 import { Archive20Regular } from "@fluentui/react-icons/svg/archive";
+import { DocumentSignature20Regular } from "@fluentui/react-icons/svg/document-signature";
 import { PeopleLink20Regular } from "@fluentui/react-icons/svg/people-link";
 import { Organization20Regular } from "@fluentui/react-icons/svg/organization";
 import { Building20Regular } from "@fluentui/react-icons/svg/building";
@@ -54,6 +55,7 @@ const icons: Record<Destination, typeof Table> = {
   Planning: BookOpen,
   Risks: ShieldError,
   Workpapers: DocumentText,
+  Representations: DocumentSignature20Regular,
   "Related parties": PeopleLink20Regular,
   "Group audit": Organization20Regular,
   Estimates: Calculator,

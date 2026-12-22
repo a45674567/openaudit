@@ -18,6 +18,7 @@ export const manifest = z.object({
     "1.11",
     "1.12",
     "1.13",
+    "1.14",
   ]),
   engagement: z.uuid(),
   files: z.record(z.string().min(1), z.string().regex(/^[0-9a-f]{64}$/)),
@@ -34,6 +35,7 @@ const group: Record<Event["payload"]["kind"], string> = {
   confirmation: "confirmations/outcomes.json",
   quality: "reviews/quality.json",
   filing: "archive/filing.json",
+  representations: "reporting/representations.json",
   related: "planning/related-parties.json",
   group: "group/audit.json",
   estimate: "workpapers/estimates.json",
@@ -87,6 +89,7 @@ export function checkRevisions(events: Event[]) {
         "estimate",
         "group",
         "related",
+        "representations",
         "confirmation",
         "evaluation",
       ].includes(k)
