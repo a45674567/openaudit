@@ -1180,6 +1180,26 @@ export async function workbook(events: Event[]) {
       "Finding",
       "Reference or explanation",
     ]);
+    const kam = audit.reporting.group.some(
+      (e) => e.payload.kind === "report" && e.payload.kam,
+    )
+      ? tab("Key audit matters", [
+          "Report revision",
+          "Governance revision",
+          "Matter ID",
+          "Source communication ID",
+          "Matter",
+          "Auditor attention",
+          "Decision",
+          "Internal rationale",
+          "Public status",
+          "Omission basis",
+          "Related disclosure",
+          "No disclosure reason",
+          "Why significant",
+          "Audit response",
+        ])
+      : undefined;
     const draft = tab("Draft report", [
       "Revision",
       "Section",
@@ -1222,6 +1242,36 @@ export async function workbook(events: Event[]) {
             ["Reviewed", v.at],
             ["Review scope", v.payload.text],
           );
+      if (p.kam) {
+        const k = p.kam;
+        fields.push(
+          ["ASA 701 basis", k.mandate],
+          ["Applicability", k.basis],
+          ["Higher risks", k.risks],
+          ["Significant judgements", k.judgements],
+          ["Significant events", k.events],
+          ["KAM determination", k.conclusion],
+          ["Determination communication ID", k.notice],
+          ["Communication record", k.record],
+        );
+        for (const c of k.candidates)
+          kam?.addRow([
+            e.id,
+            p.governanceRevision,
+            c.id,
+            c.source,
+            c.title,
+            c.attention,
+            c.outcome,
+            c.reasoning,
+            c.publicStatus,
+            c.restriction,
+            c.noDisclosure ? null : c.disclosure,
+            c.noDisclosure ? c.disclosure : null,
+            c.why,
+            c.how,
+          ]);
+      }
       if (p.governanceRevision)
         fields.push(["Governance register revision", p.governanceRevision]);
       if (p.claims) fields.push(["Claims register revision", p.claims]);

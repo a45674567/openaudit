@@ -77,6 +77,8 @@ const fields = {
 function documentation(e?: Event) {
   const p = e?.payload;
   if (!e || !p) return "Missing source";
+  if (p.kind === "report" && p.kam)
+    return ["ASA 701", "Key audit matters", e.by, e.id.slice(0, 8)].join(" · ");
   const title =
     "title" in p
       ? p.title
@@ -96,13 +98,44 @@ function Source({ e }: { e?: Event }) {
     <details>
       <summary>{documentation(e)}</summary>
       <p>{e?.id}</p>
-      {Object.entries(p).map(([key, value]) =>
-        typeof value === "string" && value && key !== "kind" ? (
-          <p key={key}>
-            <small>{key}</small>
-            {value}
+      {p.kind === "report" && p.kam ? (
+        <>
+          <p>
+            {p.kam.mandate} · {p.kam.basis}
           </p>
-        ) : null,
+          <p>{p.kam.risks}</p>
+          <p>{p.kam.judgements}</p>
+          <p>{p.kam.events}</p>
+          {p.kam.candidates.map((c) => (
+            <div key={c.id}>
+              <strong>
+                {c.title} · {c.outcome}
+              </strong>
+              <p>{c.attention}</p>
+              <p>{c.reasoning}</p>
+              {c.outcome === "Describe in report" ? (
+                <>
+                  <p>{c.disclosure}</p>
+                  <p>{c.why}</p>
+                  <p>{c.how}</p>
+                </>
+              ) : (
+                <p>{c.restriction}</p>
+              )}
+            </div>
+          ))}
+          <p>{p.kam.conclusion}</p>
+          <p>{p.kam.record}</p>
+        </>
+      ) : (
+        Object.entries(p).map(([key, value]) =>
+          typeof value === "string" && value && key !== "kind" ? (
+            <p key={key}>
+              <small>{key}</small>
+              {value}
+            </p>
+          ) : null,
+        )
       )}
     </details>
   );
@@ -179,6 +212,7 @@ function Editor({
       const p = e.payload;
       return (
         judgementKinds.includes(p.kind) &&
+        (p.kind !== "report" || (p.kam && q.report?.id === e.id)) &&
         "ready" in p &&
         p.ready &&
         !("retired" in p && p.retired) &&

@@ -36,7 +36,7 @@ export function draftFile(
  <title>Draft report · ${name}</title>
  <style>
  body{font:15px/1.5 system-ui,sans-serif;max-width:780px;margin:3em auto;padding:0 1em;color:#1c2938;overflow-wrap:anywhere}
- h1{font:700 2em Georgia,serif} h2{font-size:1.15em;margin:1.4em 0 .4em;break-after:avoid}
+ h1{font:700 2em Georgia,serif} h3{font-size:1em;break-after:avoid} h2{font-size:1.15em;margin:1.4em 0 .4em;break-after:avoid}
  small,footer{color:#465b70} header{color:#86400d;border-block:1px solid;padding:.6em 0;font-weight:700}
  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums} th,td{text-align:right;padding:.45em;border-bottom:1px solid #d8dfe9}
  th:first-child,td:first-child{text-align:left}th{color:#164e80} p{white-space:pre-wrap}tr{break-inside:avoid}
@@ -47,7 +47,11 @@ export function draftFile(
  <small>${name} · Proposed date ${escape(p.reportDate ?? "")}</small>
  <p>To ${escape(p.recipient)}</p>
  ${reportSections(p, entity)
-   .map(([k, v]) => `<h2>${escape(k)}</h2><p>${escape(v)}</p>`)
+   .map(
+     ([k, v, sub]) =>
+       (sub ? `<h3>${escape(k)}</h3>` : `<h2>${escape(k)}</h2>`) +
+       `<p>${escape(v)}</p>`,
+   )
    .join("")}
  <footer>Illustrative sections for review only · Additional applicable requirements and complete notes must be assessed separately.</footer></main>
  <section><h1>${name}</h1><p>Statement extracts · Period ended ${escape(p.periodEnd ?? "")} · AUD</p>

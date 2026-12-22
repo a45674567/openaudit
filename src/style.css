@@ -1336,6 +1336,31 @@ select[name="response"] {
 .reporting .disclosure textarea {
   min-height: 60px;
 }
+.reporting .kamJump {
+  width: 100%;
+  height: auto;
+  margin-block: 6px;
+  padding: 10px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  white-space: normal;
+  text-align: start;
+}
+.reporting .kamEntry { scroll-margin-top: 14px; }
+.reporting .previewReport h4 {
+  margin: 18px 0 6px;
+  color: inherit;
+  font-size: 1em;
+}
+.reporting .kamNote,
+.reporting .previewReport p {
+  white-space: pre-wrap;
+  margin-block: 12px;
+}
+.reporting .kam select {
+  max-width: 100%;
+  min-width: 0;
+}
 .reporting .previewReport h2 {
   font:
     bold 1.6rem Georgia,

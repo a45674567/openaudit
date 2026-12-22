@@ -176,6 +176,7 @@ export const judgementKinds = [
   "laws",
   "claims",
   "governance",
+  "report",
   "risk",
   "lead",
   "register",
@@ -324,6 +325,7 @@ export function validateQuality(e: Event, byId: Map<string, Event>) {
       const v = source(j.source);
       if (
         !judgementKinds.includes(v.kind) ||
+        (v.kind === "report" && (!v.kam || j.source !== p.report)) ||
         !("ready" in v) ||
         !v.ready ||
         ("retirement" in v && v.retirement) ||

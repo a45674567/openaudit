@@ -1,3 +1,4 @@
+import { KeyMatters } from "./kam-ui";
 import { limited } from "./claims";
 import { disclaimer } from "./representations";
 import { matchesEstimates } from "./estimates";
@@ -31,7 +32,13 @@ import {
 
 type Screen = Props & { canPrepare: boolean };
 type Audit = ReturnType<typeof readiness>;
-const tabs = ["Statements", "Disclosures", "Opinion", "Draft"] as const;
+const tabs = [
+  "Statements",
+  "Disclosures",
+  "Opinion",
+  "Key audit matters",
+  "Draft",
+] as const;
 function empty(): Report {
   const current = {
     operating: null,
@@ -79,6 +86,16 @@ function empty(): Report {
   };
 }
 function attach(p: Report, id: string, a: Audit) {
+  // A communication ID can be retained across revisions even when the recipient or text changes.
+  function assessment(revision?: string) {
+    if (!p.kam || revision === p.governanceRevision) return p.kam;
+    return {
+      ...p.kam,
+      notice: null,
+      record: "",
+      candidates: p.kam.candidates.map((c) => ({ ...c, source: null })),
+    };
+  }
   const schedule = a.leads.find(
     (l) => l.status === "Reviewed" && l.group[0].id === id,
   )?.group[0];
@@ -89,6 +106,7 @@ function attach(p: Report, id: string, a: Audit) {
       lead: null,
       balance: null,
       register: null,
+      kam: assessment(),
       governanceRevision: undefined,
       claims: undefined,
       laws: undefined,
@@ -126,6 +144,7 @@ function attach(p: Report, id: string, a: Audit) {
               ? { ...v, finding: "Pending" as const, reference: "" }
               : v,
           ),
+    kam: assessment(a.governance.id),
     governanceRevision: a.governance.id,
     claims: a.claims.id,
     laws: a.laws.id,
@@ -318,6 +337,8 @@ function ReportPanel({
       throw Error(
         "Review governance, litigation, laws and regulations, representations, related parties, group audit, estimates, register and finalisation before submitting.",
       );
+    if (ready && editing && src?.governance?.listed && !p.kam)
+      throw Error("Complete Key audit matters for the listed entity.");
     const result = reportSchema.safeParse({ ...candidate, ready });
     if (!result.success) throw Error(result.error.issues[0].message);
     if (ready && !src) throw Error("Select a reviewed lead schedule.");
@@ -431,7 +452,7 @@ function ReportPanel({
         <p role="alert">
           Sources have changed.{" "}
           {editing
-            ? "Refresh the sources and check the mapping, figures and conclusions."
+            ? "Refresh sources and check the mapping, figures and conclusions. A changed governance revision requires reselecting key audit matter communications."
             : "Revise this assessment before using the draft."}
         </p>
       )}
@@ -450,7 +471,7 @@ function ReportPanel({
             : "Check significant findings and written communications."}
         </p>
       )}
-      {a.claims.versions.length > 0 && (
+      {tab !== "Key audit matters" && a.claims.versions.length > 0 && (
         <p>
           Litigation and claims · {a.claims.status}.{" "}
           {a.claims.record && limited(a.claims.record)
@@ -458,7 +479,7 @@ function ReportPanel({
             : "Check provisions, contingent liabilities and new referrals."}
         </p>
       )}
-      {a.laws.versions.length > 0 && (
+      {tab !== "Key audit matters" && a.laws.versions.length > 0 && (
         <p>
           Laws and regulations · {a.laws.status}.{" "}
           {a.laws.record?.matters.map((m, i) => (
@@ -468,7 +489,7 @@ function ReportPanel({
           ))}
         </p>
       )}
-      {a.representations.versions.length > 0 && (
+      {tab !== "Key audit matters" && a.representations.versions.length > 0 && (
         <p>
           Written representations · {a.representations.status}.{" "}
           {a.representations.record && disclaimer(a.representations.record)
@@ -476,13 +497,13 @@ function ReportPanel({
             : "Check dates, coverage, framework and reliability before reporting."}
         </p>
       )}
-      {a.related.versions.length > 0 && (
+      {tab !== "Key audit matters" && a.related.versions.length > 0 && (
         <p>
           Related parties · {a.related.status}. Revisit the disclosure checklist
           and refresh sources after changes.
         </p>
       )}
-      {a.groupAudit.versions.length > 0 && (
+      {tab !== "Key audit matters" && a.groupAudit.versions.length > 0 && (
         <p>
           Group audit · {a.groupAudit.status}. Use a reviewed lead schedule for
           the same consolidated trial balance and refresh sources after changes.
@@ -865,6 +886,14 @@ function ReportPanel({
           </section>
         </>
       )}
+      {tab === "Key audit matters" && (
+        <KeyMatters
+          p={p}
+          governance={src?.governance}
+          editing={editing}
+          update={update}
+        />
+      )}
       {tab === "Draft" &&
         (draft ? (
           <section className="group previewReport">
@@ -888,9 +917,9 @@ function ReportPanel({
               {name} · Proposed date {draft.reportDate}
             </small>
             <p>To {draft.recipient}</p>
-            {reportSections(draft, name).map(([k, v]) => (
-              <div key={k}>
-                <h3>{k}</h3>
+            {reportSections(draft, name).map(([k, v, sub], i) => (
+              <div key={i}>
+                {sub ? <h4>{k}</h4> : <h3>{k}</h3>}
                 <p>{v}</p>
               </div>
             ))}

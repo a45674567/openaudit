@@ -20,6 +20,44 @@ import { checkRevisions, manifest, indexes, indexNames } from "./format.ts";
 import JSZip from "jszip";
 import { versioned, eventSchema, type Event } from "./core.ts";
 import { hash, bytes, encode } from "./bytes.ts";
+// Use the lowest compatible version, including features in superseded drafts.
+const introduced: Partial<Record<Event["payload"]["kind"], number>> = {
+  balance: 1,
+  evaluation: 2,
+  risk: 3,
+  lead: 4,
+  register: 5,
+  letter: 6,
+  confirmation: 6,
+  closing: 7,
+  report: 8,
+  estimate: 9,
+  quality: 10,
+  filing: 11,
+  group: 12,
+  related: 13,
+  representations: 14,
+  laws: 15,
+  claims: 16,
+  governance: 17,
+};
+function archiveVersion(events: Event[]) {
+  let minor = 0;
+  for (const { payload: p } of events) {
+    minor = Math.max(minor, introduced[p.kind] ?? 0);
+    if (p.kind === "report") {
+      if (p.kam) return "1.18";
+      if (p.estimates) minor = Math.max(minor, 9);
+    }
+    if (p.kind === "doc") {
+      if (p.value.communicationPages) minor = Math.max(minor, 17);
+      if (p.value.claimPages) minor = Math.max(minor, 16);
+      if (p.value.representationPages) minor = Math.max(minor, 14);
+      if (p.value.confirmationPages) minor = Math.max(minor, 6);
+    }
+  }
+  return "1." + minor;
+}
 export async function snapshot(events: Event[]) {
   await verifyFiling(events);
   const zip = new JSZip(),
@@ -51,77 +89,7 @@ export async function snapshot(events: Event[]) {
     "manifest.json",
     JSON.stringify(
       {
-        version: events.some(
-          (e) =>
-            e.payload.kind === "governance" ||
-            (e.payload.kind === "doc" && e.payload.value.communicationPages),
-        )
-          ? "1.17"
-          : events.some(
-                (e) =>
-                  e.payload.kind === "claims" ||
-                  (e.payload.kind === "doc" && e.payload.value.claimPages),
-              )
-            ? "1.16"
-            : events.some((e) => e.payload.kind === "laws")
-              ? "1.15"
-              : events.some(
-                    (e) =>
-                      e.payload.kind === "representations" ||
-                      (e.payload.kind === "doc" &&
-                        e.payload.value.representationPages),
-                  )
-                ? "1.14"
-                : events.some((e) => e.payload.kind === "related")
-                  ? "1.13"
-                  : events.some((e) => e.payload.kind === "group")
-                    ? "1.12"
-                    : events.some((e) => e.payload.kind === "filing")
-                      ? "1.11"
-                      : events.some((e) => e.payload.kind === "quality")
-                        ? "1.10"
-                        : events.some(
-                              (e) =>
-                                e.payload.kind === "estimate" ||
-                                (e.payload.kind === "report" &&
-                                  e.payload.estimates),
-                            )
-                          ? "1.9"
-                          : events.some((e) => e.payload.kind === "report")
-                            ? "1.8"
-                            : events.some((e) => e.payload.kind === "closing")
-                              ? "1.7"
-                              : events.some(
-                                    (e) =>
-                                      e.payload.kind === "letter" ||
-                                      e.payload.kind === "confirmation" ||
-                                      (e.payload.kind === "doc" &&
-                                        e.payload.value.confirmationPages),
-                                  )
-                                ? "1.6"
-                                : events.some(
-                                      (e) => e.payload.kind === "register",
-                                    )
-                                  ? "1.5"
-                                  : events.some(
-                                        (e) => e.payload.kind === "lead",
-                                      )
-                                    ? "1.4"
-                                    : events.some(
-                                          (e) => e.payload.kind === "risk",
-                                        )
-                                      ? "1.3"
-                                      : events.some(
-                                            (e) =>
-                                              e.payload.kind === "evaluation",
-                                          )
-                                        ? "1.2"
-                                        : events.some(
-                                              (e) =>
-                                                e.payload.kind === "balance",
-                                            )
-                                          ? "1.1"
-                                          : "1.0",
+        version: archiveVersion(events),
         engagement: events[0].eng,
         files: paths,
       },
@@ -305,6 +273,8 @@ export async function restore(file: File) {
     if (p.kind === "estimate") validateEstimate(e, byId);
     if (p.kind === "report") {
       if (minor < 8) throw Error("Reporting requires format 1.8");
+      if (p.kam && minor < 18)
+        throw Error("Key audit matters require format 1.18");
       validateReport(e, byId);
     }
     if (p.kind === "closing") {

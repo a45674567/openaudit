@@ -1,3 +1,10 @@
+import {
+  kamSchema,
+  kamIssue,
+  kamSourceIssue,
+  kamSections,
+  suppressed,
+} from "./kam.ts";
 import type { Governance } from "./governance.ts";
 import { claimsReportIssue, type Claims } from "./claims.ts";
 import { lawsReportIssue, type Laws } from "./laws.ts";
@@ -84,6 +91,7 @@ const record = z.object({
   balance: ref,
   register: ref,
   closing: ref,
+  kam: kamSchema.optional(),
   governanceRevision: z.uuid().optional(),
   claims: z.uuid().optional(),
   laws: z.uuid().optional(),
@@ -189,6 +197,8 @@ export function reportIssue(p: Report) {
     !["Material misstatement", "Evidence limitation"].includes(p.matter)
   )
     return "Select a misstatement or evidence limitation before assessing pervasiveness.";
+  const assessment = kamIssue(p);
+  if (assessment) return assessment;
   if (!p.ready) return "";
   if (
     !p.lead ||
@@ -468,6 +478,8 @@ export function forecastGap(src: Sources, figures: Figure[]) {
 }
 export function sourceIssue(p: Report, src: Sources) {
   const figures = mappedFigures(p, src);
+  const communication = kamSourceIssue(p, src.governance);
+  if (communication) return communication;
   if (!p.ready) return "";
   if (p.representations) {
     const r = src.representations;
@@ -628,6 +640,7 @@ export function reportSections(p: Report, name: string) {
           ? ""
           : " Our opinion is not modified in respect of this matter."),
     ]);
+  sections.push(...kamSections(p));
   if (p.emphasis)
     sections.push([
       "Emphasis of Matter",
@@ -644,6 +657,9 @@ export function reportSections(p: Report, name: string) {
     [
       "Auditor’s responsibilities",
       p.auditor +
+        (p.kam && !suppressed(p) && p.opinion !== "Disclaimer"
+          ? " From matters communicated to those charged with governance, we identify those of most significance in the current audit as key audit matters. We describe them unless public disclosure is prohibited or, in extremely rare circumstances, the expected adverse consequences outweigh the public interest benefits."
+          : "") +
         (p.group && p.opinion !== "Disclaimer"
           ? " We are responsible for directing, supervising and reviewing the group audit work and remain solely responsible for our audit opinion."
           : ""),

@@ -216,6 +216,9 @@ with sync_playwright() as pw:
             page.get_by_text("Start reporting",exact=True).click()
             page.get_by_text("Opinion",exact=True).click()
             page.locator("[name=recipient]").fill(recipient)
+            page.get_by_text("Key audit matters",exact=True).click()
+            page.get_by_text("Start assessment",exact=True).click()
+            page.locator("[name=kamrisks]").fill("Cut-off" if page is a else "Valuation")
             page.get_by_text("Save report draft",exact=True).click()
             page.get_by_text("Revise report",exact=True).wait_for()
         for page in (a,b):
@@ -224,12 +227,17 @@ with sync_playwright() as pw:
             page.locator(".reporting .conflict").wait_for(timeout=25000)
             assert page.locator(".reporting article").count()==2
         a.locator(".reporting article").filter(has_text="Shareholders").get_by_text("Use this report").click()
+        a.get_by_text("Key audit matters",exact=True).click()
+        assert a.locator("[name=kamrisks]").input_value()=="Valuation"
+        a.locator("[name=kamrisks]").fill("Cut-off and valuation")
         a.get_by_text("Opinion",exact=True).click()
         a.locator("[name=recipient]").fill("Agreed addressee")
         a.get_by_text("Save report draft",exact=True).click()
         b.get_by_text("Agreed addressee",exact=False).wait_for(timeout=25000)
         assert b.locator(".reporting .conflict").count()==0
-        print("Competing report drafts retained and reconciled.")
+        b.get_by_text("Key audit matters",exact=True).click()
+        b.locator(".kamNote").filter(has_text="Cut-off and valuation").wait_for()
+        print("Competing reports and key audit matters reconciled.")
         for page in (a,b):
             page.get_by_role("button",name="Estimates",exact=True).click()
         a.get_by_text("New estimate",exact=True).click()

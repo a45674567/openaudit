@@ -117,6 +117,12 @@ const templates = [
     "Completeness",
     "Evaluate recipients, timely two-way communication and significant findings. Assess control deficiencies individually and in combination. Check delivery and retained records.",
   ],
+  [
+    "ASA 701",
+    "Key audit matters",
+    "Presentation",
+    "Trace matters from governance communications to the final selection. Check significance, omissions, cross-references and the descriptions in the report.",
+  ],
 ];
 export function Sign({
   e,

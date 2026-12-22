@@ -47,6 +47,46 @@ def index(events):
     return result
 
 
+def has_kam(events):
+    return any(p['kind']=='report' and 'kam' in p for p in (e['payload'] for e in events))
+
+
+def check_kam(p, governance):
+    k=p['kam']
+    items=k['candidates']
+    if len(items)>100 or len({c['id'] for c in items})!=len(items):
+        raise ValueError('Invalid key audit matter list')
+    sent={c['id']:c['sent'] for c in governance.get('communications',[])
+          if c['audience']=='Governance' and c['sent']}
+    final=sent.get(k['notice'])
+    if k['notice'] and (not final or (p['reportDate'] and final>p['reportDate'])):
+        raise ValueError('Invalid determination communication')
+    for c in items:
+        source=sent.get(c['source'])
+        if c['source'] and (not source or (final and source>final)):
+            raise ValueError('Invalid matter communication')
+    if not p['ready']:
+        return
+    if (not k['basis'].strip() or not k['conclusion'].strip()
+            or (k['mandate']=='Listed entity' and not governance.get('listed'))
+            or (k['mandate']=='Voluntary' and governance.get('listed'))):
+        raise ValueError('Check ASA 701 basis and conclusion')
+    if p['opinion']=='Disclaimer' and k['mandate']!='Law or regulation':
+        return
+    if not final or not all(k[field].strip() for field in ('risks','judgements','events','record')):
+        raise ValueError('Incomplete key audit matter determination')
+    for c in items:
+        if not c['source'] or c['outcome']=='Undecided' or not all(
+                c[field].strip() for field in ('title','reasoning','attention')):
+            raise ValueError('Missing key audit matter decision')
+        if c['outcome']=='Describe in report' and not all(c[field].strip() for field in ('why','how','disclosure')):
+            raise ValueError('Missing report description')
+        if c['outcome'] in ('Disclosure prohibited','Exceptional omission') and not c['restriction'].strip():
+            raise ValueError('Missing omission basis')
+        if c['outcome']=='Exceptional omission' and c['publicStatus']!='Not disclosed':
+            raise ValueError('Check public disclosure')
+
+
 def has_governance(events):
     return any(p['kind']=='governance' or (p['kind']=='doc' and p['value'].get('communicationPages'))
                for p in (e['payload'] for e in events))
@@ -346,6 +386,8 @@ def check(engagement, events, blobs):
                 if register['kind']!='governance' or not register['ready'] or (
                         p['ready'] and any(p[k]!=register[k] for k in ('periodEnd','reportDate'))):
                     raise ValueError('Invalid governance register reference')
+            if 'kam' in p:
+                check_kam(p, register if 'governanceRevision' in p else {})
             if 'claims' in p:
                 claims=lookup[p['claims']]['payload']
                 if claims['kind']!='claims' or not claims['ready']:
@@ -509,7 +551,7 @@ def read(source):
                 any(f.compress_type != ZIP_STORED or '..' in f.filename or f.filename.startswith('/') for f in files)):
             raise ValueError('Invalid ZIP structure')
         manifest = json.loads(archive.read('manifest.json'))
-        if manifest['version'] not in ['0.1','0.2'] + [f'1.{i}' for i in range(18)]:
+        if manifest['version'] not in ['0.1','0.2'] + [f'1.{i}' for i in range(19)]:
             raise ValueError('Unsupported version')
         if names-{'manifest.json'} != set(manifest['files']):
             raise ValueError('Incomplete manifest')
@@ -520,6 +562,8 @@ def read(source):
                 raise ValueError('Invalid fingerprint')
     events = [json.loads(s) for s in data.pop('audit-trail.jsonl').splitlines()]
     minor = int(manifest['version'][2:]) if manifest['version'].startswith('1.') else -1
+    if minor<18 and has_kam(events):
+        raise ValueError('Key audit matters require format 1.18')
     if minor<17 and has_governance(events):
         raise ValueError('Governance requires format 1.17')
     if minor<16 and has_claims(events):
@@ -606,6 +650,8 @@ def write(destination, events, blobs):
         version = '1.16'
     if has_governance(events):
         version = '1.17'
+    if has_kam(events):
+        version = '1.18'
     manifest = {'version':version, 'engagement':engagement,
                 'files':{k:sha256(v).hexdigest() for k,v in data.items()}}
     data['manifest.json'] = encode(manifest)
@@ -627,7 +673,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?')
     parser.add_argument('--write', type=Path, help='write a new archive, or an example without a source')
-    parser.add_argument('--version', action='version', version='OpenAudit format 1.17')
+    parser.add_argument('--version', action='version', version='OpenAudit format 1.18')
     options = parser.parse_args()
     if not (options.source or options.write):
         parser.error('Provide a snapshot or --write FILE')

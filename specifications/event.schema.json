@@ -786,6 +786,158 @@
                 }
               ]
             },
+            "kam": {
+              "type": "object",
+              "properties": {
+                "mandate": {
+                  "type": "string",
+                  "enum": [
+                    "Voluntary",
+                    "Listed entity",
+                    "Law or regulation"
+                  ]
+                },
+                "basis": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "risks": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "judgements": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "events": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "candidates": {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "source": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "title": {
+                        "type": "string",
+                        "maxLength": 240
+                      },
+                      "attention": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "Undecided",
+                          "No significant attention",
+                          "Significant attention only",
+                          "Describe in report",
+                          "Disclosure prohibited",
+                          "Exceptional omission"
+                        ]
+                      },
+                      "reasoning": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "restriction": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "publicStatus": {
+                        "type": "string",
+                        "enum": [
+                          "Unknown",
+                          "Disclosed",
+                          "Not disclosed"
+                        ]
+                      },
+                      "disclosure": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "noDisclosure": {
+                        "type": "boolean"
+                      },
+                      "why": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "how": {
+                        "type": "string",
+                        "maxLength": 4000
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "source",
+                      "title",
+                      "attention",
+                      "outcome",
+                      "reasoning",
+                      "restriction",
+                      "publicStatus",
+                      "disclosure",
+                      "noDisclosure",
+                      "why",
+                      "how"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "conclusion": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "notice": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "record": {
+                  "type": "string",
+                  "maxLength": 4000
+                }
+              },
+              "required": [
+                "mandate",
+                "basis",
+                "risks",
+                "judgements",
+                "events",
+                "candidates",
+                "conclusion",
+                "notice",
+                "record"
+              ],
+              "additionalProperties": false
+            },
             "governanceRevision": {
               "type": "string",
               "format": "uuid",

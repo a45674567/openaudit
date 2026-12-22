@@ -1,8 +1,10 @@
-# OpenAudit 0.21.0 · Evidence Workbench
+# OpenAudit 0.22.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
+
+**Upgrading from 0.21** — Back up all devices and the server. Upgrade the server and every replica and close older tabs before sharing key audit matters. These use portable format 1.18. No database migration is required.
 
 **Upgrading from 0.20** — Back up each device and the server. Upgrade the server and every replica, then close older tabs before sharing governance registers or retained communications. These use portable format 1.17. No database migration is required.
 
@@ -20,7 +22,7 @@ An experimental local-first audit workbench for Australian external auditors. Th
 
 **Upgrading from 0.13** — Back up devices and the server. Apply the [PostgreSQL migration](deployment/README.md) before starting the new server. SQLite creates its firm table on startup. Upgrade clients and reopen older tabs.
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.21.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.22.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -265,10 +267,22 @@ The Excel pack contains **Representations**, **Representation items** and **Repr
 3. Enter signed operating, investing, financing and exchange movements and net owner transactions in each period, plus opening cash and equity for the comparative period. Enter explicit zeros. Use supporting records to establish classifications and document the tie-out. The current opening balances come from prior closing amounts. Both periods must reconcile exactly. If linked forecast opening cash differs from closing cash, revise Finalisation or explain the difference.
 4. Review **Disclosures**. Each topic needs a finding and a source reference, assessment or explanation for non-applicability. The eight starter topics do not exhaust reporting framework requirements. Assess deficiencies individually and together, and record misstatements separately.
 5. In **Opinion**, enter the fair presentation framework, addressee and dates. A linked finalisation supplies the dates and relevant going concern assessment. Document your materiality, pervasiveness and evidence judgements. Select a proposed opinion independently. The app checks consistency with the principal matter and generates illustrative wording. Assess additional or interacting matters, restrictions on scope, possible withdrawal and required legal disclosures separately.
-6. Write the proposed basis, ethics and responsibilities paragraphs. Where appropriate, supply an emphasis paragraph with its note reference or an other matter paragraph. Record why each qualifies and how the wording was communicated. Keep any material uncertainty section distinct. Check the applicable editions of [ASA 700](https://standards.auasb.gov.au/node/1052), [ASA 705](https://standards.auasb.gov.au/asa-705-apr-2022) and [ASA 706](https://standards.auasb.gov.au/node/417) and evaluate any ASA 701, other information, legal or industry-specific sections separately.
+6. Write the proposed basis, ethics and responsibilities paragraphs. Where appropriate, supply an emphasis paragraph with its note reference or an other matter paragraph. Record why each qualifies and how the wording was communicated. Keep any material uncertainty section distinct. Check the applicable editions of [ASA 700](https://standards.auasb.gov.au/node/1052), [ASA 705](https://standards.auasb.gov.au/asa-705-apr-2022) and [ASA 706](https://standards.auasb.gov.au/node/417) and assess **Key audit matters** where applicable. Evaluate other information, legal and industry-specific sections separately.
 7. Preview **Draft**, submit and obtain another auditor’s review. Download the self-contained HTML from the submitted report and print it to PDF if desired. It remains an unsigned training draft even after review. The app does not issue an opinion or produce complete notes. Treat every export as a point-in-time copy. A changed source or competing revision prevents a fresh standalone download pending reassessment. Existing files cannot be revoked.
 
 The Excel pack includes Reporting, Statement mapping, Financial statements, Disclosure checks and Draft report. The portable file retains revision history. Starting a reporting draft activates the reporting check in Completion. Reconcile competing drafts explicitly and obtain fresh review of the merged revision.
+
+## Key audit matters
+
+Use **Reporting → Key audit matters** to practise [ASA 701, paragraphs 9–18](https://standards.auasb.gov.au/node/1854). The [scope of ASA 701](https://standards.auasb.gov.au/node/1851) covers listed entities’ general purpose financial reports, reporting required by law or regulation and voluntary communication. Confirm the applicable reporting framework, period and legal obligations independently.
+
+1. Record communications with those charged with governance in **Governance** and obtain review. An **ASA 701 · Key audit matters** workpaper template is available. In **Reporting → Statements**, select the reviewed schedule or refresh sources on an existing report. Select **Key audit matters → Start assessment**. The editor requires an assessment for new submissions linked to a governance register marked as listed. Older report revisions remain readable.
+2. Document the reporting basis. Assess higher risks of material misstatement, significant judgements including uncertain estimates, and the impact of significant events and transactions. Use **Add matter** to trace each candidate to a dated governance communication. Record the attention it required, relevant workpapers and why it was or was not among the most significant matters. The auditor makes this selection.
+3. Choose **Describe in report** for a separate description. Write the subheading, related note reference, why the matter was significant and how the audit addressed it. If no disclosure applies, give an internal reason. A legal prohibition needs its legal basis. An exceptional omission needs an assessment of adverse consequences and public interest benefits, and confirmation that the entity has not publicly disclosed information about the matter.
+4. The draft cross-references the applicable basis for modification and material uncertainty sections. Avoid repeating those matters or duplicating key audit matters under ASA 706. Where no other descriptions apply, explain the determination. A disclaimer suppresses the section unless reporting is specifically required by law or regulation. Document the applicable rule and verify any statutory wording.
+5. Link the final determination to a governance communication, including when no matters will be described. Record what was communicated. The pilot checks that this communication follows or coincides with the source discussions and occurs by the proposed report date. Use **Draft** to check the wording. Submit for independent review. In **Quality**, a reviewer can select the current reviewed ASA 701 report as a significant judgement.
+
+The assessment supports up to 100 candidates per report revision. The HTML report and **Draft report** worksheet use only the selected public wording. The internal **Key audit matters** worksheet, reporting fields and portable file contain sensitive working notes, including excluded matters. Keep the entire evidence pack internal. Quality holds still apply to report downloads. Refreshing a changed governance revision clears the communication links and delivery narrative so the auditor must check them again. Offline conflicts are reconciled with the report as a whole.
 
 ## Audit file assembly and retention
 
@@ -358,7 +372,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.21 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.22 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -377,6 +391,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - To run the reporting walkthrough against the built server, use `OPENAUDIT_TEST_REGISTER=example.audit python test/leads.py` with an unused output path, then `python test/reporting.py example.audit`. The replica test also checks concurrent report drafts.
+- Run `OPENAUDIT_GOVERNANCE_SAMPLE=/tmp/oa-gov python test/governance.py` then `python test/kam.py /tmp/oa-gov-synthetic.audit` for offline ASA 701 decisions, communication links, draft wording, review and 1.18 restore. The two-replica test covers competing assessments.
 - Run `python test/governance.py` against the built server on port 4173 for offline remediation tracking, targeted Word letters, retained copies, reporting, Excel and portable restore. The two-replica test covers competing governance drafts.
 - Run `python test/claims.py` against the built server on port 4173 for offline enquiries, Word, PDF links, reporting, Excel and portable restore. The two-replica test covers competing claims registers.
 - Run `python test/laws.py` against the built server on port 4173 for the offline ASA 250 workflow, communication dates, reporting, Excel and portable restore. Run `python test/replicas.py` for competing assessments.
