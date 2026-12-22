@@ -1,3 +1,4 @@
+import { newAnnualDocument, newInformation } from "../src/other-information.ts";
 import { qualityFixture } from "./quality-fixture.ts";
 import { estimateData } from "./estimate-fixture.ts";
 import { reportData } from "./report-fixture.ts";
@@ -362,8 +363,41 @@ test(
         403,
       );
       assert.equal((await send(0, [fixture.review(finalisation)])).status, 200);
+      if (doc.payload.kind !== "doc")
+        throw Error("Missing confirmation document");
+      const annual = event(
+        eng,
+        {
+          kind: "doc",
+          value: {
+            ...doc.payload.value,
+            confirmationPages: undefined,
+            annualPages: 2,
+          },
+        },
+        uuid(),
+        [],
+        "Alice",
+      );
+      const info = {
+        ...newInformation(),
+        arrangements: "Meeting",
+        conclusion: "Agreed",
+        documents: [
+          {
+            ...newAnnualDocument(uuid()),
+            title: "Chair letter",
+            received: "2026-09-08",
+            doc: annual.id,
+            work: "Read and compared",
+            knowledge: "Agreed",
+            outcome: "Consistent" as const,
+          },
+        ],
+      };
       const draft = {
         ...reportData(schedule.id, comparison.id),
+        otherInformation: info,
         register: reg.id,
         closing: finalisation.id,
         uncertainty: "Adequate" as const,
@@ -373,7 +407,15 @@ test(
       draft.current = { ...draft.current, financing: "50", owners: "50" };
       const report = event(eng, draft, reportTarget(eng), [], "Alice");
       assert.equal((await send(0, [report])).status, 403);
+      assert.equal((await send(1, [report])).status, 400);
+      assert.equal((await send(1, [annual])).status, 200);
       for (const patch of [
+        {
+          otherInformation: {
+            ...info,
+            documents: [{ ...info.documents[0], doc: doc.id }],
+          },
+        },
         { lead: ev.id },
         { balance: other },
         { register: other },

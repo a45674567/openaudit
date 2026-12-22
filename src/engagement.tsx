@@ -123,6 +123,12 @@ const templates = [
     "Presentation",
     "Trace matters from governance communications to the final selection. Check significance, omissions, cross-references and the descriptions in the report.",
   ],
+  [
+    "ASA 720",
+    "Other information",
+    "Presentation",
+    "Identify the annual report documents and retain final versions. Compare selected amounts and narrative with the financial report and audit knowledge. Investigate inconsistencies and evaluate reporting implications.",
+  ],
 ];
 export function Sign({
   e,

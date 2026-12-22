@@ -98,6 +98,7 @@ jobs:
           python test/claims.py
           OPENAUDIT_GOVERNANCE_SAMPLE="$RUNNER_TEMP/governance" python test/governance.py
           python test/kam.py "$RUNNER_TEMP/governance-synthetic.audit"
+          python test/other_information.py
           python test/quality.py
           python test/quality_team.py
           python test/firm.py

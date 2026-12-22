@@ -77,6 +77,13 @@ const fields = {
 function documentation(e?: Event) {
   const p = e?.payload;
   if (!e || !p) return "Missing source";
+  if (p.kind === "report" && p.otherInformation)
+    return [
+      p.kam ? "ASA 701 / 720" : "ASA 720",
+      "Other information",
+      e.by,
+      e.id.slice(0, 8),
+    ].join(" · ");
   if (p.kind === "report" && p.kam)
     return ["ASA 701", "Key audit matters", e.by, e.id.slice(0, 8)].join(" · ");
   const title =
@@ -98,6 +105,28 @@ function Source({ e }: { e?: Event }) {
     <details>
       <summary>{documentation(e)}</summary>
       <p>{e?.id}</p>
+      {p.kind === "report" && p.otherInformation && (
+        <>
+          <strong>Other information</strong>
+          {p.otherInformation.documents.map((d) => (
+            <div key={d.id}>
+              <strong>
+                {d.title} · {d.received ? d.outcome : "Expected"}
+              </strong>
+              <p>{d.received ? d.work : d.request}</p>
+              <p>{d.knowledge}</p>
+              <p>{d.concerns}</p>
+              <p>{d.investigation}</p>
+              <p>{d.correction}</p>
+              <p>{d.escalation}</p>
+              <p>{d.response}</p>
+              <p>{d.description}</p>
+            </div>
+          ))}
+          <p>{p.otherInformation.modification}</p>
+          <p>{p.otherInformation.conclusion}</p>
+        </>
+      )}
       {p.kind === "report" && p.kam ? (
         <>
           <p>
@@ -212,7 +241,8 @@ function Editor({
       const p = e.payload;
       return (
         judgementKinds.includes(p.kind) &&
-        (p.kind !== "report" || (p.kam && q.report?.id === e.id)) &&
+        (p.kind !== "report" ||
+          ((p.kam || p.otherInformation) && q.report?.id === e.id)) &&
         "ready" in p &&
         p.ready &&
         !("retired" in p && p.retired) &&

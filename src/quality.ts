@@ -325,7 +325,8 @@ export function validateQuality(e: Event, byId: Map<string, Event>) {
       const v = source(j.source);
       if (
         !judgementKinds.includes(v.kind) ||
-        (v.kind === "report" && (!v.kam || j.source !== p.report)) ||
+        (v.kind === "report" &&
+          ((!v.kam && !v.otherInformation) || j.source !== p.report)) ||
         !("ready" in v) ||
         !v.ready ||
         ("retirement" in v && v.retirement) ||

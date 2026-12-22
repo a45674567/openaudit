@@ -47,11 +47,22 @@ const doc = z
     region: box.optional(),
     engine: str,
     request: id.optional(),
+    annualPages: z.number().int().min(1).max(100000).optional(),
     communicationPages: z.number().int().min(1).max(100000).optional(),
     claimPages: z.number().int().min(1).max(100000).optional(),
     representationPages: z.number().int().min(1).max(100000).optional(),
     confirmationPages: z.number().int().min(1).max(100000).optional(),
   })
+  .refine(
+    (d) =>
+      !d.annualPages ||
+      (!d.communicationPages &&
+        !d.claimPages &&
+        !d.representationPages &&
+        !d.confirmationPages &&
+        !d.request),
+    "Keep annual reports separate from other evidence.",
+  )
   .refine(
     (d) =>
       !d.communicationPages ||

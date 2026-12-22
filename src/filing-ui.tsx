@@ -110,6 +110,14 @@ export function FilingDesk({ events, actor, role, connection, open }: Args) {
   const eng = events[0].eng;
   const held = useLiveQuery(() => heldEvents(eng), [eng]);
   const report = a.quality.report;
+  const expected =
+    report?.payload.kind === "report"
+      ? (report.payload.otherInformation?.documents.filter(
+          (d) => !d.received,
+        ) ?? [])
+      : [];
+  const [followUp, selectFollowUp] = useState("");
+  const annualDocument = expected.find((d) => d.id === followUp);
   const reportDate =
     report?.payload.kind === "report" ? report.payload.reportDate : "";
   const partner = a.quality.planEvent?.by;
@@ -159,19 +167,24 @@ export function FilingDesk({ events, actor, role, connection, open }: Args) {
       active = false;
     };
   }, [events]);
-  function start(k: RecordData["stage"]) {
+  function start(k: RecordData["stage"], annualId = "") {
+    selectFollowUp(annualId);
     setStage(k);
     setError("");
     setDate(today());
     setAction("Extend");
-    setExceptional(prior?.type === kinds[1]);
+    setExceptional(!!annualId || prior?.type === kinds[1]);
     setBase(current());
   }
   function notes(...keys: string[]) {
     return keys.map((k) => (
       <label key={k}>
         {labels[k]}
-        <textarea name={k} maxLength={5000} required />
+        <textarea
+          name={k}
+          maxLength={annualDocument && k === "reason" ? 4600 : 5000}
+          required
+        />
       </label>
     ));
   }
@@ -215,9 +228,18 @@ export function FilingDesk({ events, actor, role, connection, open }: Args) {
         case "Addendum":
           r = {
             stage,
-            source: prior?.source ?? val("source"),
+            source:
+              prior?.source ??
+              (annualDocument && report ? report.id : val("source")),
             type: kinds[exceptional ? 1 : 0],
-            reason: val("reason"),
+            reason: annualDocument
+              ? "ASA 720 · " +
+                annualDocument.title +
+                " (" +
+                annualDocument.id +
+                ") · " +
+                val("reason")
+              : val("reason"),
             change: val("change"),
             respondsTo: s.returned?.id ?? null,
             exceptional: exceptional
@@ -324,6 +346,36 @@ export function FilingDesk({ events, actor, role, connection, open }: Args) {
           </button>
         </div>
       ) : null}
+      {!stage && report && expected.length > 0 && (
+        <section className="group">
+          <h3>Other information expected at the report date</h3>
+          <p>
+            These are the original arrangements. Check filing history for later
+            work.
+          </p>
+          {expected.map((d) => (
+            <div className="firmRow" key={d.id}>
+              <p>
+                <strong>{d.title}</strong>
+                <small>
+                  {d.owner} · Follow up by {d.due}
+                </small>
+              </p>
+              {s.first &&
+                !s.pending &&
+                !s.returned &&
+                permitted(role, "Addendum") && (
+                  <button
+                    disabled={blocked}
+                    onClick={() => start("Addendum", d.id)}
+                  >
+                    Record subsequent work
+                  </button>
+                )}
+            </div>
+          ))}
+        </section>
+      )}
       {!stage && error && issue}
       {stage ? (
         <form
@@ -441,6 +493,18 @@ export function FilingDesk({ events, actor, role, connection, open }: Args) {
                   <History e={s.returned} />
                   <p>
                     Respond to the review. The source and type are retained.
+                  </p>
+                </>
+              ) : annualDocument && report ? (
+                <>
+                  <h3>Other information · {annualDocument.title}</h3>
+                  <small>Report revision · {report.id}</small>
+                  <p>
+                    Record the receipt date, final version reference,
+                    comparisons and investigation. Explain any correction,
+                    governance escalation and steps to alert users, considering
+                    legal obligations. Evaluate the impact on the financial
+                    report and audit conclusions.
                   </p>
                 </>
               ) : (

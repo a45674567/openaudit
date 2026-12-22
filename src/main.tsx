@@ -368,6 +368,7 @@ function App({ win }: { win?: WindowsUI }) {
     () =>
       documents.filter(
         (d) =>
+          !d.annualPages &&
           !d.communicationPages &&
           !d.claimPages &&
           !d.confirmationPages &&
@@ -405,9 +406,10 @@ function App({ win }: { win?: WindowsUI }) {
     target?: string,
     parents?: string[],
     saved?: () => void,
+    attachments: Event[] = [],
   ) {
     return run(async () => {
-      await save([event(eng, payload, target, parents)]);
+      await save([...attachments, event(eng, payload, target, parents)]);
       saved?.();
       M("");
     });
@@ -1273,7 +1275,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.22.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.23.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

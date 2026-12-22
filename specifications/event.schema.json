@@ -786,6 +786,238 @@
                 }
               ]
             },
+            "otherInformation": {
+              "type": "object",
+              "properties": {
+                "listed": {
+                  "type": "boolean"
+                },
+                "arrangements": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "documents": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "title": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "received": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "doc": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "reference": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "owner": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "due": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "request": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "work": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "checks": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "page": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 100000
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "item": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "line": {
+                              "type": "string",
+                              "maxLength": 500
+                            },
+                            "period": {
+                              "type": "string",
+                              "enum": [
+                                "current",
+                                "prior"
+                              ]
+                            },
+                            "amount": {
+                              "type": "string",
+                              "maxLength": 64
+                            },
+                            "explanation": {
+                              "type": "string",
+                              "maxLength": 4000
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "page",
+                            "item",
+                            "line",
+                            "period",
+                            "amount",
+                            "explanation"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "knowledge": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "concerns": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "Pending",
+                          "Consistent",
+                          "Difference explained",
+                          "Corrected other information",
+                          "Uncorrected other information",
+                          "Financial report affected",
+                          "Understanding revised"
+                        ]
+                      },
+                      "investigation": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "correction": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "escalation": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "response": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "description": {
+                        "type": "string",
+                        "maxLength": 4000
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "received",
+                      "doc",
+                      "reference",
+                      "owner",
+                      "due",
+                      "request",
+                      "work",
+                      "checks",
+                      "knowledge",
+                      "concerns",
+                      "outcome",
+                      "investigation",
+                      "correction",
+                      "escalation",
+                      "response",
+                      "description"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "modification": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "limitation": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "mandated": {
+                  "type": "boolean"
+                },
+                "legalBasis": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "conclusion": {
+                  "type": "string",
+                  "maxLength": 4000
+                }
+              },
+              "required": [
+                "listed",
+                "arrangements",
+                "documents",
+                "modification",
+                "limitation",
+                "mandated",
+                "legalBasis",
+                "conclusion"
+              ],
+              "additionalProperties": false
+            },
             "kam": {
               "type": "object",
               "properties": {
@@ -5059,6 +5291,11 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "annualPages": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
                 },
                 "communicationPages": {
                   "type": "integer",

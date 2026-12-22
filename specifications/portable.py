@@ -47,6 +47,52 @@ def index(events):
     return result
 
 
+def has_annual(events):
+    return any((p['kind']=='report' and 'otherInformation' in p) or
+               (p['kind']=='doc' and p['value'].get('annualPages')) for p in (e['payload'] for e in events))
+
+
+def check_annual(p, lookup):
+    a=p['otherInformation']
+    docs=a['documents']
+    checks=[c for d in docs for c in d['checks']]
+    if (len(docs)>50 or len(docs)!=len({d['id'] for d in docs}) or len(checks)>500
+            or len(checks)!=len({c['id'] for c in checks})):
+        raise ValueError('Invalid annual report documents or comparisons')
+    if p['ready']:
+        if not docs or not a['arrangements'].strip() or not a['conclusion'].strip():
+            raise ValueError('Incomplete annual report review')
+        if p['opinion'] in ('Qualified','Adverse') and not a['modification'].strip():
+            raise ValueError('Assess the impact of the modified opinion')
+        if a['mandated'] and not a['legalBasis'].strip():
+            raise ValueError('Missing legislative basis')
+        if 'governanceRevision' in p and a['listed']!=lookup[p['governanceRevision']]['payload']['listed']:
+            raise ValueError('Inconsistent listed status')
+    for d in docs:
+        if d['doc']:
+            pdf=lookup[d['doc']]['payload']
+            if pdf['kind']!='doc' or not pdf['value'].get('annualPages') or any(
+                    c['page'] is not None and not 1<=c['page']<=pdf['value']['annualPages'] for c in d['checks']):
+                raise ValueError('Invalid annual report PDF or page')
+        if not p['ready']:
+            continue
+        if not d['title'].strip():
+            raise ValueError('Missing document title')
+        if not d['received']:
+            if (d['doc'] or d['reference'] or d['checks'] or d['outcome']!='Pending' or not d['owner'].strip()
+                    or not d['due'] or d['due']<=p['reportDate'] or not d['request'].strip()):
+                raise ValueError('Invalid expected annual report document')
+            continue
+        if (d['received']>p['reportDate'] or not (d['doc'] or d['reference'].strip()) or
+                not d['work'].strip() or not d['knowledge'].strip() or d['outcome']=='Pending'):
+            raise ValueError('Incomplete final document review')
+        if d['outcome']!='Consistent' and not d['investigation'].strip():
+            raise ValueError('Missing investigation')
+        if d['outcome']=='Uncorrected other information' and not all(
+                d[k].strip() for k in ('escalation','correction','description','response')):
+            raise ValueError('Unresolved other information misstatement')
+
+
 def has_kam(events):
     return any(p['kind']=='report' and 'kam' in p for p in (e['payload'] for e in events))
 
@@ -386,6 +432,8 @@ def check(engagement, events, blobs):
                 if register['kind']!='governance' or not register['ready'] or (
                         p['ready'] and any(p[k]!=register[k] for k in ('periodEnd','reportDate'))):
                     raise ValueError('Invalid governance register reference')
+            if 'otherInformation' in p:
+                check_annual(p, lookup)
             if 'kam' in p:
                 check_kam(p, register if 'governanceRevision' in p else {})
             if 'claims' in p:
@@ -531,6 +579,9 @@ def check(engagement, events, blobs):
                     if source['payload']['kind']!='decision' or source['target']!=t['row']:
                         raise ValueError('Invalid evidence revision')
         if p['kind'] == 'doc':
+            if p['value'].get('annualPages') and any(p['value'].get(k) for k in (
+                    'request','confirmationPages','claimPages','representationPages','communicationPages')):
+                raise ValueError('Annual report used for another purpose')
             if p['value'].get('communicationPages') and any(p['value'].get(k) for k in (
                     'request','confirmationPages','claimPages','representationPages')):
                 raise ValueError('Retained communication reused for another purpose')
@@ -551,7 +602,7 @@ def read(source):
                 any(f.compress_type != ZIP_STORED or '..' in f.filename or f.filename.startswith('/') for f in files)):
             raise ValueError('Invalid ZIP structure')
         manifest = json.loads(archive.read('manifest.json'))
-        if manifest['version'] not in ['0.1','0.2'] + [f'1.{i}' for i in range(19)]:
+        if manifest['version'] not in ['0.1','0.2'] + [f'1.{i}' for i in range(20)]:
             raise ValueError('Unsupported version')
         if names-{'manifest.json'} != set(manifest['files']):
             raise ValueError('Incomplete manifest')
@@ -562,6 +613,8 @@ def read(source):
                 raise ValueError('Invalid fingerprint')
     events = [json.loads(s) for s in data.pop('audit-trail.jsonl').splitlines()]
     minor = int(manifest['version'][2:]) if manifest['version'].startswith('1.') else -1
+    if minor<19 and has_annual(events):
+        raise ValueError('Other information requires format 1.19')
     if minor<18 and has_kam(events):
         raise ValueError('Key audit matters require format 1.18')
     if minor<17 and has_governance(events):
@@ -652,6 +705,8 @@ def write(destination, events, blobs):
         version = '1.17'
     if has_kam(events):
         version = '1.18'
+    if has_annual(events):
+        version = '1.19'
     manifest = {'version':version, 'engagement':engagement,
                 'files':{k:sha256(v).hexdigest() for k,v in data.items()}}
     data['manifest.json'] = encode(manifest)
@@ -673,7 +728,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?')
     parser.add_argument('--write', type=Path, help='write a new archive, or an example without a source')
-    parser.add_argument('--version', action='version', version='OpenAudit format 1.18')
+    parser.add_argument('--version', action='version', version='OpenAudit format 1.19')
     options = parser.parse_args()
     if not (options.source or options.write):
         parser.error('Provide a snapshot or --write FILE')

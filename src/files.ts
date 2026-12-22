@@ -1,3 +1,4 @@
+import { compareItem, lineIndex, needsSection } from "./other-information";
 import { governanceFields, significant, finished } from "./governance";
 import { claimFields, totalProvision, cents, limited } from "./claims";
 import { lawFields, matterFields, matterIssue } from "./laws";
@@ -1180,6 +1181,48 @@ export async function workbook(events: Event[]) {
       "Finding",
       "Reference or explanation",
     ]);
+    const annual = audit.reporting.group.some(
+      (e) => e.payload.kind === "report" && e.payload.otherInformation,
+    );
+    const documents = annual
+      ? tab("Other information", [
+          "Report revision",
+          "Document ID",
+          "Title",
+          "Received",
+          "Owner",
+          "Due",
+          "Representation request",
+          "File reference",
+          "Final PDF",
+          "SHA-256",
+          "Reading and comparisons",
+          "Audit knowledge",
+          "Concerns",
+          "Outcome",
+          "Investigation",
+          "Correction request",
+          "Escalation",
+          "Response",
+          "Report wording",
+        ])
+      : undefined;
+    const comparisons = annual
+      ? tab("Annual comparisons", [
+          "Report revision",
+          "Document ID",
+          "Comparison ID",
+          "Page",
+          "Item",
+          "Statement",
+          "Line",
+          "Period",
+          "Annual AUD",
+          "Financial AUD",
+          "Difference AUD",
+          "Explanation",
+        ])
+      : undefined;
     const kam = audit.reporting.group.some(
       (e) => e.payload.kind === "report" && e.payload.kam,
     )
@@ -1242,6 +1285,74 @@ export async function workbook(events: Event[]) {
             ["Reviewed", v.at],
             ["Review scope", v.payload.text],
           );
+      if (p.otherInformation) {
+        const a = p.otherInformation;
+        fields.push(
+          ["ASA 720 listed", a.listed],
+          ["Annual report arrangements", a.arrangements],
+          ["Section required", needsSection(p)],
+          ["Statutory requirement", a.mandated],
+          ["Legal basis", a.legalBasis],
+          ["Modification impact", a.modification],
+          ["Limitation wording", a.limitation],
+          ["Other information conclusion", a.conclusion],
+        );
+        const reference = reportSources(p, byId);
+        const index = lineIndex(
+          reference && !p.mapping.some((v) => v.section === "Unassigned")
+            ? statements(p, mappedFigures(p, reference)).lines
+            : [],
+        );
+        for (const d of a.documents) {
+          const pdf = d.doc ? byId.get(d.doc) : undefined;
+          if (d.doc && pdf?.payload.kind !== "doc")
+            throw Error("Missing final annual report PDF.");
+          documents?.addRow([
+            e.id,
+            d.id,
+            d.title,
+            d.received,
+            d.owner,
+            d.due,
+            d.request,
+            d.reference,
+            pdf
+              ? {
+                  text: "Open PDF",
+                  hyperlink: "evidence/" + pdf.target + ".pdf",
+                }
+              : null,
+            pdf?.payload.kind === "doc" ? pdf.payload.value.hash : null,
+            d.work,
+            d.knowledge,
+            d.concerns,
+            d.outcome,
+            d.investigation,
+            d.correction,
+            d.escalation,
+            d.response,
+            d.description,
+          ]);
+          for (const c of d.checks) {
+            const line = index.get(c.line);
+            const { actual, expected, difference } = compareItem(c, index);
+            comparisons?.addRow([
+              e.id,
+              d.id,
+              c.id,
+              c.page,
+              c.item,
+              line?.statement,
+              line?.label ?? c.line,
+              c.period,
+              excel(actual ?? null),
+              excel(expected ?? null),
+              excel(difference ?? null),
+              c.explanation,
+            ]);
+          }
+        }
+      }
       if (p.kam) {
         const k = p.kam;
         fields.push(
@@ -1331,13 +1442,21 @@ export async function workbook(events: Event[]) {
           root.name + " · " + p.reportDate,
         ]);
         draft.addRow([e.id, "To", p.recipient]);
-        for (const [k, v] of reportSections(p, root.name))
-          draft.addRow([e.id, k, v]);
+        for (const [k, v] of reportSections(p, root.name)) {
+          // Split large sections at paragraph boundaries to stay below Excel's cell limit.
+          if (v.length <= 32767) draft.addRow([e.id, k, v]);
+          else
+            for (const paragraph of v.split("\n\n"))
+              draft.addRow([e.id, k, paragraph]);
+        }
       }
     }
     for (const t of [map, table])
       for (const col of t === map ? [4, 5, 6] : [4, 5])
         t.getColumn(col).numFmt = "#,##0.00";
+    if (comparisons)
+      for (const col of [9, 10, 11])
+        comparisons.getColumn(col).numFmt = "#,##0.00";
     for (const t of [summary, checks, draft]) {
       t.getColumn(2).width = 38;
       t.getColumn(t.columnCount).width = 72;

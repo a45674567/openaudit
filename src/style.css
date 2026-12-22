@@ -1357,7 +1357,13 @@ select[name="response"] {
   white-space: pre-wrap;
   margin-block: 12px;
 }
-.reporting .kam select {
+.reporting .annual .kamJump[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.reporting .oiPair, .reporting .oiFigures { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr)); }
+.reporting .oiCheck { padding-block: 16px; margin-block:12px; border-block-start:1px solid var(--line); }
+.reporting .oiFigures { background:var(--sub); border-radius:10px; padding:12px; margin-block:12px; }
+.reporting .oiDialog { width:min(92vw,900px); max-width:92vw; }
+.reporting .oiDialog .replyPdf { height:min(70vh,850px); }
+.reporting .annual :is(input,select), .reporting .kam select {
   max-width: 100%;
   min-width: 0;
 }

@@ -219,6 +219,9 @@ with sync_playwright() as pw:
             page.get_by_text("Key audit matters",exact=True).click()
             page.get_by_text("Start assessment",exact=True).click()
             page.locator("[name=kamrisks]").fill("Cut-off" if page is a else "Valuation")
+            page.get_by_role("button",name="Other information",exact=True).click()
+            page.get_by_text("Start annual report review",exact=True).click()
+            page.locator("[name=oiarrangements]").fill("Chair report" if page is a else "Directors report")
             page.get_by_text("Save report draft",exact=True).click()
             page.get_by_text("Revise report",exact=True).wait_for()
         for page in (a,b):
@@ -230,6 +233,9 @@ with sync_playwright() as pw:
         a.get_by_text("Key audit matters",exact=True).click()
         assert a.locator("[name=kamrisks]").input_value()=="Valuation"
         a.locator("[name=kamrisks]").fill("Cut-off and valuation")
+        a.get_by_role("button",name="Other information",exact=True).click()
+        assert a.locator("[name=oiarrangements]").input_value()=="Directors report"
+        a.locator("[name=oiarrangements]").fill("Chair and directors reports")
         a.get_by_text("Opinion",exact=True).click()
         a.locator("[name=recipient]").fill("Agreed addressee")
         a.get_by_text("Save report draft",exact=True).click()
@@ -237,7 +243,9 @@ with sync_playwright() as pw:
         assert b.locator(".reporting .conflict").count()==0
         b.get_by_text("Key audit matters",exact=True).click()
         b.locator(".kamNote").filter(has_text="Cut-off and valuation").wait_for()
-        print("Competing reports and key audit matters reconciled.")
+        b.get_by_role("button",name="Other information",exact=True).click()
+        b.locator(".kamNote").filter(has_text="Chair and directors reports").wait_for()
+        print("Competing reports, key audit matters and other information reconciled.")
         for page in (a,b):
             page.get_by_role("button",name="Estimates",exact=True).click()
         a.get_by_text("New estimate",exact=True).click()

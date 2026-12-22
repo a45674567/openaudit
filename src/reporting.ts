@@ -1,4 +1,12 @@
 import {
+  otherInformationSchema,
+  informationIssue,
+  informationRefs,
+  informationSourceIssue,
+  informationSections,
+  validateCopies,
+} from "./other-information.ts";
+import {
   kamSchema,
   kamIssue,
   kamSourceIssue,
@@ -91,6 +99,7 @@ const record = z.object({
   balance: ref,
   register: ref,
   closing: ref,
+  otherInformation: otherInformationSchema.optional(),
   kam: kamSchema.optional(),
   governanceRevision: z.uuid().optional(),
   claims: z.uuid().optional(),
@@ -164,6 +173,7 @@ export function reportRefs(p: Report) {
     p.representations,
     p.related,
     p.group,
+    ...informationRefs(p),
     ...(p.estimates ?? []),
   ].filter((v): v is string => !!v);
 }
@@ -197,7 +207,7 @@ export function reportIssue(p: Report) {
     !["Material misstatement", "Evidence limitation"].includes(p.matter)
   )
     return "Select a misstatement or evidence limitation before assessing pervasiveness.";
-  const assessment = kamIssue(p);
+  const assessment = kamIssue(p) || informationIssue(p);
   if (assessment) return assessment;
   if (!p.ready) return "";
   if (
@@ -522,7 +532,14 @@ export function sourceIssue(p: Report, src: Sources) {
       return "Assess the inadequate going concern disclosure as a material misstatement.";
   } else if (p.uncertainty !== "Not selected" || p.uncertaintyNote)
     return "Review the uncertainty section against the current finalisation assessment.";
-  const bad = statements(p, figures).checks.find((r) => r.current || r.prior);
+  const financials = statements(p, figures);
+  const annual = informationSourceIssue(
+    p,
+    financials.lines,
+    src.governance?.listed,
+  );
+  if (annual) return annual;
+  const bad = financials.checks.find((r) => r.current || r.prior);
   if (bad) return "Reconcile " + bad.label + " for both periods.";
   if (forecastGap(src, figures) && !p.cashExplanation)
     return "Explain the opening forecast difference or revise Finalisation.";
@@ -532,6 +549,7 @@ export function validateReport(e: Event, byId: Map<string, Event>) {
   const p = e.payload;
   if (p.kind !== "report" || e.target !== reportTarget(e.eng))
     throw Error("Invalid reporting target");
+  validateCopies(p, e.eng, byId);
   if (p.governanceRevision) {
     const v = byId.get(p.governanceRevision);
     if (v?.eng !== e.eng || v.payload.kind !== "governance" || !v.payload.ready)
@@ -582,7 +600,8 @@ export function validateReport(e: Event, byId: Map<string, Event>) {
       throw Error("Invalid report estimate reference");
     targets.add(v.target);
   }
-  if (!p.lead && !reportRefs(p).length && !p.ready) return;
+  if (!p.lead && !p.ready && reportRefs(p).length === informationRefs(p).length)
+    return;
   const src = reportSources(p, byId);
   if (!src) throw Error("Invalid reporting sources");
   const issue = sourceIssue(p, src);
@@ -652,6 +671,7 @@ export function reportSections(p: Report, name: string) {
           : " Our opinion is not modified in respect of this matter."),
     ]);
   if (p.other) sections.push(["Other Matter", p.other]);
+  sections.push(...informationSections(p));
   sections.push(
     ["Management’s responsibilities for the financial report", p.management],
     [

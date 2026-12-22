@@ -1,3 +1,6 @@
+import { OtherInformation } from "./other-information-ui";
+import { informationRefs, validateCopies } from "./other-information";
+import { retainedPdf } from "./retained";
 import { KeyMatters } from "./kam-ui";
 import { limited } from "./claims";
 import { disclaimer } from "./representations";
@@ -37,6 +40,7 @@ const tabs = [
   "Disclosures",
   "Opinion",
   "Key audit matters",
+  "Other information",
   "Draft",
 ] as const;
 function empty(): Report {
@@ -256,7 +260,7 @@ function ReportPanel({
   e?: Event;
   props: Screen;
   a: Audit;
-  finish?: (p?: Report) => void;
+  finish?: (p?: Report, attachments?: Event[]) => void;
 }) {
   const { events } = props;
   const [p, set] = useState(initial),
@@ -274,7 +278,28 @@ function ReportPanel({
   }
   const root = events.find((x) => x.payload.kind === "eng")?.payload;
   const name = root?.kind === "eng" ? root.name : "";
-  const byId = new Map(events.map((v) => [v.id, v]));
+  const [pending, attachPdf] = useState<Event[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const byId = new Map([...events, ...pending].map((v) => [v.id, v]));
+  async function upload(file: File) {
+    setUploading(true);
+    fail("");
+    try {
+      const doc = await retainedPdf(
+        file,
+        events[0].eng,
+        props.actor,
+        Array.from(byId.values()),
+        "annualPages",
+      );
+      if (!byId.has(doc.id)) attachPdf((v) => [...v, doc]);
+      return doc;
+    } catch (e) {
+      fail(e instanceof Error ? e.message : String(e));
+    } finally {
+      setUploading(false);
+    }
+  }
   const schedules = a.leads
     .filter((l) => l.status === "Reviewed")
     .map((l) => l.group[0]);
@@ -341,6 +366,7 @@ function ReportPanel({
       throw Error("Complete Key audit matters for the listed entity.");
     const result = reportSchema.safeParse({ ...candidate, ready });
     if (!result.success) throw Error(result.error.issues[0].message);
+    validateCopies(result.data, events[0].eng, byId);
     if (ready && !src) throw Error("Select a reviewed lead schedule.");
     if (src) {
       const issue = sourceIssue(result.data, src);
@@ -350,7 +376,12 @@ function ReportPanel({
   }
   function save(ready: boolean) {
     try {
-      finish?.(validate(ready));
+      const next = validate(ready);
+      const ids = new Set(informationRefs(next));
+      finish?.(
+        next,
+        pending.filter((e) => ids.has(e.id)),
+      );
     } catch (err) {
       fail((err as Error).message);
     }
@@ -433,7 +464,7 @@ function ReportPanel({
     }
   }
   return (
-    <>
+    <div inert={uploading}>
       <div className="switchView">
         {tabs.map((t) => (
           <button
@@ -463,7 +494,7 @@ function ReportPanel({
           started.
         </p>
       )}
-      {a.governance.versions.length > 0 && (
+      {tab !== "Other information" && a.governance.versions.length > 0 && (
         <p>
           Governance · {a.governance.status}.{" "}
           {a.governance.record?.exchange === "Inadequate"
@@ -471,44 +502,55 @@ function ReportPanel({
             : "Check significant findings and written communications."}
         </p>
       )}
-      {tab !== "Key audit matters" && a.claims.versions.length > 0 && (
-        <p>
-          Litigation and claims · {a.claims.status}.{" "}
-          {a.claims.record && limited(a.claims.record)
-            ? "Assess a qualified opinion or disclaimer for insufficient evidence."
-            : "Check provisions, contingent liabilities and new referrals."}
-        </p>
-      )}
-      {tab !== "Key audit matters" && a.laws.versions.length > 0 && (
-        <p>
-          Laws and regulations · {a.laws.status}.{" "}
-          {a.laws.record?.matters.map((m, i) => (
-            <span key={i}>
-              Matter {i + 1} · {m.effect}.{" "}
-            </span>
-          ))}
-        </p>
-      )}
-      {tab !== "Key audit matters" && a.representations.versions.length > 0 && (
-        <p>
-          Written representations · {a.representations.status}.{" "}
-          {a.representations.record && disclaimer(a.representations.record)
-            ? "ASA 580 paragraph 20 requires a disclaimer of opinion."
-            : "Check dates, coverage, framework and reliability before reporting."}
-        </p>
-      )}
-      {tab !== "Key audit matters" && a.related.versions.length > 0 && (
-        <p>
-          Related parties · {a.related.status}. Revisit the disclosure checklist
-          and refresh sources after changes.
-        </p>
-      )}
-      {tab !== "Key audit matters" && a.groupAudit.versions.length > 0 && (
-        <p>
-          Group audit · {a.groupAudit.status}. Use a reviewed lead schedule for
-          the same consolidated trial balance and refresh sources after changes.
-        </p>
-      )}
+      {tab !== "Other information" &&
+        tab !== "Key audit matters" &&
+        a.claims.versions.length > 0 && (
+          <p>
+            Litigation and claims · {a.claims.status}.{" "}
+            {a.claims.record && limited(a.claims.record)
+              ? "Assess a qualified opinion or disclaimer for insufficient evidence."
+              : "Check provisions, contingent liabilities and new referrals."}
+          </p>
+        )}
+      {tab !== "Other information" &&
+        tab !== "Key audit matters" &&
+        a.laws.versions.length > 0 && (
+          <p>
+            Laws and regulations · {a.laws.status}.{" "}
+            {a.laws.record?.matters.map((m, i) => (
+              <span key={i}>
+                Matter {i + 1} · {m.effect}.{" "}
+              </span>
+            ))}
+          </p>
+        )}
+      {tab !== "Other information" &&
+        tab !== "Key audit matters" &&
+        a.representations.versions.length > 0 && (
+          <p>
+            Written representations · {a.representations.status}.{" "}
+            {a.representations.record && disclaimer(a.representations.record)
+              ? "ASA 580 paragraph 20 requires a disclaimer of opinion."
+              : "Check dates, coverage, framework and reliability before reporting."}
+          </p>
+        )}
+      {tab !== "Other information" &&
+        tab !== "Key audit matters" &&
+        a.related.versions.length > 0 && (
+          <p>
+            Related parties · {a.related.status}. Revisit the disclosure
+            checklist and refresh sources after changes.
+          </p>
+        )}
+      {tab !== "Other information" &&
+        tab !== "Key audit matters" &&
+        a.groupAudit.versions.length > 0 && (
+          <p>
+            Group audit · {a.groupAudit.status}. Use a reviewed lead schedule
+            for the same consolidated trial balance and refresh sources after
+            changes.
+          </p>
+        )}
       {tab === "Statements" && (
         <>
           <section className="group">
@@ -894,6 +936,19 @@ function ReportPanel({
           update={update}
         />
       )}
+      {tab === "Other information" && (
+        <OtherInformation
+          report={p}
+          lines={
+            complete && !amounts ? statements(candidate, figures).lines : []
+          }
+          editing={editing}
+          listed={src?.governance?.listed}
+          byId={byId}
+          update={update}
+          upload={upload}
+        />
+      )}
       {tab === "Draft" &&
         (draft ? (
           <section className="group previewReport">
@@ -945,7 +1000,7 @@ function ReportPanel({
           </button>
         </div>
       )}
-    </>
+    </div>
   );
 }
 export function Reporting(props: Screen) {
@@ -968,13 +1023,14 @@ export function Reporting(props: Screen) {
           initial={editor.initial}
           props={props}
           a={a}
-          finish={(p) =>
+          finish={(p, attachments) =>
             p
               ? props.append(
                   p,
                   reportTarget(props.events[0].eng),
                   editor.parents,
                   () => edit(undefined),
+                  attachments,
                 )
               : edit(undefined)
           }

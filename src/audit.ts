@@ -22,6 +22,7 @@ export type Append = (
   target?: string,
   parents?: string[],
   saved?: () => void,
+  attachments?: Event[],
 ) => Promise<void>;
 export function materialityBand(a: bigint, threshold?: Event) {
   const t = threshold?.payload;

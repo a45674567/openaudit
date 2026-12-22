@@ -46,10 +46,12 @@ function archiveVersion(events: Event[]) {
   for (const { payload: p } of events) {
     minor = Math.max(minor, introduced[p.kind] ?? 0);
     if (p.kind === "report") {
-      if (p.kam) return "1.18";
+      if (p.otherInformation) return "1.19";
+      if (p.kam) minor = Math.max(minor, 18);
       if (p.estimates) minor = Math.max(minor, 9);
     }
     if (p.kind === "doc") {
+      if (p.value.annualPages) return "1.19";
       if (p.value.communicationPages) minor = Math.max(minor, 17);
       if (p.value.claimPages) minor = Math.max(minor, 16);
       if (p.value.representationPages) minor = Math.max(minor, 14);
@@ -235,6 +237,12 @@ export async function restore(file: File) {
       minor < 9
     )
       throw Error("Estimates require format 1.9");
+    if (
+      minor < 19 &&
+      ((p.kind === "doc" && p.value.annualPages) ||
+        (p.kind === "report" && p.otherInformation))
+    )
+      throw Error("Other information requires format 1.19");
     if (p.kind === "quality") {
       if (minor < 10) throw Error("Quality review requires format 1.10");
       checkQuality(e, byId);
