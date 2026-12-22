@@ -87,6 +87,12 @@ const templates = [
     "Presentation",
     "Document the basis for the proposed report and unresolved matters.",
   ],
+  [
+    "ASA 550",
+    "Related parties",
+    "Completeness",
+    "Inspect declarations, minutes and confirmations. Trace related transactions to agreements, approval, accounting and disclosures.",
+  ],
 ];
 export function Sign({
   e,
@@ -667,6 +673,7 @@ export function Completion({ events, append }: Props) {
     leads,
     misstatements,
     estimates,
+    related,
     groupAudit,
     reporting,
     closing,
@@ -686,6 +693,9 @@ export function Completion({ events, append }: Props) {
       <p>
         Uncorrected differences · {money(net)} net · {money(exposure)} absolute
       </p>
+      {related.versions.length > 0 && (
+        <p>Related parties · ASA 550 · {related.status}</p>
+      )}
       {groupAudit.versions.length > 0 && (
         <p>Group audit · ASA 600 · {groupAudit.status}</p>
       )}

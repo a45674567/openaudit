@@ -1,3 +1,4 @@
+import { relatedState } from "./related.ts";
 import { groupState } from "./group.ts";
 import { levels } from "./materiality.ts";
 export { levels };
@@ -191,6 +192,11 @@ export function readiness(events: Event[]) {
     issues.push(
       "Resolve and independently review accounting estimates and retirements.",
     );
+  const related = relatedState(events, byId, heads, approved, invalid);
+  if (related.blocked)
+    issues.push(
+      "Resolve and independently review related parties, transactions and linked work.",
+    );
   const groupAudit = groupState(groups, byId, heads, approved, invalid);
   if (groupAudit.blocked)
     issues.push(
@@ -204,6 +210,8 @@ export function readiness(events: Event[]) {
       p = e.payload;
     if (p.kind !== "report" || !p.ready) return "Draft";
     if (
+      related.blocked ||
+      p.related !== related.id ||
       groupAudit.blocked ||
       p.group !== groupAudit.id ||
       estimates.blocked ||
@@ -306,6 +314,7 @@ export function readiness(events: Event[]) {
       );
   return {
     quality,
+    related,
     groupAudit,
     estimates,
     reporting,

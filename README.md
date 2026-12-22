@@ -1,8 +1,10 @@
-# OpenAudit 0.16.0 · Evidence Workbench
+# OpenAudit 0.17.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
+
+**Upgrading from 0.16** — Back up the server and all devices. Upgrade all replicas before sharing related party registers and close older tabs. These records use portable format 1.13. No new database migration is required.
 
 **Upgrading from 0.15** — Back up each replica and upgrade the server and all clients together before sharing group audit records. Close older tabs. No new database migration is required. Group history uses portable format 1.12.
 
@@ -10,7 +12,7 @@ An experimental local-first audit workbench for Australian external auditors. Th
 
 **Upgrading from 0.13** — Back up devices and the server. Apply the [PostgreSQL migration](deployment/README.md) before starting the new server. SQLite creates its firm table on startup. Upgrade clients and reopen older tabs.
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.16.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.17.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -159,6 +161,19 @@ Use **Estimates** to document individual AUD measurements and compare the assump
 
 The Excel evidence pack includes current revisions, workpaper links, judgements, annual flows and sensitivity scenarios. Follow the revision IDs to the report and review history. Keep the portable file for earlier revisions and conflicting branches.
 
+## Related parties and transaction testing
+
+**Related parties** supports selected procedures in [ASA 550, paragraphs 11–28](https://standards.auasb.gov.au/node/1830). Work with synthetic information only. The auditor determines the applicable definition of related parties, the completeness of the population and the sufficiency of the evidence.
+
+1. In **Workpapers**, choose the ASA 550 template. Record enquiries of management and others, inspect confirmations and minutes, and consider relationships or unusual arrangements outside the listing. Submit the workpaper for independent review.
+2. Open **Related parties** and start a register. Record each person or entity, their relationship to the audited entity or another party, aliases and supporting evidence. A director can be linked to the audited entity and a supplier linked through that director. Each entry has one parent. Document additional links in the evidence. Identify previously undisclosed parties and record team notification, enquiries, control failures, additional procedures and fraud implications.
+3. In **Transactions**, review suggested matches against the entire imported Workbench listing. Matching uses normalised supplier names and aliases. Inspect source records, explain exclusions and document every matched party and row separately. Use **Add another transaction** for additional rows or items outside the listing, including non-cash dealings or a credit note. Record a signed AUD value, date and traceable source for manual items. Use zero for a documented nil consideration.
+4. Link a reviewed workpaper for confirmed transactions. Investigate previously undisclosed transactions. Record corroborating or contrary evidence for assertions of arm’s length terms. For a significant transaction outside normal business, link a reviewed **Significant** risk from **Risks**. Assess agreements, rationale, management explanations, accounting and approval.
+5. In **Assessment**, document population coverage, team discussion, fraud, disclosure, representations, communications and the conclusion. Link a reviewed assessment workpaper, including for a nil register. Save drafts as needed. Once started, the register requires independent review before completion. A different auditor records the extent and outcome of review.
+6. In **Reporting**, refresh sources. A changed register reopens the related party disclosure check. Reassess the disclosure and its reference before submitting the report. Additional listing rows or revised supporting workpapers or risks trigger reassessment. Resolve competing offline registers by comparing both, retaining relevant changes and documenting the resolution. Export Excel for current schedules and a portable file for complete history.
+
+The pilot compares exact normalised names in the supplier listing. General ledger imports have no supplier column. Consider other identifiers, similar names, ledger activity and transactions omitted from the listing separately. Review possible duplicates among manual entries. Gross and net AUD amounts count each confirmed listing row once across parties and each confirmed manual entry separately. Totals exclude unresolved and unrelated tests. The pilot supports 250 parties, 30 aliases per party, 100,000 listing rows and 5,000 tests per revision within a 25 MB revision and 200 MB archive limit.
+
 ## Group audits and consolidation
 
 **Group audit** supports selected planning, coordination, evaluation and documentation procedures in [ASA 600 (December 2023), paragraphs 16–59](https://standards.auasb.gov.au/node/1102). Use synthetic data. The engagement partner determines scope, directs the work, assesses the evidence and remains responsible for the opinion.
@@ -282,7 +297,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.16 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.17 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -301,6 +316,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - To run the reporting walkthrough against the built server, use `OPENAUDIT_TEST_REGISTER=example.audit python test/leads.py` with an unused output path, then `python test/reporting.py example.audit`. The replica test also checks concurrent report drafts.
+- Run `python test/related.py` against the built server on port 4173 for relationship mapping, supplier matching, credits, evidence links, review, disclosure reassessment, Excel and portable restore. Run `python test/replicas.py` for offline register conflicts.
 - Run `python test/group.py` against the built app on port 4173 for offline coordination, reconciliation, reporting, Excel and Python round trips. The replica test also covers competing group scopes.
 - Run `python test/filing.py` to exercise offline archival, addenda and retention. Run `python test/filing_team.py` for late edits on port 4194. Both require the built app on port 4173.
 - Run `python test/firm.py` for firm monitoring, evaluations, vault and exports and `python test/firm_team.py` for two offline accounts on port 4193. Both use the built app on port 4173.

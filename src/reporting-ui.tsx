@@ -87,6 +87,7 @@ function attach(p: Report, id: string, a: Audit) {
       lead: null,
       balance: null,
       register: null,
+      related: undefined,
       group: undefined,
       estimates: undefined,
       closing: null,
@@ -111,6 +112,15 @@ function attach(p: Report, id: string, a: Audit) {
     lead: schedule.id,
     balance: lead.balance,
     register,
+    checks:
+      p.related === a.related.id
+        ? p.checks
+        : p.checks.map((v) =>
+            v.topic === "Related parties"
+              ? { ...v, finding: "Pending" as const, reference: "" }
+              : v,
+          ),
+    related: a.related.id,
     group: a.groupAudit.balance === lead.balance ? a.groupAudit.id : undefined,
     estimates: a.estimates.ids.length ? a.estimates.ids : undefined,
     closing: closing?.id ?? null,
@@ -244,11 +254,13 @@ function ReportPanel({
   const stale =
     p.lead &&
     (!matchesEstimates(p.estimates, a.estimates.ids) ||
+      expected.related !== p.related ||
       expected.group !== p.group ||
       expected.lead !== p.lead ||
       expected.register !== p.register ||
       expected.closing !== p.closing);
   const blocked =
+    a.related.blocked ||
     a.groupAudit.blocked ||
     (a.groupAudit.id !== undefined && p.group !== a.groupAudit.id) ||
     a.estimates.blocked ||
@@ -286,7 +298,7 @@ function ReportPanel({
       );
     if (ready && blocked)
       throw Error(
-        "Review the group audit, estimates, register and finalisation before submitting.",
+        "Review related parties, group audit, estimates, register and finalisation before submitting.",
       );
     const result = reportSchema.safeParse({ ...candidate, ready });
     if (!result.success) throw Error(result.error.issues[0].message);
@@ -407,8 +419,15 @@ function ReportPanel({
       )}
       {blocked && (
         <p>
-          Reporting needs the current group audit, estimates, misstatement
-          register and finalisation reviewed wherever started.
+          Reporting needs the current related party register, group audit,
+          estimates, misstatement register and finalisation reviewed wherever
+          started.
+        </p>
+      )}
+      {a.related.versions.length > 0 && (
+        <p>
+          Related parties · {a.related.status}. Revisit the disclosure checklist
+          and refresh sources after changes.
         </p>
       )}
       {a.groupAudit.versions.length > 0 && (
@@ -459,6 +478,7 @@ function ReportPanel({
               <button onClick={() => update(expected)}>Refresh sources</button>
             )}
             <small>
+              {p.related && <>Related parties · {p.related.slice(0, 8)} · </>}
               {p.group && <>Group audit · {p.group.slice(0, 8)} · </>}Register ·{" "}
               {p.register?.slice(0, 8) ?? "None linked"} · Finalisation ·{" "}
               {p.closing?.slice(0, 8) ?? "None linked"}

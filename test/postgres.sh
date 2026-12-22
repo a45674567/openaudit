@@ -15,7 +15,7 @@ echo "CREATE USER integration PASSWORD '$password' IN ROLE openaudit_app;" | doc
 export AUDIT_DATA_KEY=$(openssl rand -base64 32)
 export AUDIT_POSTGRES="postgres://integration:$password@127.0.0.1:$port/postgres"
 export OPENAUDIT_EPHEMERAL_DATABASE=1
-node --test test/sync.test.ts test/firm.test.ts test/filing.test.ts test/group.test.ts
+node --test test/sync.test.ts test/firm.test.ts test/filing.test.ts test/group.test.ts test/related.test.ts
 node test/isolation.mjs
 if [[ "${1:-}" == "--browser" ]]; then
  python test/portal.py

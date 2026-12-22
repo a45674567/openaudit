@@ -80,6 +80,7 @@ const record = z.object({
   balance: ref,
   register: ref,
   closing: ref,
+  related: z.uuid().optional(),
   group: z.uuid().optional(),
   estimates: z
     .array(z.uuid())
@@ -141,6 +142,7 @@ export function reportRefs(p: Report) {
     p.balance,
     p.register,
     p.closing,
+    p.related,
     p.group,
     ...(p.estimates ?? []),
   ].filter((v): v is string => !!v);
@@ -471,6 +473,11 @@ export function validateReport(e: Event, byId: Map<string, Event>) {
   const p = e.payload;
   if (p.kind !== "report" || e.target !== reportTarget(e.eng))
     throw Error("Invalid reporting target");
+  if (p.related) {
+    const v = byId.get(p.related);
+    if (v?.eng !== e.eng || v.payload.kind !== "related" || !v.payload.ready)
+      throw Error("Invalid report related party reference");
+  }
   if (p.group) {
     const v = byId.get(p.group);
     if (

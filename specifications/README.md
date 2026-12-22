@@ -1,12 +1,12 @@
-# OpenAudit portable format 1.12
+# OpenAudit portable format 1.13
 
-Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11" or "1.12", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
+Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12" or "1.13", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
 
 See event.schema.json for payloads. Amounts are integer cents and batch totals decimal strings of cents. Region x, y, w, h are normalised to the rendered page, origin top left, pages start at one. Decision links point to document target IDs. Concurrent revisions are those whose event IDs are not listed as parents on later decisions for that target. A resolution lists all conflicting parents. Reviews point to specific event IDs. Neither timestamps nor array order resolve conflicts.
 
 The server accepts POST /api/sync with bearer authentication and JSON containing eng, cursor (initially zero) and events (up to 256). It returns events, cursor and more. Apply all events durably before advancing the cursor. Retry the same event ID after an interruption. Server change cursors are local to a database and excluded from portable files.
 
-Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11 and 1.12. Saving writes 1.12 for group audit history, otherwise 1.11 for filing history, otherwise 1.10 for quality history, otherwise 1.9 for estimate history, otherwise 1.8 for reporting history, otherwise 1.7 for finalisation history, otherwise 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
+Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12 and 1.13. Saving writes 1.13 for related party history, otherwise 1.12 for group audit history, otherwise 1.11 for filing history, otherwise 1.10 for quality history, otherwise 1.9 for estimate history, otherwise 1.8 for reporting history, otherwise 1.7 for finalisation history, otherwise 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
 
 ## Version 1.x indexes
 
@@ -29,6 +29,7 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | doc | evidence/index.json |
 | decision | evidence/decisions.json |
 | paper | workpapers/index.json |
+| related (1.13) | planning/related-parties.json |
 | group (1.12) | group/audit.json |
 | filing (1.11) | archive/filing.json |
 | quality (1.10) | reviews/quality.json |
@@ -43,6 +44,14 @@ For each event kind present, include one UTF-8 JSON array of its event IDs in au
 | checkpoint | reporting/assessments.json |
 
 Use `python specifications/portable.py --write example.audit` to create a minimal example. Run `python specifications/portable.py engagement.audit --write migrated.audit` to verify hashes and rewrite an archive without Node or OpenAudit. The Python implementation performs structural checks. Run `node validate.mjs migrated.audit` for schema and reference checks. The ZIP writer is limited to 200 MB total, 20 MB per embedded document or ledger. This profile does not target large ZIP64 archives.
+
+## Related parties in 1.13
+
+One versioned `related` stream uses the engagement UUID with its first hexadecimal digit XOR 3. A revision contains parties, transaction tests, assessments, supporting references and the sorted unique event IDs of the Workbench listing population. A party has a stable UUID and a `via` link to a parent party, or null for the audited entity. Reject cycles, duplicate IDs and missing references. Record a reconciliation rationale when merging branches.
+
+Match supplier names to party names and aliases after Unicode NFKC normalisation, lowercasing, replacing runs of non-letter and non-number characters with one space, and trimming. A submitted revision must resolve every matching (party ID, listing event ID) pair. Test other pairs as needed. A test with a row reference derives its date, invoice, supplier and signed integer AUD cents from that original row. A test without a row stores a source, date and signed decimal AUD string with up to two fractional digits. Convert to integer cents before summing. Count a confirmed listing row only once across multiple parties. Gross uses absolute amounts, net uses signed amounts.
+
+Workpaper and significant risk links reference exact submitted event revisions. Recompute match coverage and check source kinds on import. Reporting uses the optional `related` UUID to identify the assessed register revision. For current reliance require one independently reviewed head, the complete current listing population and current reviewed linked sources. Prior reports retain their historical references. Use the Node validator for semantic validation beyond the Python reader’s structural checks.
 
 ## Group audit history in 1.12
 

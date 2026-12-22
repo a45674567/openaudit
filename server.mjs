@@ -3,6 +3,7 @@ import { filingId } from "./src/filing-schema.ts";
 import { firmService } from "./firm.mjs";
 import { checkQuality } from "./src/audit.ts";
 import { canRecordQuality, identity } from "./src/quality.ts";
+import { relatedRefs, validateRelated } from "./src/related.ts";
 import { groupRefs, validateGroup } from "./src/group.ts";
 import { validateEstimate } from "./src/estimates.ts";
 import { reportRefs, validateReport } from "./src/reporting.ts";
@@ -27,7 +28,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.16.0");
+  console.log("OpenAudit 0.17.0");
   process.exit();
 }
 import { authorize, storage } from "./access.mjs";
@@ -163,37 +164,39 @@ createServer(async (req, res) => {
 async function checkReferences(e) {
   const p = e.payload;
   const ids =
-    p.kind === "group"
-      ? groupRefs(p)
-      : p.kind === "estimate"
-        ? p.paper
-          ? [p.paper]
-          : []
-        : p.kind === "report"
-          ? reportRefs(p)
-          : p.kind === "closing"
-            ? closingRefs(p)
-            : p.kind === "confirmation"
-              ? [e.target, ...confirmationRefs(p)]
-              : p.kind === "register"
-                ? [e.target, ...references(p)]
-                : p.kind === "lead"
-                  ? [
-                      ...new Set([
-                        p.balance,
-                        p.ledger,
-                        ...p.notes.flatMap((n) => n.papers),
-                      ]),
-                    ]
-                  : [
-                      ...new Set([
-                        e.target,
-                        ...p.members,
-                        ...p.tests.flatMap((t) =>
-                          t.revision ? [t.revision] : [],
-                        ),
-                      ]),
-                    ];
+    p.kind === "related"
+      ? relatedRefs(p)
+      : p.kind === "group"
+        ? groupRefs(p)
+        : p.kind === "estimate"
+          ? p.paper
+            ? [p.paper]
+            : []
+          : p.kind === "report"
+            ? reportRefs(p)
+            : p.kind === "closing"
+              ? closingRefs(p)
+              : p.kind === "confirmation"
+                ? [e.target, ...confirmationRefs(p)]
+                : p.kind === "register"
+                  ? [e.target, ...references(p)]
+                  : p.kind === "lead"
+                    ? [
+                        ...new Set([
+                          p.balance,
+                          p.ledger,
+                          ...p.notes.flatMap((n) => n.papers),
+                        ]),
+                      ]
+                    : [
+                        ...new Set([
+                          e.target,
+                          ...p.members,
+                          ...p.tests.flatMap((t) =>
+                            t.revision ? [t.revision] : [],
+                          ),
+                        ]),
+                      ];
   const byId = new Map();
   for (let offset = 0; offset < ids.length; offset += 256) {
     const slice = ids.slice(offset, offset + 256);
@@ -210,7 +213,8 @@ async function checkReferences(e) {
         JSON.parse(decrypt(row.event, e.eng + row.id + row.actor)),
       );
   }
-  if (p.kind === "group") validateGroup(e, byId);
+  if (p.kind === "related") validateRelated(e, byId);
+  else if (p.kind === "group") validateGroup(e, byId);
   else if (p.kind === "estimate") validateEstimate(e, byId);
   else if (p.kind === "report") validateReport(e, byId);
   else if (p.kind === "closing") validateClosing(e, byId);
@@ -353,6 +357,7 @@ async function dispatch(url, user, body) {
         "report",
         "estimate",
         "group",
+        "related",
       ].includes(p.kind)
     )
       await checkReferences(e);
@@ -367,7 +372,8 @@ async function dispatch(url, user, body) {
       if (!record || record.actor === user.name) return reply(403);
       const decision = JSON.parse(record.event);
       if (
-        (decision.payload.kind === "group" &&
+        ((decision.payload.kind === "group" ||
+          decision.payload.kind === "related") &&
           (!identity(e.by) || identity(e.by) === identity(decision.by))) ||
         decision.target !== e.target ||
         (([
@@ -380,6 +386,7 @@ async function dispatch(url, user, body) {
           "report",
           "estimate",
           "group",
+          "related",
           "risk",
         ].includes(decision.payload.kind) ||
           decision.payload.response) &&
@@ -398,6 +405,7 @@ async function dispatch(url, user, body) {
           "report",
           "estimate",
           "group",
+          "related",
         ].includes(decision.payload.kind) ||
         decision.payload.ready === false
       )

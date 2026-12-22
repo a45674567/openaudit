@@ -1589,3 +1589,23 @@ select[name="response"] {
 .groupFigures :is(th,td) { text-align: right; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .groupFigures thead th { background: var(--sub); position: sticky; top: 0; }
 .groupFigures tr > :first-child { text-align: left; }
+.related fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.related .heading { justify-content: space-between; }
+.related :is(.switchView, .qSteps) { margin-bottom: 16px; }
+.related details.group { padding: 14px 18px; }
+.related .partyMap h3 { display: flex; gap: 8px; align-items: center; }
+.partyLine {
+  margin-left: 9px;
+  border-left: 2px solid var(--line);
+  padding: 12px 0 0 20px;
+}
+.partyLine::before { content: ""; display: inline-block; margin: 0 7px 4px -20px; width: 13px; border-top: 2px solid var(--line); }
+.partyLine small { margin-top: 3px; }
+.related fieldset .doc { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.related .switchView { flex-wrap: wrap; }
+.related .switchView button { min-width: min(100%, 125px); }

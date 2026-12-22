@@ -272,6 +272,27 @@ with sync_playwright() as pw:
         b.locator(".groupDesk").get_by_text("North and East units",exact=False).wait_for(timeout=25000)
         assert b.locator(".groupDesk .riskStatus").inner_text()=="Draft"
         print("Competing group scopes preserved and reconciled.")
+        for page,name in ((a,"West Supplies"),(b,"Eastern Services")):
+            page.context.set_offline(True)
+            page.get_by_role("button",name="Related parties",exact=True).click()
+            page.get_by_text("Start register",exact=True).click()
+            page.get_by_text("Add party",exact=True).click()
+            page.locator("[name=partyName]").fill(name)
+            page.get_by_text("Save register draft",exact=True).click()
+            page.get_by_text("Revise register",exact=True).wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator(".related .riskStatus").filter(has_text="Conflict").wait_for(timeout=25000)
+            assert page.locator(".related article").count()==2
+        a.locator(".related article").filter(has_text="West Supplies").get_by_text("Use this register").click()
+        a.locator("[name=resolution]").fill("Included both suppliers")
+        a.get_by_text("Add party",exact=True).click()
+        a.locator("[name=partyName]").fill("Eastern Services")
+        a.get_by_text("Save register draft",exact=True).click()
+        b.locator(".related .riskStatus").filter(has_text="Draft").wait_for(timeout=25000)
+        assert b.locator(".related article .partyLine").count()==2
+        print("Two offline related party registers reconciled with both suppliers.")
     finally:
         server.terminate()
         server.wait()

@@ -1,3 +1,4 @@
+import { procedures, listingEvents, exposure, testAmount } from "./related";
 import { consolidate } from "./group";
 import { filingState, verifyFiling } from "./filing";
 import {
@@ -305,6 +306,121 @@ export async function workbook(events: Event[]) {
           ]);
       if (details.rowCount > 1048576 || judgements.rowCount > 1048576)
         throw Error("Too many quality review rows for Excel.");
+    }
+  }
+  if (audit.related.versions.length) {
+    const assessment = tab("Related party review", [
+      "Revision",
+      "Status",
+      "Prepared by",
+      "Prepared at",
+      "Population",
+      "Net AUD",
+      "Gross AUD",
+      "Assessment workpaper",
+      "Conflict resolution",
+      ...Object.values(procedures),
+    ]);
+    const parties = tab("Related parties", [
+      "Revision",
+      "Party ID",
+      "Party",
+      "Connected through",
+      "Parent ID",
+      "Relationship",
+      "Aliases",
+      "Source",
+      "Basis",
+      "Non-disclosure response",
+    ]);
+    const transactions = tab("Related transactions", [
+      "Revision",
+      "Test ID",
+      "Party ID",
+      "Party",
+      "Result",
+      "Listing event",
+      "Row target",
+      "Supplier",
+      "Reference",
+      "Date",
+      "Signed AUD",
+      "Source",
+      "Line",
+      "Evidence and conclusion",
+      "Workpaper",
+      "Significant risk",
+      "Contract and rationale",
+      "Approval",
+      "Arm’s length asserted",
+      "Support",
+      "Omitted",
+      "Response",
+    ]);
+    const listing = new Map(listingEvents(events).map((v) => [v.id, v]));
+    overview.addRow(["Related parties", audit.related.status]);
+    for (const e of audit.related.versions) {
+      const p = e.payload;
+      if (p.kind !== "related") continue;
+      const byId = new Map(p.parties.map((v) => [v.id, v]));
+      const amounts = exposure(p, listing);
+      assessment.addRow([
+        e.id,
+        audit.related.status,
+        e.by,
+        e.at,
+        p.population.length,
+        excel(amounts.net),
+        excel(amounts.gross),
+        p.paper,
+        p.resolution,
+        ...Object.keys(procedures).map((k) => p[k as keyof typeof procedures]),
+      ]);
+      for (const v of p.parties)
+        parties.addRow([
+          e.id,
+          v.id,
+          v.name,
+          v.via ? byId.get(v.via)?.name : "Audited entity",
+          v.via,
+          v.nature,
+          v.aliases.join("\n"),
+          v.origin,
+          v.basis,
+          v.response,
+        ]);
+      for (const t of p.tests) {
+        const source = t.row ? listing.get(t.row) : undefined,
+          r = source?.payload.value;
+        transactions.addRow([
+          e.id,
+          t.id,
+          t.party,
+          byId.get(t.party)?.name,
+          t.result,
+          t.row,
+          source?.target,
+          r?.supplier,
+          r?.invoice ?? t.reference,
+          r?.date ?? t.date,
+          excel(testAmount(t, listing)),
+          r?.source ?? "Outside listing",
+          r?.line,
+          t.finding,
+          t.paper,
+          t.risk,
+          t.terms,
+          t.approval,
+          t.arm,
+          t.support,
+          t.omitted,
+          t.response,
+        ]);
+      }
+      if (transactions.rowCount > 1048576)
+        throw Error(
+          "Resolve conflicting registers before exporting more than Excel’s row limit.",
+        );
     }
   }
   if (audit.groupAudit.versions.length) {
@@ -654,6 +770,7 @@ export async function workbook(events: Event[]) {
             ["Reviewed", v.at],
             ["Review scope", v.payload.text],
           );
+      if (p.related) fields.push(["Related party revision", p.related]);
       if (p.group) fields.push(["Group audit revision", p.group]);
       for (const id of p.estimates ?? [])
         fields.push(["Estimate revision", id]);
