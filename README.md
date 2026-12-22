@@ -1,8 +1,10 @@
-# OpenAudit 0.19.0 · Evidence Workbench
+# OpenAudit 0.20.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 ## Run
+
+**Upgrading from 0.19** — Back up the server and all devices, upgrade the server and every replica, and close older tabs before sharing claims registers or counsel responses. These require portable format 1.16. No database migration is needed.
 
 **Upgrading from 0.18** — Back up the server and all devices. Upgrade the server and every replica before sharing the new laws register. Close older tabs. Register history uses portable format 1.15 and requires no database migration.
 
@@ -16,7 +18,7 @@ An experimental local-first audit workbench for Australian external auditors. Th
 
 **Upgrading from 0.13** — Back up devices and the server. Apply the [PostgreSQL migration](deployment/README.md) before starting the new server. SQLite creates its firm table on startup. Upgrade clients and reopen older tabs.
 
-For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.19.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+For desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.20.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -199,6 +201,20 @@ E1,EAST,2200,0,250.00,Eliminate intragroup payable
 
 This pilot accepts 2–100 components for submission, 10,000 accounts per balance, 50,000 component rows overall and 10,000 journal lines. Each import is limited to 10 MB, each group revision to 25 MB and the entire snapshot to 200 MB. Prepare FX conversion, ownership changes, non-controlling interests and account mappings outside the app. Reconciliation tests arithmetic. It cannot establish completeness of the group perimeter, authenticate communications or evaluate professional judgements.
 
+## Litigation and claims
+
+Use **Litigation and claims → Start claims register** with synthetic data to practise [ASA 502, paragraphs 4–7 and Australian additions](https://standards.auasb.gov.au/node/913). The register is optional for older engagements. Starting one activates independent review, reporting and completion checks. The application cannot establish completeness or determine legal privilege. Keep real client details, advice and restricted communications outside this training workspace.
+
+1. Under **Identification**, record enquiries of management and others including in-house counsel, inspection of minutes and legal correspondence, and review of legal expenses. Identify indications of other material claims. Record whether in-house counsel has primary responsibility and is best placed to corroborate management.
+2. Add each actual or possible matter in **Claims**. Distinguish auditor discoveries and evaluate each matter’s financial effect. Record management’s view, your own assessment and the disclosure or reasons for omission. Classify the treatment and record any provision in AUD. Blank claimed amounts are unknown. The displayed total includes recognised provisions only. Reconcile it to the accounts separately. OpenAudit posts no entries.
+3. In **Legal enquiries**, enter the auditor’s direct reply address and create a separate enquiry for each counsel. Select the matters each recipient should see or leave the list empty for a general enquiry. Cover each flagged risk with an external enquiry or a documented barrier and alternatives. Record an in-house enquiry where indicated.
+4. Enter the reply deadline, save a draft and choose **Download Word enquiry**. The editable training document includes the selected titles and management evaluations, recipient and return details. Audit assessments, unselected matters, attachments and dispatch notes stay out of Word. Review all text. Management prepares the letter and the auditor controls dispatch and direct receipt. OpenAudit does not send, authenticate or sign correspondence.
+5. Revise the register to record authorisation, dispatch, replies, restrictions or refusal. Pending requests remain open. The overdue indicator uses the device date. Attach synthetic response PDFs and identify the relevant page. Assess coverage, reliability and differences. For a material disagreement document management’s subsequent agreement or discussions sought with both parties. Record follow-up and alternative procedures for barriers, missing or inadequate replies and evidence gaps. A refusal alone does not determine the opinion.
+6. In **Conclusion**, document the final management enquiry about new referrals since dispatch. Evaluate newly discovered matters. Link a reviewed **ASA 502** item from **Representations** or record a separate written request and response. Link a current reviewed workpaper using the **ASA 502 · Litigation and claims** template if helpful. Submit for another auditor’s review.
+7. Refresh sources in **Reporting**. The pilot treats an **Insufficient evidence** conclusion after all procedures for a scope as an evidence limitation requiring assessment of a qualified opinion or disclaimer. Evaluate materiality, pervasiveness and any interacting matters independently under ASA 705. A revision to linked evidence reopens dependent reviews. Reconcile competing offline versions explicitly.
+
+Each register revision supports 100 claims and 20 enquiries. Each PDF is limited to 20 MB and the portable file to 200 MB. The Excel pack includes **Litigation and claims**, **Claims** and **Legal enquiries** with internal notes and links to original responses. The portable file retains revision history. All engagement members with access can see the records.
+
 ## Laws and regulations
 
 Use **Laws and regulations → Start assessment** with synthetic data to practise [ASA 250, paragraphs 13–30](https://standards.auasb.gov.au/asa-250-mar-2020). The register is optional for existing engagements. Once started it requires independent review before completion. An empty workspace gives no assurance about compliance.
@@ -327,7 +343,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.19 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.20 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 
@@ -346,6 +362,7 @@ For server encryption provision AUDIT_DATA_KEY as 32 random bytes encoded as bas
 - `npm test` exercises arithmetic, matching, conflict resolution and a loopback sync server. `npm run build` type-checks and bundles assets and dependency notices. With the server running, `python test/browser.py` requires Chromium, Python Playwright and openpyxl.
 - This build uses shared TypeScript, IndexedDB and Node with SQLite or PostgreSQL. Rust wraps the desktop UI. Tamper-resistant retention, server-enforced original author identity and hostile-file isolation are outstanding. Local activity can be modified by device owners. No professional or security validation has been performed.
 - To run the reporting walkthrough against the built server, use `OPENAUDIT_TEST_REGISTER=example.audit python test/leads.py` with an unused output path, then `python test/reporting.py example.audit`. The replica test also checks concurrent report drafts.
+- Run `python test/claims.py` against the built server on port 4173 for offline enquiries, Word, PDF links, reporting, Excel and portable restore. The two-replica test covers competing claims registers.
 - Run `python test/laws.py` against the built server on port 4173 for the offline ASA 250 workflow, communication dates, reporting, Excel and portable restore. Run `python test/replicas.py` for competing assessments.
 - Run `python test/representations.py` against the built server on port 4173 for offline Word export, outstanding items, PDF page links, review, reporting, Excel and portable restore. The two-replica test also exercises competing letters.
 - Run `python test/related.py` against the built server on port 4173 for relationship mapping, supplier matching, credits, evidence links, review, disclosure reassessment, Excel and portable restore. Run `python test/replicas.py` for offline register conflicts.

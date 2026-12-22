@@ -14,10 +14,17 @@ import { FilingDesk } from "./filing-ui";
 import { Archive, LockKeyhole } from "lucide-react";
 import { FirmDesk } from "./firm-ui";
 import { Building2, UserCheck } from "lucide-react";
+import { ClaimsDesk } from "./claims-ui";
 import { LawsDesk } from "./laws-ui";
 import { RepresentationsDesk } from "./representations-ui";
 import { RelatedDesk } from "./related-ui";
-import { Gavel, FileSignature, UsersRound, Network } from "lucide-react";
+import {
+  Briefcase,
+  Gavel,
+  FileSignature,
+  UsersRound,
+  Network,
+} from "lucide-react";
 import { GroupDesk } from "./group-ui";
 import { Estimates } from "./estimates-ui";
 import { Reporting } from "./reporting-ui";
@@ -137,6 +144,7 @@ const icons: Record<Destination, typeof Table2> = {
   Planning: BookOpen,
   Risks: ShieldAlert,
   Workpapers: NotebookPen,
+  "Litigation and claims": Briefcase,
   "Laws and regulations": Gavel,
   Representations: FileSignature,
   "Related parties": UsersRound,
@@ -355,7 +363,9 @@ function App({ win }: { win?: WindowsUI }) {
   } = useMemo(() => current(ev), [ev]);
   const docs = useMemo(
     () =>
-      documents.filter((d) => !d.confirmationPages && !d.representationPages),
+      documents.filter(
+        (d) => !d.claimPages && !d.confirmationPages && !d.representationPages,
+      ),
     [documents],
   );
   const selected = ev.find((e) => e.payload.kind === "eng");
@@ -786,6 +796,14 @@ function App({ win }: { win?: WindowsUI }) {
                     go("Workpapers");
                     setPaperStart(start);
                   }}
+                />
+              ) : view === "Litigation and claims" ? (
+                <ClaimsDesk
+                  key={eng}
+                  {...context}
+                  canReview={grant?.role !== "preparer"}
+                  canPrepare={!frozen && grant?.role !== "reviewer"}
+                  open={go}
                 />
               ) : view === "Laws and regulations" ? (
                 <LawsDesk
@@ -1240,7 +1258,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.19.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.20.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

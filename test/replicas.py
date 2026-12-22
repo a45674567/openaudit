@@ -331,6 +331,25 @@ with sync_playwright() as pw:
         b.locator(".laws article").get_by_text("Permits and licences",exact=False).wait_for(timeout=25000)
         assert b.locator(".laws .riskStatus").inner_text()=="Draft"
         print("Offline laws registers reconciled and synced.")
+        for page,enquiries in ((a,"Enquired of directors"),(b,"Enquired of management")):
+            page.context.set_offline(True)
+            page.get_by_role("button", name="Litigation and claims",exact=True).click()
+            page.get_by_text("Start claims register",exact=True).click()
+            page.locator("[name=enquiries]").fill(enquiries)
+            page.get_by_text("Save claims draft",exact=True).click()
+            page.get_by_text("Revise claims",exact=True).wait_for()
+        for page in (a,b):
+            page.context.set_offline(False)
+        for page in (a,b):
+            page.locator(".claims .riskStatus").filter(has_text="Conflict").wait_for(timeout=25000)
+            assert page.locator(".claims article").count()==2
+        a.locator(".claims article").filter(has_text="Enquired of directors").get_by_text("Use this version").click()
+        a.locator("[name=resolution]").fill("Retained both enquiries")
+        a.locator("[name=enquiries]").fill("Enquired of both directors and management")
+        a.get_by_text("Save claims draft",exact=True).click()
+        b.locator(".claims article").get_by_text("Enquired of both directors and management",exact=False).wait_for(timeout=25000)
+        assert b.locator(".claims .riskStatus").inner_text()=="Draft"
+        print("Offline claims registers reconciled and synced.")
     finally:
         server.terminate()
         server.wait()

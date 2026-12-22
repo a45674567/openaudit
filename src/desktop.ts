@@ -30,6 +30,7 @@ export const sections = [
       ["Risks", "exclamationmark.shield"],
       ["Workpapers", "doc.text"],
       ["Laws and regulations", "building.columns"],
+      ["Litigation and claims", "briefcase"],
       ["Related parties", "person.2.circle"],
       ["Group audit", "square.stack.3d.up"],
       ["Estimates", "function"],

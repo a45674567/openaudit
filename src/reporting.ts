@@ -1,3 +1,4 @@
+import { claimsReportIssue, type Claims } from "./claims.ts";
 import { lawsReportIssue, type Laws } from "./laws.ts";
 import { disclaimer, type Representations } from "./representations.ts";
 import { z } from "zod";
@@ -82,6 +83,7 @@ const record = z.object({
   balance: ref,
   register: ref,
   closing: ref,
+  claims: z.uuid().optional(),
   laws: z.uuid().optional(),
   representations: z.uuid().optional(),
   related: z.uuid().optional(),
@@ -146,6 +148,7 @@ export function reportRefs(p: Report) {
     p.balance,
     p.register,
     p.closing,
+    p.claims,
     p.laws,
     p.representations,
     p.related,
@@ -226,6 +229,7 @@ export type Sources = {
   trial: Inputs["trial"];
   register?: Register;
   closing?: Closing;
+  claims?: Claims;
   laws?: Laws;
   representations?: Representations;
   lastReturn?: string;
@@ -237,6 +241,7 @@ export function reportSources(
   const lead = byId.get(p.lead ?? "")?.payload,
     balance = byId.get(p.balance ?? "")?.payload,
     register = byId.get(p.register ?? "")?.payload,
+    claims = byId.get(p.claims ?? "")?.payload,
     laws = byId.get(p.laws ?? "")?.payload,
     representations = byId.get(p.representations ?? "")?.payload,
     group = byId.get(p.group ?? "")?.payload,
@@ -254,6 +259,7 @@ export function reportSources(
   return {
     lead,
     trial: balance.trial,
+    claims: claims?.kind === "claims" ? claims : undefined,
     laws: laws?.kind === "laws" ? laws : undefined,
     representations:
       representations?.kind === "representations" ? representations : undefined,
@@ -469,7 +475,8 @@ export function sourceIssue(p: Report, src: Sources) {
     if (disclaimer(r) && p.opinion !== "Disclaimer")
       return "ASA 580 paragraph 20 requires a disclaimer of opinion. Reassess the evidence limitation and proposed opinion.";
   }
-  const issue = lawsReportIssue(p, src.laws);
+  const issue =
+    claimsReportIssue(p, src.claims) || lawsReportIssue(p, src.laws);
   if (issue) return issue;
   if (src.lastReturn && (!p.reportDate || p.reportDate < src.lastReturn))
     return "The proposed report date cannot precede component returns.";
@@ -500,6 +507,11 @@ export function validateReport(e: Event, byId: Map<string, Event>) {
   const p = e.payload;
   if (p.kind !== "report" || e.target !== reportTarget(e.eng))
     throw Error("Invalid reporting target");
+  if (p.claims) {
+    const v = byId.get(p.claims);
+    if (v?.eng !== e.eng || v.payload.kind !== "claims" || !v.payload.ready)
+      throw Error("Invalid claims register reference");
+  }
   if (p.laws) {
     const v = byId.get(p.laws);
     if (v?.eng !== e.eng || v.payload.kind !== "laws" || !v.payload.ready)

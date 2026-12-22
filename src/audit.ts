@@ -1,4 +1,4 @@
-import { lawsState } from "./laws.ts";
+import { assessmentState } from "./assessment.ts";
 import { representationState } from "./representations.ts";
 import { relatedState } from "./related.ts";
 import { groupState } from "./group.ts";
@@ -205,7 +205,21 @@ export function readiness(events: Event[]) {
     issues.push(
       "Resolve outstanding written representations and independently review the assessment.",
     );
-  const laws = lawsState(
+  const claims = assessmentState(
+    "claims",
+    groups,
+    byId,
+    heads,
+    approved,
+    invalid,
+    representations.id,
+  );
+  if (claims.blocked)
+    issues.push(
+      "Resolve litigation enquiries and independently review the claims assessment.",
+    );
+  const laws = assessmentState(
+    "laws",
     groups,
     byId,
     heads,
@@ -235,6 +249,8 @@ export function readiness(events: Event[]) {
       p = e.payload;
     if (p.kind !== "report" || !p.ready) return "Draft";
     if (
+      claims.blocked ||
+      p.claims !== claims.id ||
       laws.blocked ||
       p.laws !== laws.id ||
       representations.blocked ||
@@ -343,6 +359,7 @@ export function readiness(events: Event[]) {
       );
   return {
     quality,
+    claims,
     laws,
     representations,
     related,

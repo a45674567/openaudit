@@ -1,3 +1,4 @@
+import { claimFields, totalProvision, cents, limited } from "./claims";
 import { lawFields, matterFields, matterIssue } from "./laws";
 import { disclaimer, outstanding } from "./representations";
 import { procedures, listingEvents, exposure, testAmount } from "./related";
@@ -308,6 +309,126 @@ export async function workbook(events: Event[]) {
           ]);
       if (details.rowCount > 1048576 || judgements.rowCount > 1048576)
         throw Error("Too many quality review rows for Excel.");
+    }
+  }
+  if (audit.claims.versions.length) {
+    const fields = Object.keys(claimFields) as (keyof typeof claimFields)[];
+    const summary = tab("Litigation and claims", [
+      "Revision",
+      "Status",
+      "Prepared by",
+      "Period end",
+      "Proposed report",
+      "Recognised provisions AUD",
+      "Other risks",
+      "In-house primary",
+      "Final enquiry",
+      "Insufficient evidence",
+      "Workpaper revision",
+      "Letter revision",
+      ...Object.values(claimFields),
+    ]);
+    const matters = tab("Claims", [
+      "Revision",
+      "Claim ID",
+      "Title",
+      "Source",
+      "Risk",
+      "Management evaluation",
+      "Claimed AUD",
+      "Treatment",
+      "Provision AUD",
+      "Audit assessment",
+      "Disclosure",
+    ]);
+    const enquiries = tab("Legal enquiries", [
+      "Revision",
+      "Enquiry ID",
+      "Counsel",
+      "Route",
+      "Address",
+      "Selected claims",
+      "Sent",
+      "Due",
+      "Outcome",
+      "As at",
+      "Received",
+      "Response PDF",
+      "File",
+      "Page",
+      "SHA-256",
+      "Authorisation and dispatch",
+      "Disagreement",
+      "Discussion",
+      "Findings",
+      "Alternatives",
+      "Evidence",
+    ]);
+    overview.addRow(["Litigation and claims", audit.claims.status]);
+    const byId = new Map(events.map((e) => [e.id, e]));
+    for (const e of audit.claims.versions) {
+      const p = e.payload;
+      if (p.kind !== "claims") continue;
+      summary.addRow([
+        e.id,
+        audit.claims.status,
+        e.by,
+        p.periodEnd,
+        p.reportDate,
+        decimal(totalProvision(p)),
+        p.otherRisk,
+        p.inHouse,
+        p.updateDate,
+        limited(p),
+        p.paper,
+        p.letter,
+        ...fields.map((k) => p[k]),
+      ]);
+      for (const m of p.matters)
+        matters.addRow([
+          e.id,
+          m.id,
+          m.title,
+          m.source,
+          m.risk,
+          m.management,
+          m.exposure ? decimal(cents(m.exposure)) : null,
+          m.treatment,
+          m.provision ? decimal(cents(m.provision)) : null,
+          m.assessment,
+          m.disclosure,
+        ]);
+      for (const r of p.requests) {
+        const doc = byId.get(r.doc ?? "");
+        if (r.doc && doc?.payload.kind !== "doc")
+          throw Error("Missing counsel response.");
+        const pdf = doc?.payload.kind === "doc" ? doc.payload.value : undefined;
+        enquiries.addRow([
+          e.id,
+          r.id,
+          r.counsel,
+          r.route,
+          r.address,
+          r.items.join(", ") || "General",
+          r.sent,
+          r.due,
+          r.outcome,
+          r.asAt,
+          r.received,
+          doc
+            ? { text: "Open PDF", hyperlink: "evidence/" + doc.target + ".pdf" }
+            : null,
+          pdf?.name,
+          r.doc ? r.page : null,
+          pdf?.hash,
+          r.dispatch,
+          r.disagreement,
+          r.discussion,
+          r.assessment,
+          r.alternatives,
+          r.result,
+        ]);
+      }
     }
   }
   if (audit.laws.versions.length) {
@@ -972,6 +1093,7 @@ export async function workbook(events: Event[]) {
             ["Reviewed", v.at],
             ["Review scope", v.payload.text],
           );
+      if (p.claims) fields.push(["Claims register revision", p.claims]);
       if (p.laws) fields.push(["Laws register revision", p.laws]);
       if (p.representations)
         fields.push(["Representation revision", p.representations]);

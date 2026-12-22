@@ -24,8 +24,10 @@ with sync_playwright() as pw:
     def click(label):
         win.get_by_role("button", name=label, exact=True).click()
 
-    assert win.locator('[data-shell="fluent"] nav .fui-Button').count()==26
+    assert win.locator('[data-shell="fluent"] nav .fui-Button').count()==27
     assert win.locator('[aria-current=page]').inner_text()=="Workbench"
+    click("Litigation and claims")
+    win.get_by_text("Start claims register",exact=True).wait_for()
     click("Laws and regulations")
     win.get_by_text("Start assessment",exact=True).wait_for()
     win.locator("nav").get_by_role("button", name="Representations", exact=True).click()
@@ -84,7 +86,9 @@ with sync_playwright() as pw:
     mac.wait_for_function("window.shell?.canImport&&!window.shell.blocked")
     assert mac.locator('[data-shell=swift] main').bounding_box()["x"]==232
     assert mac.locator("aside").count()==0
-    assert mac.evaluate("window.shell.sections.flatMap(g=>g.items).length")==26
+    assert mac.evaluate("window.shell.sections.flatMap(g=>g.items).length")==27
+    send("Litigation and claims")
+    mac.get_by_text("Start claims register",exact=True).wait_for()
     send("Laws and regulations")
     mac.get_by_text("Start assessment",exact=True).wait_for()
     send("Representations")

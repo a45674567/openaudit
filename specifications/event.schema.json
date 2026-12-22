@@ -786,6 +786,11 @@
                 }
               ]
             },
+            "claims": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
             "laws": {
               "type": "string",
               "format": "uuid",
@@ -2134,6 +2139,383 @@
             "paper",
             "ready",
             "retirement"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "claims"
+            },
+            "ready": {
+              "type": "boolean"
+            },
+            "periodEnd": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reportDate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "enquiries": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "minutes": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "expenses": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "otherRisk": {
+              "type": "boolean"
+            },
+            "inHouse": {
+              "type": "boolean"
+            },
+            "strategy": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "matters": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "Management",
+                      "Auditor discovery"
+                    ]
+                  },
+                  "risk": {
+                    "type": "boolean"
+                  },
+                  "management": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "exposure": {
+                    "type": "string",
+                    "pattern": "^(?:[0-9]{1,15}(?:\\.[0-9]{1,2})?)?$"
+                  },
+                  "treatment": {
+                    "type": "string",
+                    "enum": [
+                      "Unassessed",
+                      "Provision",
+                      "Contingent liability",
+                      "Other treatment"
+                    ]
+                  },
+                  "provision": {
+                    "type": "string",
+                    "pattern": "^(?:[0-9]{1,15}(?:\\.[0-9]{1,2})?)?$"
+                  },
+                  "assessment": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "disclosure": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "source",
+                  "risk",
+                  "management",
+                  "exposure",
+                  "treatment",
+                  "provision",
+                  "assessment",
+                  "disclosure"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "requests": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "route": {
+                    "type": "string",
+                    "enum": [
+                      "External",
+                      "In-house"
+                    ]
+                  },
+                  "counsel": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "address": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "items": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "due": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sent": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "dispatch": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "Pending",
+                      "Response received",
+                      "Incomplete response",
+                      "Permission refused",
+                      "Counsel declined",
+                      "Communication prohibited",
+                      "No response after follow-up",
+                      "No external counsel"
+                    ]
+                  },
+                  "received": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "asAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "doc": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000
+                  },
+                  "disagreement": {
+                    "type": "string",
+                    "enum": [
+                      "Unassessed",
+                      "No material disagreement",
+                      "Management adopted counsel’s evaluation",
+                      "Discussion sought with both parties"
+                    ]
+                  },
+                  "discussion": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "assessment": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "alternatives": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "Unassessed",
+                      "Sufficient evidence",
+                      "Insufficient evidence"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "route",
+                  "counsel",
+                  "address",
+                  "items",
+                  "due",
+                  "sent",
+                  "dispatch",
+                  "outcome",
+                  "received",
+                  "asAt",
+                  "doc",
+                  "page",
+                  "disagreement",
+                  "discussion",
+                  "assessment",
+                  "alternatives",
+                  "result"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "replyTo": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "updateDate": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "update": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "request": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "letter": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "paper": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "conclusion": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "resolution": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          },
+          "required": [
+            "kind",
+            "ready",
+            "periodEnd",
+            "reportDate",
+            "enquiries",
+            "minutes",
+            "expenses",
+            "otherRisk",
+            "inHouse",
+            "strategy",
+            "matters",
+            "requests",
+            "replyTo",
+            "updateDate",
+            "update",
+            "request",
+            "letter",
+            "paper",
+            "conclusion",
+            "resolution"
           ],
           "additionalProperties": false
         },
@@ -4103,6 +4485,11 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "claimPages": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
                 },
                 "representationPages": {
                   "type": "integer",

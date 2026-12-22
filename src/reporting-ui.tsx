@@ -1,3 +1,4 @@
+import { limited } from "./claims";
 import { disclaimer } from "./representations";
 import { matchesEstimates } from "./estimates";
 import { useState } from "react";
@@ -88,6 +89,7 @@ function attach(p: Report, id: string, a: Audit) {
       lead: null,
       balance: null,
       register: null,
+      claims: undefined,
       laws: undefined,
       representations: undefined,
       related: undefined,
@@ -123,6 +125,7 @@ function attach(p: Report, id: string, a: Audit) {
               ? { ...v, finding: "Pending" as const, reference: "" }
               : v,
           ),
+    claims: a.claims.id,
     laws: a.laws.id,
     representations: a.representations.id,
     related: a.related.id,
@@ -259,6 +262,7 @@ function ReportPanel({
   const stale =
     p.lead &&
     (!matchesEstimates(p.estimates, a.estimates.ids) ||
+      expected.claims !== p.claims ||
       expected.laws !== p.laws ||
       expected.representations !== p.representations ||
       expected.related !== p.related ||
@@ -267,6 +271,7 @@ function ReportPanel({
       expected.register !== p.register ||
       expected.closing !== p.closing);
   const blocked =
+    a.claims.blocked ||
     a.laws.blocked ||
     a.representations.blocked ||
     a.related.blocked ||
@@ -307,7 +312,7 @@ function ReportPanel({
       );
     if (ready && blocked)
       throw Error(
-        "Review laws and regulations, representations, related parties, group audit, estimates, register and finalisation before submitting.",
+        "Review litigation, laws and regulations, representations, related parties, group audit, estimates, register and finalisation before submitting.",
       );
     const result = reportSchema.safeParse({ ...candidate, ready });
     if (!result.success) throw Error(result.error.issues[0].message);
@@ -433,6 +438,14 @@ function ReportPanel({
           started.
         </p>
       )}
+      {a.claims.versions.length > 0 && (
+        <p>
+          Litigation and claims · {a.claims.status}.{" "}
+          {a.claims.record && limited(a.claims.record)
+            ? "Assess a qualified opinion or disclaimer for insufficient evidence."
+            : "Check provisions, contingent liabilities and new referrals."}
+        </p>
+      )}
       {a.laws.versions.length > 0 && (
         <p>
           Laws and regulations · {a.laws.status}.{" "}
@@ -505,6 +518,7 @@ function ReportPanel({
               <button onClick={() => update(expected)}>Refresh sources</button>
             )}
             <small>
+              {p.claims && <>Claims · {p.claims.slice(0, 8)} · </>}
               {p.laws && <>Laws · {p.laws.slice(0, 8)} · </>}
               {p.representations && (
                 <>Representations · {p.representations.slice(0, 8)} · </>

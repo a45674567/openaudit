@@ -17,6 +17,7 @@ SECTIONS = {
     'doc':'evidence/index.json', 'decision':'evidence/decisions.json',
     'letter':'confirmations/requests.json', 'confirmation':'confirmations/outcomes.json',
     'quality':'reviews/quality.json', 'filing':'archive/filing.json',
+    'claims':'workpapers/claims.json',
     'laws':'planning/laws.json',
     'representations':'reporting/representations.json',
     'related':'planning/related-parties.json',
@@ -43,6 +44,11 @@ def index(events):
         path = SECTIONS[event['payload']['kind']]
         result.setdefault(path, []).append(event['id'])
     return result
+
+
+def has_claims(events):
+    return any(p['kind']=='claims' or (p['kind']=='doc' and p['value'].get('claimPages'))
+               for p in (e['payload'] for e in events))
 
 
 def has_representations(events):
@@ -138,6 +144,46 @@ def check(engagement, events, blobs):
                 raise ValueError('Invalid quality report')
             if any(j['source'] not in basis for j in q.get('judgements',[])):
                 raise ValueError('Missing judgement source')
+        if p['kind']=='claims':
+            if e['target']!=format(int(engagement[0],16)^9,'x')+engagement[1:] or any(
+                    lookup[v]['payload']['kind']!='claims' for v in e['parents']):
+                raise ValueError('Invalid claims register')
+            if len(e['parents'])>1 and not p['resolution'].strip():
+                raise ValueError('Missing reconciliation')
+            if p['paper'] or p['ready']:
+                work=lookup[p['paper']]['payload']
+                if work['kind']!='paper' or not work['ready']:
+                    raise ValueError('Invalid claims workpaper')
+            if p['letter']:
+                letter=lookup[p['letter']]['payload']
+                if (letter['kind']!='representations' or not letter['ready'] or
+                        not any(c['reference']=='ASA 502' for c in letter['clauses'][3:]) or
+                        (p['ready'] and any(letter[k]!=p[k] for k in ('periodEnd','reportDate')))):
+                    raise ValueError('Invalid ASA 502 letter')
+            ids={m['id'] for m in p['matters']}
+            if len(ids)!=len(p['matters']) or len({r['id'] for r in p['requests']})!=len(p['requests']):
+                raise ValueError('Duplicate claim or enquiry')
+            for r in p['requests']:
+                if len(set(r['items']))!=len(r['items']) or not set(r['items'])<=ids:
+                    raise ValueError('Invalid enquiry scope')
+                if r['doc']:
+                    doc=lookup[r['doc']]['payload']
+                    if doc['kind']!='doc' or not 1<=r['page']<=doc['value'].get('claimPages',0):
+                        raise ValueError('Invalid counsel response page')
+                if p['ready']:
+                    replied=r['outcome'] in ('Response received','Incomplete response')
+                    if (r['outcome']=='Pending' or r['result']=='Unassessed' or replied!=bool(r['doc']) or
+                            (replied and not (r['asAt']<=r['received']<=p['reportDate'] and r['sent']<=r['received']))):
+                        raise ValueError('Incomplete counsel response')
+            if p['ready']:
+                external=[r for r in p['requests'] if r['route']=='External']
+                if ((p['otherRisk'] and not external) or
+                        (p['inHouse'] and not any(r['route']=='In-house' for r in p['requests'])) or
+                        any(m['risk'] and not any(m['id'] in r['items'] for r in external) for m in p['matters'])):
+                    raise ValueError('Missing counsel enquiry')
+                if (not p['periodEnd']<=p['updateDate']<=p['reportDate'] or
+                        any(r['sent'] and r['sent']>p['updateDate'] for r in p['requests'])):
+                    raise ValueError('Invalid final enquiry date')
         if p['kind']=='laws':
             if e['target']!=format(int(engagement[0],16)^7,'x')+engagement[1:] or any(
                     lookup[v]['payload']['kind']!='laws' for v in e['parents']):
@@ -238,11 +284,22 @@ def check(engagement, events, blobs):
                 raise ValueError('Missing estimate workpaper')
         if p['kind']=='review':
             source=lookup[p['revision']]
-            if source['payload']['kind'] in ('estimate','group','related','representations','laws') and (
+            if source['payload']['kind'] in ('estimate','group','related','representations','laws','claims') and (
                     not source['payload']['ready'] or e['target']!=source['target'] or
                     not p['text'].strip() or e['by']==source['by']):
                 raise ValueError('Invalid review')
         if p['kind']=='report':
+            if 'claims' in p:
+                claims=lookup[p['claims']]['payload']
+                if claims['kind']!='claims' or not claims['ready']:
+                    raise ValueError('Invalid claims register reference')
+                if p['ready']:
+                    if (any(p[k]!=claims[k] for k in ('periodEnd','reportDate')) or
+                            (claims['letter'] and claims['letter']!=p.get('representations'))):
+                        raise ValueError('Claims coverage differs from the report')
+                    if (any(r['result']=='Insufficient evidence' for r in claims['requests']) and
+                            (p['opinion'] not in ('Qualified','Disclaimer') or p['matter']!='Evidence limitation')):
+                        raise ValueError('Check ASA 502 and ASA 705')
             if 'laws' in p:
                 laws=lookup[p['laws']]['payload']
                 if laws['kind']!='laws' or not laws['ready']:
@@ -375,6 +432,8 @@ def check(engagement, events, blobs):
                     if source['payload']['kind']!='decision' or source['target']!=t['row']:
                         raise ValueError('Invalid evidence revision')
         if p['kind'] == 'doc':
+            if p['value'].get('claimPages') and any(p['value'].get(k) for k in ('request','confirmationPages','representationPages')):
+                raise ValueError('Counsel response reused for another purpose')
             required['evidence/originals/'+e['target']+'.pdf'] = p['value']['hash']
         if p['kind'] == 'ledger':
             required['financials/'+e['id']+'.parquet'] = p['hash']
@@ -390,7 +449,7 @@ def read(source):
                 any(f.compress_type != ZIP_STORED or '..' in f.filename or f.filename.startswith('/') for f in files)):
             raise ValueError('Invalid ZIP structure')
         manifest = json.loads(archive.read('manifest.json'))
-        if manifest['version'] not in ['0.1','0.2'] + [f'1.{i}' for i in range(16)]:
+        if manifest['version'] not in ['0.1','0.2'] + [f'1.{i}' for i in range(17)]:
             raise ValueError('Unsupported version')
         if names-{'manifest.json'} != set(manifest['files']):
             raise ValueError('Incomplete manifest')
@@ -401,6 +460,8 @@ def read(source):
                 raise ValueError('Invalid fingerprint')
     events = [json.loads(s) for s in data.pop('audit-trail.jsonl').splitlines()]
     minor = int(manifest['version'][2:]) if manifest['version'].startswith('1.') else -1
+    if minor<16 and has_claims(events):
+        raise ValueError('Claims require format 1.16')
     if minor<15 and any(e['payload']['kind']=='laws' for e in events):
         raise ValueError('Laws require format 1.15')
     if minor<14 and has_representations(events):
@@ -479,6 +540,8 @@ def write(destination, events, blobs):
         version = '1.14'
     if any(e['payload']['kind']=='laws' for e in events):
         version = '1.15'
+    if has_claims(events):
+        version = '1.16'
     manifest = {'version':version, 'engagement':engagement,
                 'files':{k:sha256(v).hexdigest() for k,v in data.items()}}
     data['manifest.json'] = encode(manifest)
@@ -500,7 +563,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?')
     parser.add_argument('--write', type=Path, help='write a new archive, or an example without a source')
-    parser.add_argument('--version', action='version', version='OpenAudit format 1.15')
+    parser.add_argument('--version', action='version', version='OpenAudit format 1.16')
     options = parser.parse_args()
     if not (options.source or options.write):
         parser.error('Provide a snapshot or --write FILE')

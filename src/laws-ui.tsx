@@ -2,8 +2,8 @@ import { useMemo, useRef, useState } from "react";
 import { Scale, Search, CalendarClock, Plus } from "lucide-react";
 import { current, event, uuid, type Event } from "./core";
 import { readiness } from "./audit";
-import { Sign, type Props } from "./engagement";
-import { identity } from "./quality";
+import { AssessmentDesk, Choice, type Desk } from "./assessment-ui";
+
 import { save } from "./store";
 import {
   categories,
@@ -26,11 +26,6 @@ import {
   type Obligation,
 } from "./laws";
 
-type Desk = Props & {
-  canPrepare: boolean;
-  canReview: boolean;
-  open: (v: "Representations" | "Workpapers" | "Reporting") => void;
-};
 type Draft = { base: Laws; parents: string[] };
 const tabs = [
   "Framework",
@@ -170,34 +165,6 @@ function Details({ p, events }: { p: Laws; events: Event[] }) {
         {notes("resolution")}
       </section>
     </>
-  );
-}
-function Choice<T extends string>({
-  name,
-  label,
-  values,
-  value,
-  onChange,
-}: {
-  name: string;
-  label: string;
-  values: readonly T[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <label>
-      {label}
-      <select
-        name={name}
-        value={value}
-        onChange={(e) => onChange(e.target.value as T)}
-      >
-        {values.map((s) => (
-          <option key={s}>{s}</option>
-        ))}
-      </select>
-    </label>
   );
 }
 function Investigation({
@@ -702,141 +669,18 @@ function Editor({
   );
 }
 export function LawsDesk(desk: Desk) {
-  const { events, actor, open, canPrepare, canReview } = desk;
-  const { laws, closing, reporting } = readiness(events);
-  const { versions, status } = laws;
-  const [draft, edit] = useState<Draft>(),
-    [expanded, expand] = useState(false);
-  const top = useRef<HTMLDivElement>(null);
-  const history = events.filter(
-    (v) => v.payload.kind === "laws" && !versions.includes(v),
-  );
-  function start(base: Laws) {
-    edit({ base, parents: versions.map((v) => v.id) });
-    top.current?.scrollIntoView();
-  }
-  function prepare() {
-    const p = initialLaws(),
-      report =
-        reporting.group.length === 1 ? reporting.group[0].payload : undefined,
-      c = closing.status === "Reviewed" ? closing.group[0].payload : undefined;
-    if (report?.kind === "report") {
-      p.periodEnd = report.periodEnd;
-      p.reportDate = report.reportDate;
-    }
-    if (c?.kind === "closing") {
-      p.periodEnd = c.periodEnd;
-      p.reportDate = c.report;
-    }
-
-    start(p);
-  }
   return (
-    <div className="quality laws" ref={top}>
-      <div className="heading">
-        <h2>Laws and regulations</h2>
-        <b className="riskStatus">{draft ? "Editing" : status}</b>
-      </div>
-      {draft ? (
-        <Editor
-          desk={desk}
-          {...draft}
-          stop={() => {
-            edit(undefined);
-            top.current?.scrollIntoView();
-          }}
-        />
-      ) : (
-        <>
-          {!versions.length && (
-            <section className="group">
-              <h3>Consideration of laws and regulations · ASA 250</h3>
-              <p>
-                Map relevant obligations, investigate possible non-compliance
-                and evaluate reporting duties. Saving an assessment requires
-                independent review before completion. Do not enter privileged
-                material or restricted communications. Internal notes are shared
-                with the audit team and included in exports.
-              </p>
-              <div className="qActions">
-                {canPrepare && (
-                  <button className="primary" onClick={prepare}>
-                    Start assessment
-                  </button>
-                )}
-                {(["Workpapers", "Representations", "Reporting"] as const).map(
-                  (v) => (
-                    <button key={v} onClick={() => open(v)}>
-                      {v}
-                    </button>
-                  ),
-                )}
-              </div>
-            </section>
-          )}
-          {status === "Conflict" && (
-            <p>
-              Compare both versions, choose a starting point and explain how the
-              obligations and evidence were reconciled.
-            </p>
-          )}
-          {["Reassess", "Pending source review"].includes(status) && (
-            <p>
-              Revisit the supporting workpaper and any linked letter. Select a
-              current reviewed revision.
-            </p>
-          )}
-          {versions.map(
-            (e) =>
-              e.payload.kind === "laws" && (
-                <article key={e.id}>
-                  <div className="heading">
-                    <h3>
-                      {e.by} · {new Date(e.at).toLocaleString()}
-                    </h3>
-                    {canPrepare && (
-                      <button
-                        onClick={() => {
-                          if (e.payload.kind === "laws") start(e.payload);
-                        }}
-                      >
-                        {versions.length > 1
-                          ? "Use this version"
-                          : "Revise assessment"}
-                      </button>
-                    )}
-                  </div>
-                  <Details p={e.payload} events={events} />
-                  {(status === "Reviewed" ||
-                    (status === "Awaiting review" && canReview)) &&
-                    (status === "Reviewed" ||
-                    identity(e.by) !== identity(actor) ? (
-                      <Sign {...desk} e={e} />
-                    ) : (
-                      <p>Another auditor must review this revision.</p>
-                    ))}
-                </article>
-              ),
-          )}
-          {history.length > 0 && (
-            <details onToggle={(e) => expand(e.currentTarget.open)}>
-              <summary>Previous revisions · {history.length}</summary>
-              {expanded &&
-                history.map(
-                  (e) =>
-                    e.payload.kind === "laws" && (
-                      <details key={e.id}>
-                        <summary>
-                          {e.by} · {e.at}
-                        </summary>
-                        <Details p={e.payload} events={events} />
-                      </details>
-                    ),
-                )}
-            </details>
-          )}
-        </>
-      )}
-    </div>
+    <AssessmentDesk
+      desk={desk}
+      kind="laws"
+      title="Laws and regulations"
+      standard="ASA 250"
+      startLabel="Start assessment"
+      reviseLabel="Revise assessment"
+      description="Map relevant obligations, investigate possible non-compliance and evaluate reporting duties."
+      initial={initialLaws}
+      Editor={Editor}
+      Details={Details}
+    />
   );
 }
