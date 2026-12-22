@@ -17,6 +17,9 @@ export AUDIT_POSTGRES="postgres://integration:$password@127.0.0.1:$port/postgres
 export OPENAUDIT_EPHEMERAL_DATABASE=1
 # The two profiles must never share a store. Clone the empty schema before testing.
 docker exec "$container" createdb -U postgres -T postgres hardened
+docker exec "$container" createdb -U postgres -T postgres rehearsal
+OPENAUDIT_RECOVERY_CONTAINER="$container" node --test test/recovery.test.ts
+AUDIT_POSTGRES="${AUDIT_POSTGRES%/*}/restored" node test/isolation.mjs
 OPENAUDIT_HARDENED_TEST_POSTGRES="${AUDIT_POSTGRES%/*}/hardened" node --test test/hardening.test.ts
 node --test test/sync.test.ts test/firm.test.ts test/filing.test.ts test/group.test.ts test/related.test.ts test/representations.test.ts test/laws.test.ts test/claims.test.ts test/governance.test.ts test/procedures.test.ts
 node test/isolation.mjs

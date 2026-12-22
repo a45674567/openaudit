@@ -371,6 +371,10 @@ export async function sync(eng: string, c: Connection, command?: Event) {
     if (r.status === 428) throw Error(vaultMessage);
     if (r.status === 409) {
       const problem = await r.json();
+      if (problem.historyMismatch)
+        throw Error(
+          "Server history differs from this device. Local edits retained. Stop syncing and contact your recovery administrator.",
+        );
       if (problem.frozen) return { frozen: true };
       if (problem.stale || command)
         throw Error(
@@ -395,7 +399,26 @@ export async function sync(eng: string, c: Connection, command?: Event) {
     }
     return await r.json();
   };
-  const transfer = (body: object) => post("transfer", body);
+  const cursorKey = "cursor:" + url.origin + ":" + eng;
+  // A 0.25 cursor is a number. Upgrade it to an atomic pair after the
+  // first successful round trip. Never discard local work on a mismatch.
+  const stored = JSON.parse(localStorage.getItem(cursorKey) ?? "0");
+  let position: { cursor: number; last?: string | null } =
+    typeof stored === "number"
+      ? { cursor: stored }
+      : { cursor: stored?.cursor, last: stored?.last };
+  if (
+    !Number.isSafeInteger(position?.cursor) ||
+    position.cursor < 0 ||
+    (typeof stored !== "number" &&
+      (position.cursor
+        ? typeof position.last !== "string"
+        : position.last !== null))
+  )
+    throw Error(
+      "Invalid local sync position. Preserve this device for recovery.",
+    );
+  const transfer = (body: object) => post("transfer", { ...body, ...position });
   const request = async (body: object) => {
     return (await post("sync", { ...body, chunked: true })) as {
       frozen?: boolean;
@@ -404,6 +427,7 @@ export async function sync(eng: string, c: Connection, command?: Event) {
       actors?: Record<string, string>;
       events: Event[];
       cursor: number;
+      last: string | null;
       more: boolean;
     };
   };
@@ -461,7 +485,6 @@ export async function sync(eng: string, c: Connection, command?: Event) {
               ? 1
               : 0;
   queue.sort((a, b) => order(a) - order(b) || a.at.localeCompare(b.at));
-  const cursorKey = "cursor:" + url.origin + ":" + eng;
   let more = true;
   while (queue.length || more) {
     // Keep related reviews after their authored revisions. Leave large blobs in individual requests.
@@ -480,7 +503,7 @@ export async function sync(eng: string, c: Connection, command?: Event) {
     }
     const sent = queue.splice(0, count),
       res = await request({
-        cursor: Number(localStorage.getItem(cursorKey)),
+        ...position,
         events: await Promise.all(sent.map((e) => stage(e, transfer))),
       });
     if (res.frozen) {
@@ -498,6 +521,16 @@ export async function sync(eng: string, c: Connection, command?: Event) {
       !Number.isFinite(res.grant.seconds)
     )
       throw Error("Update your server and reconnect.");
+    if (
+      !Number.isSafeInteger(res.cursor) ||
+      res.cursor < position.cursor ||
+      (res.cursor ? typeof res.last !== "string" : res.last !== null) ||
+      (incoming.length
+        ? res.last !== incoming.at(-1)!.id || res.cursor === position.cursor
+        : res.cursor !== position.cursor ||
+          (position.last !== undefined && res.last !== position.last))
+    )
+      throw Error("Check the server version and sync history before retrying.");
     const consumed: string[] = [];
     for (const e of incoming)
       if (res.blobs?.[e.id])
@@ -539,7 +572,8 @@ export async function sync(eng: string, c: Connection, command?: Event) {
         }
       },
     );
-    localStorage.setItem(cursorKey, String(res.cursor));
+    position = { cursor: res.cursor, last: res.last };
+    localStorage.setItem(cursorKey, JSON.stringify(position));
     more = res.more;
   }
 }

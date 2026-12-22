@@ -38,3 +38,7 @@ npm start
 2. Restore database backups on an isolated host with the original profile and key. Test a large transfer, revocation, expiry, late offline edits and reconciliation after recovery. Validate exported files independently. Protect plaintext Excel and audit exports. Keep tested backup copies outside the server.
 3. Commission an independent assessment of identity lifecycle, token storage, dependencies, untrusted document isolation, retention and tamper resistance. Verify key recovery, incident response, role changes and device management. Remote revocation cannot erase cached or exported records. The built-in vault leaves metadata and possible historical device remnants.
 4. Have a qualified Australian auditor evaluate the methodology and retained evidence against the applicable standards. Obtain independent security review, platform signing, deployment approval and a recovery drill before considering live records.
+
+## Recovery in 0.26
+
+Use a separate backup key, retain the original database key and mode, and follow the [recovery drill](RECOVERY.md). Start an isolated restored store with `--require-existing`. A stale device must retain local changes for reconciliation. [Verify downloads](SIGNING.md) before installing the desktop applications.

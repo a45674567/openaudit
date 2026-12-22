@@ -1,6 +1,6 @@
 # OpenAudit pilot roadmap
 
-Version 0.25 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.26 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## What to try
 
@@ -30,6 +30,10 @@ The three desktop packages use the same workspace. The macOS app has a SwiftUI s
 
 Additional workflows cover laws and regulations, governance and control deficiencies, litigation, related parties, subsequent events, written representations, group audits, key audit matters and other information. Review the [workflow notes](README.md#engagement-workflow) and the [applicable AUASB pronouncements](https://standards.auasb.gov.au/) for each engagement. Starting a register is a user decision. A missing optional register does not establish that the relevant work was unnecessary.
 
+## Production readiness work in 0.26
+
+The [recovery drill](deployment/RECOVERY.md) exercises authenticated server backups, isolated restores, role boundaries and stale sync positions on SQLite and PostgreSQL. Identity tests cover OIDC claims and signature checks using test keys. Desktop release staging [signs each package](deployment/SIGNING.md) using GitHub OIDC and Sigstore. Package checks cover the macOS resource seal and launch, Windows NSIS installation and launch, and the Linux workbench window.
+
 ## Production readiness work in 0.25
 
 The [hardened profile](deployment/HARDENING.md) adds configuration checks, mandatory encrypted server storage, author checks and shorter offline access. The [standards validation matrix](STANDARDS.md) describes selected AUASB criteria and the corresponding automated and manual checks. The archive reader verifies stored ZIP structure before processing the manifest.
@@ -38,7 +42,7 @@ The [hardened profile](deployment/HARDENING.md) adds configuration checks, manda
 
 - Obtain independent auditor review of methodology, sample design, precision, rounding, reporting language and applicable standard versions. Test against external reference cases.
 - Independently assess access controls, device and browser storage, offline revocation, untrusted file handling, identity, immutable retention and disaster recovery. Test restoration across versions. Plaintext exports must be protected.
-- Verify dependency maintenance, licences and redistribution rights, including OCR data and any chosen model. Inspect build notices and software bills of materials. Sign and test installers on each supported operating system.
+- Verify dependency maintenance, licences and redistribution rights, including OCR data and any chosen model. Inspect build notices and software bills of materials. Complete Developer ID signing and notarisation, Windows Authenticode and clean-device installation tests under firm policy.
 - Validate extraction on representative local layouts. Treat matches and repeated entries as leads for investigation. Local model tests use simulated responses. Verify all citations and conclusions against the underlying source.
 
 The commercial comparison supplied design references. The pilot uses a standalone workbench, exported spreadsheets, rule-based analytics and optional local research. It does not implement every commercial integration or offer validated feature parity.

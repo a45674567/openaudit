@@ -45,6 +45,8 @@ def collect(artifacts, sha, version, downloads, output):
                 documents = ["LICENSE", "README.md", "ROADMAP.md"]
                 if "STANDARDS.md" in z.namelist():
                     documents.extend(["STANDARDS.md", "deployment/HARDENING.md", "deployment/README.md"])
+                if "deployment/RECOVERY.md" in z.namelist():
+                    documents.extend(["deployment/RECOVERY.md", "deployment/SIGNING.md"])
                 for doc in documents:
                     data = z.read(doc).replace(b"\r\n", b"\n")
                     if doc not in shared:
@@ -58,6 +60,22 @@ def collect(artifacts, sha, version, downloads, output):
     return files + [checksums]
 
 
+def sign(files, repo):
+    """Sign the exact bytes being distributed. Do not execute build artifacts."""
+    identity = f"https://github.com/{repo}/.github/workflows/stage-desktop.yml@refs/heads/main"
+    bundles = []
+    env = {k: v for k, v in os.environ.items() if k != "GH_TOKEN"}
+    for path in files:
+        bundle = path.with_name(path.name + ".sigstore.json")
+        subprocess.run(["cosign", "sign-blob", "--yes", "--bundle", bundle, path], check=True, env=env)
+        subprocess.run(["cosign", "verify-blob", "--bundle", bundle,
+                        "--certificate-identity", identity,
+                        "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com",
+                        path], check=True, env=env)
+        bundles.append(bundle)
+    return bundles
+
+
 def stage():
     build, draft = os.environ["BUILD_ID"], os.environ["DRAFT_ID"]
     require(build.isdecimal() and draft.isdecimal(), "Expected numeric IDs")
@@ -69,6 +87,7 @@ def stage():
     run = json.loads(api(f"actions/runs/{build}"))
     release = json.loads(api(f"releases/{draft}"))
     sha = run["head_sha"]
+    require(os.environ["GITHUB_SHA"] == sha, "Signing workflow must use the built commit")
     require(run["conclusion"] == "success" and run["path"] == ".github/workflows/build.yml"
             and run["event"] == "push" and run["head_branch"] == "main"
             and run["head_repository"]["full_name"] == repo, "Expected a successful main build")
@@ -88,6 +107,7 @@ def stage():
             return path
 
         files = collect(artifacts, sha, number, download, root)
+        files.extend(sign(files, repo))
         subprocess.run(["gh", "release", "upload", release["tag_name"], *files, "--repo", repo], check=True)
         result = json.loads(api(f"releases/{draft}"))
         require(result["draft"] and {a["name"]: a["digest"] for a in result["assets"]} ==

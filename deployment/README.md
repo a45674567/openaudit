@@ -27,7 +27,7 @@ Set AUDIT_DATA_KEY before starting the first instance. Use the same key across r
 
 The API checks the authenticated user's engagement list and role before opening an engagement transaction. A transaction-scoped context sets the actor, role and engagement, and an advisory lock serialises changes to preserve cursor order. Policies isolate engagements. Client accounts only see requests addressed to them. The application login is trusted to set those variables, so keep its credentials on the server. Role enforcement on individual actions still depends on the API.
 
-Use encrypted backups with your database administrator's normal PostgreSQL recovery procedures. Verify recovery in an isolated environment with the same AUDIT_DATA_KEY and matching server build. Use a backup role that can see all required rows. The restricted app login cannot make a complete backup. Do not switch live clients to a new database without reconciling changes and reinitialising client state. Neither database is automatically migrated into the other. Portable snapshots exclude sync credentials, server cursors and the client request queue.
+Follow the [backup and recovery drill](RECOVERY.md) alongside your database administrator’s PostgreSQL recovery procedures. Verify recovery in an isolated environment with the same AUDIT_DATA_KEY and matching server build. Use a backup role that can see all required rows. The restricted app login cannot make a complete backup. Do not switch live clients to a new database without reconciling changes and reinitialising client state. Neither database is automatically migrated into the other. Portable snapshots exclude sync credentials, server cursors and the client request queue.
 
 ## Test
 

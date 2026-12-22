@@ -13,3 +13,12 @@ gen/
 __pycache__/
 src-tauri/icons/android/
 src-tauri/icons/ios/
+
+*.oabackup
+*.dump
+.oa-recovery-*
+*.p12
+*.pfx
+*.p8
+*.key
+*.pem

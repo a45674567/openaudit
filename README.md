@@ -1,8 +1,14 @@
-# OpenAudit 0.25.0 · Evidence Workbench
+# OpenAudit 0.26.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## New in 0.26
+
+- [Encrypted server backups and recovery drills](deployment/RECOVERY.md) cover online SQLite snapshots and completed PostgreSQL custom dumps. Use a separate backup key and rehearse recovery to an isolated target.
+- A recovering server can require existing storage. Devices check their last acknowledged event ID before sending more work. Preserve any device that reports a history mismatch.
+- [Verify release signatures](deployment/SIGNING.md) with Cosign before opening downloads. macOS now seals the entire app bundle. Apple notarisation and Windows Authenticode are still outstanding.
 
 ## New in 0.25
 
@@ -11,6 +17,8 @@ See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, 
 The optional [hardened server profile](deployment/HARDENING.md) checks the uploaded author against the authenticated account, requires server encryption, limits offline grants to 24 hours and requires an unlocked vault signal from staff clients. Use a fresh dedicated database. Run `node server.mjs --check-config` before startup.
 
 ## Run
+
+**Upgrading from 0.25** — Back up the server and preserve each replica. Update the server first, then all devices. Close older tabs. Sync each replica against the intact server to upgrade numeric positions to event checkpoints. Avoid mixed versions. The portable format stays at 1.20 and the documentation criteria stay at 0.25.0.
 
 **Upgrading from 0.24** — Back up all devices and the server. Update the server and clients together and close older tabs. Existing databases stay in evaluation mode. Review account names and credentials for ambiguous identities before restarting. The portable format remains 1.20. The updated reader checks ZIP structure and names before loading file contents.
 
@@ -36,7 +44,7 @@ The optional [hardened server profile](deployment/HARDENING.md) checks the uploa
 
 **Upgrading from 0.13** — Back up devices and the server. Apply the [PostgreSQL migration](deployment/README.md) before starting the new server. SQLite creates its firm table on startup. Upgrade clients and reopen older tabs.
 
-Download unsigned builds from [GitHub Releases](https://github.com/a45674567/openaudit/releases). For per-commit desktop packages, open the latest successful [Test and build workflow](https://github.com/a45674567/openaudit/actions/workflows/build.yml) for version 0.25.0 or later. Download the artifact for your system while available. These are unsigned development builds. Follow your organisation’s software installation policy.
+Download packages and matching Sigstore bundles from [GitHub Releases](https://github.com/a45674567/openaudit/releases). [Verify them](deployment/SIGNING.md) before opening. Follow your organisation’s policy for prereleases without OS publisher trust. Development builds from Actions do not include these distribution signatures.
 
 For a web workspace install Node.js 24 and use a recent Chromium-based browser.
 
@@ -48,7 +56,7 @@ npm start
 
 Open http://127.0.0.1:4173. The first launch generates an example ledger and PDFs. Open Local workspace and wait for “App ready for offline use” before disconnecting. The browser keeps the engagement in IndexedDB on this origin. Clearing site data or losing the device can destroy it. Export backups before upgrades. Use the production build for offline use and local OCR. The Vite development server lacks bundled models.
 
-For desktop builds install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for Windows, macOS or Linux and run `npm run tauri -- build`. Installers are unsigned. Desktop builds use the local WebView's IndexedDB. The browser is the tested reference environment.
+For desktop builds install the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for Windows, macOS or Linux and run `npm run tauri -- build`. Local builds have no distribution signature. Desktop builds use the local WebView's IndexedDB. The browser is the tested reference environment.
 
 ## Desktop interfaces
 
@@ -411,7 +419,7 @@ The active engagement polls every five seconds. Changes queue locally while disc
 
 ## Offline access for firm deployments
 
-Update the server before connecting version 0.25 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
+Update the server before connecting version 0.26 clients. Once connected, the server assigns a role and a renewable access period, defaulting to seven days. Configure AUDIT_OFFLINE_HOURS with a positive number of hours up to 8760. An explicit server access denial or expiry hides the engagement and blocks writes and exports through the app. Reconnect with the original account to upload pending changes. Disconnected and expired copies retain unsynced changes. Standalone workspaces have no expiry. This is application-level enforcement based on the device clock, not remote erasure or cryptographic revocation. Use managed devices with encrypted storage.
 
 ## Client requests and access controls
 

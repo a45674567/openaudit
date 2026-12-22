@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
+import { request } from "node:http";
 import { once } from "node:events";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -155,8 +156,39 @@ test(
   async () => {
     const { f } = await filingFixture(),
       eng = f.eng;
-    const { send, url, stop } = await start(eng, ":memory:");
+    const { send, url, stop, config } = await start(eng, ":memory:");
     try {
+      const auth = "Bearer " + JSON.parse(config.AUDIT_USERS)[0].token;
+      const raw = (headers: Record<string, string | string[]>, data: Buffer) =>
+        new Promise((done, fail) => {
+          const req = request(
+            url + "/api/sync",
+            {
+              method: "POST",
+              headers: {
+                Authorization: auth,
+                "X-OpenAudit-Vault": "unlocked",
+                ...headers,
+              },
+            },
+            (res) => {
+              res.resume();
+              done(res.statusCode);
+            },
+          );
+          req.on("error", fail);
+          req.end(data);
+        });
+      const valid = Buffer.from(JSON.stringify({ eng, cursor: 0, events: [] }));
+      assert.equal(await raw({ Authorization: [auth, auth] }, valid), 403);
+      assert.equal(await raw({ "Content-Encoding": "gzip" }, valid), 415);
+      const invalid = Buffer.concat([
+        valid.subarray(0, -1),
+        Buffer.from(',"more":"'),
+        Buffer.from([255]),
+        Buffer.from('"}'),
+      ]);
+      assert.equal(await raw({}, invalid), 400);
       const preflight = await fetch(url + "/api/sync", {
         method: "OPTIONS",
         headers: { Origin: origin },

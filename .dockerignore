@@ -12,3 +12,12 @@ target/
 gen/
 __pycache__/
 .git
+
+*.oabackup
+*.dump
+.oa-recovery-*
+*.p12
+*.pfx
+*.p8
+*.key
+*.pem

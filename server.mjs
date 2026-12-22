@@ -35,12 +35,12 @@ import { createHash } from "node:crypto";
 import { eventSchema, versioned } from "./src/core.ts";
 if (process.argv.includes("--help")) {
   console.log(
-    "Usage: node server.mjs [--help] [--version] [--check-config]\nServe OpenAudit. Configure HOST, PORT, AUDIT_DB, AUDIT_USERS and AUDIT_ORIGINS in the environment.",
+    "Usage: node server.mjs [--help] [--version] [--check-config] [--require-existing]\nServe OpenAudit. Configure HOST, PORT, AUDIT_DB, AUDIT_USERS and AUDIT_ORIGINS in the environment.",
   );
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.25.0");
+  console.log("OpenAudit 0.26.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./access.mjs";
@@ -60,7 +60,34 @@ if (process.argv.includes("--check-config")) {
   );
   process.exit();
 }
+const recovering = process.argv.includes("--require-existing");
+if (
+  recovering &&
+  !process.env.AUDIT_POSTGRES &&
+  !statSync(process.env.AUDIT_DB || "audit.sqlite", {
+    throwIfNoEntry: false,
+  })?.isFile()
+)
+  throw Error("Recovery requires an existing SQLite file");
 const db = await openDatabase();
+if (recovering) {
+  // Refuse to initialise missing tables or a new key marker after a restore.
+  for (const table of [
+    "settings",
+    "changes",
+    "requests",
+    "drafts",
+    "transfer_parts",
+    "firm_records",
+  ])
+    await db.prepare("SELECT 1 FROM " + table + " LIMIT 0").get();
+  if (
+    !(await db
+      .prepare("SELECT value FROM settings WHERE name='protection'")
+      .get())
+  )
+    throw Error("Missing protection marker in recovered store");
+}
 db.exec(
   "PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS changes(seq INTEGER PRIMARY KEY,eng TEXT,id TEXT UNIQUE,actor TEXT,event TEXT);CREATE INDEX IF NOT EXISTS room ON changes(eng,seq)",
 );
@@ -83,6 +110,7 @@ const put = db.prepare(
 const merge = draftIndex(db, get, (e) =>
   put.run(e.eng, e.id, e.by, encrypt(JSON.stringify(e), e.eng + e.id + e.by)),
 );
+const checkpoint = db.prepare("SELECT id FROM changes WHERE eng=? AND seq=?");
 const changes = db.prepare(
   "SELECT seq,id,actor,event FROM changes WHERE eng=? AND seq>? ORDER BY seq LIMIT 256",
 );
@@ -158,6 +186,8 @@ createServer(async (req, res) => {
       res.setHeader("Access-Control-Allow-Methods", "POST");
     }
     if (req.method === "OPTIONS") return reply(204);
+    if (req.headersDistinct.authorization?.length !== 1)
+      return reply(403, { denied: true });
     const user = await authorize(req.headers.authorization);
     if (!user || req.method !== "POST") return reply(403, { denied: true });
     if (req.url === "/api/profile")
@@ -177,13 +207,21 @@ createServer(async (req, res) => {
       req.headers["x-openaudit-vault"] !== "unlocked"
     )
       return reply(428, { vaultRequired: true });
+    if (
+      req.headers["content-encoding"] &&
+      req.headers["content-encoding"] !== "identity"
+    )
+      return reply(415);
+    if (Number(req.headers["content-length"]) > 30000000) return reply(413);
     let size = 0,
       parts = [];
     for await (const chunk of req) {
       if ((size += chunk.length) > 30000000) return reply(413);
       parts.push(chunk);
     }
-    const body = JSON.parse(Buffer.concat(parts));
+    const body = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(parts)),
+    );
     if (req.url === "/api/firm") {
       const result = await firmSync(user, body);
       return reply(result.status, result.data);
@@ -358,6 +396,21 @@ async function validateFilingCommand(e) {
 async function dispatch(url, user, body) {
   const reply = (status, data = {}) => ({ status, data });
   if (url === "/api/requests") return portal(user, body, reply);
+  // Check before staging any file or inserting events. An old snapshot may
+  // have advanced again and reused the same sequence for a different event.
+  let last = null;
+  if (
+    body.cursor !== undefined &&
+    (!Number.isSafeInteger(body.cursor) || body.cursor < 0)
+  )
+    return reply(400);
+  if (body.cursor) {
+    const saved = await checkpoint.get(body.eng, body.cursor);
+    if (!saved) return reply(409, { historyMismatch: true });
+    last = saved.id;
+  }
+  if (body.last !== undefined && body.last !== last)
+    return reply(409, { historyMismatch: true });
   if (url === "/api/transfer") return files.handle(user, body, reply);
   const { eng, cursor, events } = body;
 
@@ -543,6 +596,7 @@ async function dispatch(url, user, body) {
     out.push(change);
     actors[row.id] = row.actor;
     next = row.seq;
+    last = row.id;
     n += row.event.length;
     if (n > 2000000) break;
   }
@@ -556,6 +610,7 @@ async function dispatch(url, user, body) {
     },
     actors,
     cursor: next,
+    last,
     more: out.length === 256 || n > 2000000,
   });
 }
