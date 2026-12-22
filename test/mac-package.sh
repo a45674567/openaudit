@@ -13,10 +13,10 @@ codesign --verify --strict --deep --verbose=2 "$app"
 codesign -dv --verbose=4 "$app"
 exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
 test -x "$app/Contents/MacOS/$exe"
-lipo -verify_arch arm64 "$app/Contents/MacOS/$exe"
+lipo -archs "$app/Contents/MacOS/$exe" | grep -w arm64
 open -n "$app"
 sleep 8
-pid=$(pgrep -x "$exe" | head -n1)
+pid=$(pgrep -f "/$(basename "$check")/OpenAudit.app/Contents/MacOS/$exe" | head -n1)
 test -n "$pid"
 kill -0 "$pid"
 kill "$pid"
