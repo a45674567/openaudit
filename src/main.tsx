@@ -97,6 +97,7 @@ import {
   save,
   seed,
   sync,
+  RecoveryError,
   type Connection,
 } from "./store";
 import {
@@ -323,6 +324,12 @@ function App({ win }: { win?: WindowsUI }) {
         await sync(eng, c!);
         if (live) U("Synced");
       } catch (e) {
+        if (live && e instanceof RecoveryError) {
+          sessionStorage.removeItem("sync" + eng);
+          U("Check recovery");
+          E(e.message);
+          return;
+        }
         if (live)
           U(String(e).includes("403") ? "Access denied" : "Sync paused");
       }

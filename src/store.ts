@@ -333,6 +333,8 @@ export type Connection = {
   role?: string;
   name?: string;
 };
+export class RecoveryError extends Error {}
+
 export async function sync(eng: string, c: Connection, command?: Event) {
   const url = new URL(c.url || location.origin);
   if (
@@ -372,8 +374,8 @@ export async function sync(eng: string, c: Connection, command?: Event) {
     if (r.status === 409) {
       const problem = await r.json();
       if (problem.historyMismatch)
-        throw Error(
-          "Server history differs from this device. Local edits retained. Stop syncing and contact your recovery administrator.",
+        throw new RecoveryError(
+          "Server history differs from this device. Sync stopped. Local edits retained. Contact your recovery administrator.",
         );
       if (problem.frozen) return { frozen: true };
       if (problem.stale || command)
@@ -415,7 +417,7 @@ export async function sync(eng: string, c: Connection, command?: Event) {
         ? typeof position.last !== "string"
         : position.last !== null))
   )
-    throw Error(
+    throw new RecoveryError(
       "Invalid local sync position. Preserve this device for recovery.",
     );
   const transfer = (body: object) => post("transfer", { ...body, ...position });
