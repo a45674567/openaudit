@@ -46,7 +46,7 @@ with sync_playwright() as pw:
     for record in records:
         p.locator('.doc').filter(has_text=record['name']).wait_for(state='attached')
     p.get_by_text('Export',exact=True).click()
-    with p.expect_download() as dl:p.get_by_text('Portable 2.0 preview',exact=True).click()
+    with p.expect_download() as dl:p.get_by_text('Verified portable 2.0',exact=True).click()
     with ZipFile(dl.value.path()) as z:
         events = (json.loads(line)['payload'] for line in z.read('audit-trail.jsonl').splitlines())
         docs = {v['value']['name']: v['value'] for v in events if v['kind']=='doc'}

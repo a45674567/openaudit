@@ -41,12 +41,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - if: runner.os == 'Linux'
-        run: python3 test/interop.py
-      - if: runner.os == 'Linux'
         name: Read an independent synthetic snapshot in Rust
         run: |
           python3 specifications/portable.py --v2 --write "$RUNNER_TEMP/rust.audit"
           cargo run --locked --manifest-path specifications/rust/Cargo.toml -- "$RUNNER_TEMP/rust.audit"
+          reader=specifications/rust/target/debug/openaudit-reader
+          python3 test/interop.py --rust-reader "$reader"
+          python3 test/portable_readers.py "$reader"
       - if: runner.os != 'Windows' || !inputs.publisher
         run: npm run tauri -- build --bundles ${{ matrix.bundle }}
       - name: Sign executable and installer and verify publisher
@@ -152,6 +153,7 @@ jobs:
           docker compose cp workbench:/app/dist ./dist
           python test/portal.py
           python test/intake.py
+          python test/portable_ui.py
           python test/transfers.py
           python test/hardened.py
           python test/recovery.py

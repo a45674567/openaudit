@@ -135,7 +135,7 @@ test("legacy manifests preserve original identity and extensions on re-export", 
   for (const version of [
     "0.1",
     "0.2",
-    ...Array.from({ length: 21 }, (_, i) => "1." + i),
+    ...Array.from({ length: 22 }, (_, i) => "1." + i),
   ]) {
     const zip = await JSZip.loadAsync(raw);
     const m = JSON.parse(await zip.file("manifest.json")!.async("string"));
@@ -157,4 +157,47 @@ test("legacy manifests preserve original identity and extensions on re-export", 
       "1.0",
     );
   }
+});
+
+import { inspectArchive, verifyCopy } from "../src/archive.ts";
+test("verified 2.0 copies preserve extension metadata and reject lossy fields", async () => {
+  const eng = uuid();
+  const source = event(
+    eng,
+    { kind: "eng", name: "Synthetic inventory", period: "2027" },
+    eng,
+    [],
+    "Alex",
+  );
+  source.extensions = {
+    "org.example.pilot": { quantity: 20, labels: ["Count"], reviewed: false },
+  };
+  const before = structuredClone(source);
+  const data = await verifyCopy([source]);
+  const { events, version } = await inspectArchive(
+    new File([data], "copy.audit"),
+    true,
+  );
+  assert.equal(version, "2.0");
+  assert.deepEqual(events, [before]);
+  assert.deepEqual(source, before);
+  const unknown = {
+    ...source,
+    unexpected: "Field that a schema parser might discard",
+  };
+  const raw = await snapshot([unknown]);
+  await assert.rejects(
+    inspectArchive(new File([raw], "unknown.audit"), true),
+    /would change/,
+  );
+  await assert.rejects(verifyCopy([unknown]), /would change/);
+  await assert.rejects(
+    verifyCopy([
+      {
+        ...source,
+        extensions: { "org.example.amount": Number.MAX_SAFE_INTEGER + 1 },
+      },
+    ]),
+    /would change/,
+  );
 });

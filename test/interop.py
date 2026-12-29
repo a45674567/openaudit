@@ -1,5 +1,6 @@
 """Check Python → Node → Python compatibility and migration of a legacy file."""
 from hashlib import sha256
+import argparse
 import json
 from pathlib import Path
 from subprocess import run
@@ -10,6 +11,11 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'specifications'))
 from portable import read, write, example
+from migrate import migrate as migrate_verified
+
+options = argparse.ArgumentParser()
+options.add_argument("--rust-reader", type=Path)
+reader = options.parse_args().rust_reader
 
 
 def migrate(source, output):
@@ -88,12 +94,31 @@ with TemporaryDirectory() as directory:
             for name,value in files.items(): z.writestr(name,value)
             z.writestr('manifest.json',json.dumps(dict(manifest,version=version,files={k:sha256(v).hexdigest() for k,v in files.items()})))
         assert read(legacy)==(events,blobs)
-        run(['node','--input-type=module','-e',"""
-          import {snapshot,restore} from './src/archive.ts';
-          import {readFileSync,writeFileSync} from 'node:fs';
-          const data=await restore(new File([readFileSync(process.argv[1])],"test.audit"));
-          writeFileSync(process.argv[2],await snapshot(data,true))
-        """,str(legacy),str(output)],check=True)
-        assert read(output)==(events,blobs),version
-    print("24 historical envelope migrations verified with independent Python reader")
-    print('2.0 preview and exact recovery passed')
+        converted = Path(directory) / (version+".audit")
+        previous = legacy.read_bytes()
+        report = migrate_verified(legacy, converted, reader)
+        assert report["version"] == version and report["parents"] == 1
+        assert report["events"] == len(events) and report["attachments"] == len(blobs)
+        assert read(converted) == (events,blobs), version
+        assert legacy.read_bytes() == previous
+        assert report["source_sha256"] == sha256(previous).hexdigest()
+        assert report["output_sha256"] == sha256(converted.read_bytes()).hexdigest()
+    print("24 historical envelope migrations verified with", ", ".join(report["readers"]))
+    for existing in (legacy, converted):
+        previous = existing.read_bytes()
+        try:
+            migrate_verified(legacy, existing, reader)
+        except FileExistsError:
+            pass
+        else:
+            raise AssertionError("Existing file overwritten")
+        assert existing.read_bytes() == previous
+    missing = Path(directory)/"withheld.audit"
+    try:
+        migrate_verified(legacy, missing, Path(directory)/"missing-reader")
+    except FileNotFoundError:
+        pass
+    else:
+        raise AssertionError("Unavailable reader ignored")
+    assert not missing.exists()
+    print("Non-overwrite, verification failure and exact recovery passed")

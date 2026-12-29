@@ -100,7 +100,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     wait("Results saved.")
     expect(p.get_by_role("button",name="Export reviewed observations")).to_be_disabled()
     click("Export")
-    save("Portable 2.0 preview","expanded.audit")
+    save("Verified portable 2.0","expanded.audit")
     for cmd in [["node","validate.mjs"],["python","specifications/portable.py"]]:
         subprocess.run([*cmd,str(root/"expanded.audit")],check=True)
     with ZipFile(root/"expanded.audit") as z:

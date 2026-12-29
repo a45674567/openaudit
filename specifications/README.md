@@ -1,12 +1,12 @@
-# OpenAudit portable format 1.21
+# OpenAudit portable formats 1.21 and 2.0
 
-Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "1.15", "1.16", "1.17", "1.18", "1.19" or "1.20", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
+Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "1.15", "1.16", "1.17", "1.18", "1.19" "1.20", "1.21" or "2.0", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
 
 See event.schema.json for payloads. Amounts are integer cents and batch totals decimal strings of cents. Region x, y, w, h are normalised to the rendered page, origin top left, pages start at one. Decision links point to document target IDs. Concurrent revisions are those whose event IDs are not listed as parents on later decisions for that target. A resolution lists all conflicting parents. Reviews point to specific event IDs. Neither timestamps nor array order resolve conflicts.
 
 The server accepts POST /api/sync with bearer authentication and JSON containing eng, cursor (initially zero) and events (up to 256). It returns events, cursor and more. Apply all events durably before advancing the cursor. Retry the same event ID after an interruption. Server change cursors are local to a database and excluded from portable files.
 
-Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14, 1.15, 1.16, 1.17, 1.18, 1.19 and 1.20. Saving writes 1.20 for service or analytical procedure history or service reports, otherwise 1.19 for annual report assessments or PDFs, otherwise 1.18 for key audit matter assessments, otherwise 1.17 for governance history or retained communication PDFs, otherwise 1.16 for claims history or counsel responses, otherwise 1.15 for laws and regulations history, otherwise 1.14 for written representations or response PDFs, otherwise 1.13 for related party history, otherwise 1.12 for group audit history, otherwise 1.11 for filing history, otherwise 1.10 for quality history, otherwise 1.9 for estimate history, otherwise 1.8 for reporting history, otherwise 1.7 for finalisation history, otherwise 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
+Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 1.12, 1.13, 1.14, 1.15, 1.16, 1.17, 1.18, 1.19, 1.20, 1.21 and 2.0. Compatibility export writes 1.21 for contract work, otherwise 1.20 for service or analytical procedure history or service reports, otherwise 1.19 for annual report assessments or PDFs, otherwise 1.18 for key audit matter assessments, otherwise 1.17 for governance history or retained communication PDFs, otherwise 1.16 for claims history or counsel responses, otherwise 1.15 for laws and regulations history, otherwise 1.14 for written representations or response PDFs, otherwise 1.13 for related party history, otherwise 1.12 for group audit history, otherwise 1.11 for filing history, otherwise 1.10 for quality history, otherwise 1.9 for estimate history, otherwise 1.8 for reporting history, otherwise 1.7 for finalisation history, otherwise 1.6 for any confirmation history or confirmation PDFs, otherwise 1.5 for any misstatement register history, otherwise 1.4 for schedules, 1.3 for risks, 1.2 for evaluations, 1.1 for trial balances or 1.0 for other engagements. Export original snapshots before migration. This is a project specification, with no external standards endorsement.
 
 ## Archive handling in 0.25
 
@@ -270,9 +270,9 @@ A retained agreement is a doc event with contractPages, separate from invoices, 
 
 Version selection covers all historical events. Older files retain their minimum compatible version. Reject 1.21 content labelled as an earlier format. Update all clients and the firm server together before enabling contract work. Clients send contracts=true on sync and check for support in the profile before uploading findings.
 
-## Experimental 2.0 profile
+## 2.0 profile
 
-The default export keeps the minimum compatible 0.x or 1.x version. Use **Portable 2.0 preview** explicitly to include a human-readable member inventory. The 2.0 profile requires all applicable 1.21 checks and one additional file, integrity/inventory.txt. Its digest is in manifest.json. All names are case sensitive. No other additional members are permitted. See manifest.schema.json and event.schema.json.
+The compatibility export keeps the minimum compatible 1.x version. Use **Verified portable 2.0** explicitly to include a human-readable member inventory. The 2.0 profile requires all applicable 1.21 checks and one additional file, integrity/inventory.txt. Its digest is in manifest.json. All names are case sensitive. No other additional members are permitted. See manifest.schema.json and event.schema.json.
 
 The UTF-8 inventory uses LF, a final newline and literal tabs between columns. Start with OpenAudit 2.0 and then the headings Sequence, Event, Kind, Target. Each subsequent line holds the one-based audit-trail sequence, event ID, payload kind and target ID in original order. After those lines write the headings SHA256 and File. Write lowercase digest and relative path for each manifest member except the inventory, sorted by ASCII path. The manifest itself is outside its digest list. Readers must reconstruct the inventory independently. An inventory is an integrity aid. Establish provenance using independently retained digests or signatures.
 
@@ -282,7 +282,7 @@ node validate.mjs --json preview.audit
 cargo run --locked --manifest-path specifications/rust/Cargo.toml -- preview.audit
 ```
 
-TypeScript callers can use snapshot(events, true) and restore(file) in src/archive.ts. Python callers can use read and write(..., v2=True). The standalone Rust library exposes read(path) and checks stored members, fingerprints, engagement consistency and inventory for the preview. It does not validate domain rules, grant access or approve filings. Use the full validator before import. Retain originals. Avoid downgrading a preview or distributing it to older clients.
+TypeScript callers can use snapshot(events, true) and restore(file) in src/archive.ts. Python callers can use read and write(..., v2=True). The standalone Rust library exposes read(path) and checks stored members, fingerprints, engagement consistency, revision ancestry, attachment references, ordered indexes and the 2.0 inventory. It does not validate domain rules, grant access or approve filings. Use the full validator before import. Retain originals. Avoid downgrading a 2.0 copy or distributing it to older clients.
 
 For a damaged stored member with a readable ZIP directory, use `python3 specifications/recover.py damaged.audit donor.audit --sha256 TRUSTED_ORIGINAL_DIGEST -o recovered.audit`. Only members that fail ZIP reading are candidates. The tool requires an independent pre-damage SHA-256 of the entire original file and a second copy with intact corresponding bytes. It verifies the complete reconstructed bytes and independent reader, then creates a fresh output exclusively. It never edits the source. Without trusted inventory or a matching donor use a verified backup. Check the output with the Node validator as well.
 
@@ -304,3 +304,24 @@ Run `python3 specifications/migrate.py old.audit --output new.audit` with Node 2
 ## Client evidence receipts · 0.45
 
 For new portal intake, each document has a `payload.value.request` UUID and an identical `org.openaudit.request-receipt` extension across the response. The extension includes the request and submission UUIDs, title, recipient, submission and acceptance timestamps, accepting staff account, optional typed acknowledgement and ordered list of PDF names and SHA-256 hashes. See [the schema](../src/intake.ts). The Node and Python readers compare the manifest against the entire group of document events. The matching bytes must still pass ordinary archive fingerprint checks. Older documents can carry a request ID alone. This extension does not authenticate an author or transport portal messages, rejected PDFs, reminder logs or tokens.
+
+## Three-reader verification
+
+Use Node 24, the locked npm dependencies, Python 3.10+ and a Rust toolchain compatible with the locked crates. Run these commands at the repository root. After building the reader the file checks work offline.
+
+```sh
+cargo build --locked --manifest-path specifications/rust/Cargo.toml
+reader=specifications/rust/target/debug/openaudit-reader
+python3 test/interop.py --rust-reader "$reader"
+python3 test/portable_readers.py "$reader"
+python3 specifications/migrate.py original.audit -o verified.audit --rust-reader "$reader"
+python3 specifications/compare.py --rust-reader "$reader" original.audit examples.zip > results.json
+```
+
+Only supply a trusted local executable to `--rust-reader`. Use the .exe suffix on Windows. The migration command runs Node and Python, plus Rust when requested. It checks that the source has not changed and publishes the verified temporary output as a new file using a hard link. Choose a destination on a filesystem supporting hard links. A refused overwrite, failed reader or incompatible filesystem leaves the source intact.
+
+The comparison command checks each named .audit file and each .audit member of a synthetic kit ZIP without writing archive paths to disk. Outputs include the input and output hashes, source format, reader names and counts. Converted packages are temporary. ZIP timestamps can vary between runs. Use the migration command to keep a particular conversion. A report includes filenames, so handle it as sensitive metadata.
+
+The generated matrix tests formats 0.1, 0.2 and 1.0 through 1.21. Node and Python read the source, then all three readers check the resulting 2.0 file. Python compares all decoded events, extension values and attachment bytes. Rust independently checks inventory, attachment paths and hashes, event indexes and the revision graph. Each parent must be distinct, exist, have the same target and event kind, and be part of an acyclic history. A valid parent may follow its child in storage order. Document and ledger data fields must be empty on disk. The structural fixtures use illustrative bytes and do not test PDF or Parquet rendering.
+
+In the workbench, **Check portable file** and **Verified portable 2.0** use the TypeScript implementation locally. They require no Python, Rust executable or server. Preserve extension numbers outside the safe JavaScript integer range as strings. The independent tools supplement the workbench and do not replace application-specific financial or audit checks.

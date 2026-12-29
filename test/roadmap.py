@@ -80,7 +80,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     p.get_by_label("Search binder").fill("Statement check")
     p.get_by_role("button",name="Statement check · statement-2.pdf",exact=False).first.wait_for()
     click("Export")
-    with p.expect_download() as dl:click("Portable 2.0 preview")
+    with p.expect_download() as dl:click("Verified portable 2.0")
     archive=root/"inventory.audit"
     dl.value.save_as(archive)
     for cmd in [["node","validate.mjs"],["python","specifications/portable.py"]]:

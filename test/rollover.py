@@ -72,7 +72,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         p.get_by_text("Renew dispatch procedures",exact=False).wait_for()
         click("Export")
         with p.expect_download() as dl:
-            click("Portable 2.0 preview")
+            click("Verified portable 2.0")
         dl.value.save_as(root/"Team.audit")
         for cmd in [["node","validate.mjs"],["python","specifications/portable.py"]]:
             subprocess.run([*cmd,str(root/"Team.audit")],check=True)

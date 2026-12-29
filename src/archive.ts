@@ -142,6 +142,10 @@ export async function snapshot(events: Event[], v2 = false) {
   return raw;
 }
 export async function restore(file: File) {
+  return (await inspectArchive(file)).events;
+}
+
+export async function inspectArchive(file: File, lossless = false) {
   if (file.size > 200000000) throw Error("Package over 200 MB");
   const raw = await file.arrayBuffer();
   const names = storedEntries(raw);
@@ -186,7 +190,21 @@ export async function restore(file: File) {
   const events = decoder
     .decode(await get("audit-trail.jsonl"))
     .split("\n")
-    .map((s) => eventSchema.parse(JSON.parse(s)));
+    .map((s) => {
+      const source = JSON.parse(s);
+      const e = eventSchema.parse(source);
+      const p = e.payload;
+      if (
+        (p.kind === "doc" && p.value.data !== "") ||
+        (p.kind === "ledger" && p.data !== "")
+      )
+        throw Error("Inline attachment in portable history");
+      if (lossless && !sameJSON(source, e))
+        throw Error(
+          "Conversion would change event fields. Keep the original and use a compatible reader.",
+        );
+      return e;
+    });
   if (
     v2 &&
     decoder.decode(await get("integrity/inventory.txt")) !==
@@ -447,5 +465,41 @@ export async function restore(file: File) {
   if (events.some((e) => e.payload.kind === "filing") && minor < 11)
     throw Error("Filing requires format 1.11");
   await verifyFiling(events);
-  return events;
+  return { events, version: m.version as string };
+}
+
+// Event key order is not significant. Compare one record at a time to avoid
+// allocating another copy of an entire engagement or its base64 attachments.
+function sameJSON(a: unknown, b: unknown): boolean {
+  if (typeof a === "number" && Number.isInteger(a) && !Number.isSafeInteger(a))
+    return false;
+  if (a === b) return true;
+  if (
+    !a ||
+    !b ||
+    typeof a !== "object" ||
+    typeof b !== "object" ||
+    Array.isArray(a) !== Array.isArray(b)
+  )
+    return false;
+  const left = a as Record<string, unknown>,
+    right = b as Record<string, unknown>;
+  const present = (obj: Record<string, unknown>) =>
+    Object.keys(obj).filter((k) => obj[k] !== undefined);
+  const keys = present(left);
+  return (
+    keys.length === present(right).length &&
+    keys.every((k) => Object.hasOwn(right, k) && sameJSON(left[k], right[k]))
+  );
+}
+export async function verifyCopy(events: Event[]) {
+  const data = new Uint8Array(await snapshot(events, true));
+  const copy = await inspectArchive(new File([data], "verified.audit"), true);
+  if (
+    copy.version !== "2.0" ||
+    copy.events.length !== events.length ||
+    copy.events.some((e, i) => !sameJSON(events[i], e))
+  )
+    throw Error("Converted records differ from the original.");
+  return data;
 }

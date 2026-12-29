@@ -1,5 +1,6 @@
-//! Structural reader for local OpenAudit 2.0 preview envelopes.
+//! Structural reader for local OpenAudit 2.0 envelopes.
 //! No extraction to disk. Domain validation remains with the application.
+mod history;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, error::Error, fs::File, io::Read, path::Path};
@@ -25,6 +26,20 @@ pub fn read(path: &Path) -> Result<Snapshot, Box<dyn Error>> {
         if entry.compression() != CompressionMethod::Stored || entry.enclosed_name().is_none() {
             return Err("unsafe entry".into());
         }
+        let name = entry.name();
+        if name.len() > 256
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'-' | b'_' | b'.'))
+            || name
+                .trim_end_matches('/')
+                .split('/')
+                .any(|s| matches!(s, "" | "." | ".."))
+            || entry.size() != entry.compressed_size()
+            || (entry.is_dir() && entry.size() != 0)
+        {
+            return Err("invalid stored member".into());
+        }
         if entry.is_dir() {
             continue;
         }
@@ -42,7 +57,10 @@ pub fn read(path: &Path) -> Result<Snapshot, Box<dyn Error>> {
     if manifest["version"] != "2.0" || files.len() != members.len() {
         return Err("unexpected format or file count".into());
     }
-    let engagement = manifest["engagement"].as_str().ok_or("missing engagement")?.to_owned();
+    let engagement = manifest["engagement"]
+        .as_str()
+        .ok_or("missing engagement")?
+        .to_owned();
     let mut hashes = String::from("SHA256\tFile\n");
     for (name, data) in &members {
         let digest = format!("{:x}", Sha256::digest(data));
@@ -61,13 +79,25 @@ pub fn read(path: &Path) -> Result<Snapshot, Box<dyn Error>> {
         if e["eng"].as_str() != Some(engagement.as_str()) {
             return Err("foreign engagement".into());
         }
-        inventory.push_str(&format!("{}\t{}\t{}\t{}\n", i + 1, e["id"].as_str().ok_or("missing ID")?,
-            e["payload"]["kind"].as_str().ok_or("missing kind")?, e["target"].as_str().ok_or("missing target")?));
+        inventory.push_str(&format!(
+            "{}\t{}\t{}\t{}\n",
+            i + 1,
+            e["id"].as_str().ok_or("missing ID")?,
+            e["payload"]["kind"].as_str().ok_or("missing kind")?,
+            e["target"].as_str().ok_or("missing target")?
+        ));
         events.push(e);
     }
     inventory.push_str(&hashes);
-    if events.is_empty() || members.get("integrity/inventory.txt").map(Vec::as_slice) != Some(inventory.as_bytes()) {
+    if events.is_empty()
+        || members.get("integrity/inventory.txt").map(Vec::as_slice) != Some(inventory.as_bytes())
+    {
         return Err("invalid inventory".into());
     }
-    Ok(Snapshot { engagement, events, members })
+    history::check(&engagement, &events, &members, files)?;
+    Ok(Snapshot {
+        engagement,
+        events,
+        members,
+    })
 }

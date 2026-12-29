@@ -96,7 +96,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         shot(a,"reconciled")
         click(a,"Export")
         with a.expect_download() as dl:
-            click(a,"Portable 2.0 preview")
+            click(a,"Verified portable 2.0")
         dl.value.save_as(root/"Reconciled.audit")
         for cmd in [["node","validate.mjs"],["python","specifications/portable.py"]]:
             subprocess.run([*cmd,str(root/"Reconciled.audit")],check=True)

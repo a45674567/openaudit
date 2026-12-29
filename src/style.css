@@ -1801,3 +1801,35 @@ button.primary:focus-visible {
 .request-card blockquote p {
   white-space: pre-wrap;
 }
+
+.portableCheck {
+  overflow-wrap: anywhere;
+}
+.portableCheck input,
+.portableCheck label {
+  min-width: 0;
+  max-width: 100%;
+}
+.portableCheck .group > strong {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.portableCheck dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  color: var(--dim);
+}
+.portableCheck dd {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  margin: 0;
+}
+.portableCheck summary {
+  cursor: pointer;
+}
+.portableCheck button {
+  width: 100%;
+}

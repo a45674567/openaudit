@@ -55,7 +55,7 @@ with sync_playwright() as pw, TemporaryDirectory() as d:
     click("Save statement tie-out")
     p.get_by_text("Statement tie-out saved",exact=False).wait_for()
     click('Export')
-    with p.expect_download() as dl: click('Portable 2.0 preview')
+    with p.expect_download() as dl: click('Verified portable 2.0')
     with ZipFile(dl.value.path()) as z:
         history=z.read("audit-trail.jsonl")
         assert b'Difference AUD 0.80' in history and b'org.openaudit.thread' in history

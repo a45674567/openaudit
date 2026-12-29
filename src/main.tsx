@@ -1,3 +1,5 @@
+import { PortableCheck } from "./portable-ui";
+import { verifyCopy } from "./archive";
 import { Consolidation } from "./organisation-ui";
 import { Specialist } from "./specialist";
 import practice from "../training/practice.html?raw";
@@ -1398,8 +1400,12 @@ function App({ win }: { win?: WindowsUI }) {
               )}
             </>
           )}
+          {modal === "Check portable file" && <PortableCheck />}
           {modal === "Import" && (
             <>
+              <button onClick={() => M("Check portable file")}>
+                Check portable file
+              </button>
               <ExcelReview
                 events={ev}
                 by={context.actor}
@@ -1587,6 +1593,9 @@ function App({ win }: { win?: WindowsUI }) {
                 Contains original evidence and audit history. Store these
                 unencrypted files securely.
               </p>
+              <button onClick={() => M("Check portable file")}>
+                Check portable file
+              </button>
               <button onClick={() => M("Encrypted backup")}>
                 Encrypted backup
               </button>
@@ -1614,15 +1623,21 @@ function App({ win }: { win?: WindowsUI }) {
               {[
                 "Excel evidence pack",
                 "Portable audit file",
-                "Portable 2.0 preview",
+                "Verified portable 2.0",
               ].map((s, i) => (
                 <button
                   key={s}
                   onClick={() =>
                     run(async () => {
                       await download(
-                        "Engagement-" + eng + (i ? ".audit" : ".zip"),
-                        await (i ? snapshot(ev, i === 2) : workbook(ev)),
+                        "Engagement-" +
+                          eng +
+                          (i === 2 ? "-2.0.audit" : i ? ".audit" : ".zip"),
+                        await (i === 2
+                          ? verifyCopy(ev)
+                          : i
+                            ? snapshot(ev)
+                            : workbook(ev)),
                       );
                       M("");
                     })
@@ -1662,7 +1677,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.45.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.46.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

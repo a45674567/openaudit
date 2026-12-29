@@ -273,10 +273,40 @@ def check_receipts(events):
             raise ValueError("Client attachments do not match the receipt")
 
 
+def check_revisions(events):
+    # Iterative traversal allows long histories and children before parents.
+    from graphlib import TopologicalSorter, CycleError
+    versioned = set("plan decision paper risk threshold balance lead register closing report quality "
+                    "estimate group related representations laws claims services procedures governance "
+                    "confirmation evaluation".split())
+    by_id = {e["id"]: e for e in events}
+    edges = {}
+    unique = set()
+    for e in events:
+        parents, target, kind = e["parents"], e["target"], e["payload"]["kind"]
+        if kind in {"eng", "row", "doc"}:
+            if target in unique:
+                raise ValueError("Duplicate evidence or source target")
+            unique.add(target)
+        if (not isinstance(parents, list) or len(set(parents)) != len(parents)
+                or (parents and kind not in versioned)):
+            raise ValueError("Invalid revision parents")
+        for parent in parents:
+            if (parent not in by_id or by_id[parent]["target"] != target
+                    or by_id[parent]["payload"]["kind"] != kind):
+                raise ValueError("Missing or unrelated parent")
+        edges[e["id"]] = parents
+    try:
+        TopologicalSorter(edges).prepare()
+    except CycleError as error:
+        raise ValueError("Cyclic revision history") from error
+
+
 def check(engagement, events, blobs):
     check_receipts(events)
     if not events or len({e['id'] for e in events}) != len(events):
         raise ValueError('Empty or duplicate events')
+    check_revisions(events)
     required = {}
     roots = []
     ledgers = {e['id']:e['payload']['hash'] for e in events if e['payload']['kind']=='ledger'}
@@ -732,9 +762,15 @@ def check(engagement, events, blobs):
                 raise ValueError('Retained communication reused for another purpose')
             if p['value'].get('claimPages') and any(p['value'].get(k) for k in ('request','confirmationPages','representationPages')):
                 raise ValueError('Counsel response reused for another purpose')
+            if p['value']['data'] != '':
+                raise ValueError("Inline evidence in portable history")
             required['evidence/originals/'+e['target']+'.pdf'] = p['value']['hash']
         if p['kind'] == 'ledger':
+            if p['data'] != '':
+                raise ValueError("Inline ledger in portable history")
             required['financials/'+e['id']+'.parquet'] = p['hash']
+    if any(len(v)>20_000_000 for v in blobs.values()):
+        raise ValueError("Attachment exceeds 20 MB")
     if roots != [engagement] or required != {k:sha256(v).hexdigest() for k,v in blobs.items()}:
         raise ValueError('Missing root or inconsistent attachments')
 
@@ -748,11 +784,19 @@ def inventory(events,files):
     return ('\n'.join(lines)+'\n').encode()
 
 def read(source):
+    if isinstance(source,(str,Path)) and Path(source).stat().st_size>LIMIT:
+        raise ValueError("Package exceeds limit")
     with ZipFile(source) as archive:
+        entries = archive.infolist()
+        if (len(set(archive.namelist())) != len(entries) or
+                any(len(f.filename)>256 or f.compress_type != ZIP_STORED or f.flag_bits & ~0x808
+                    or f.compress_size != f.file_size or (f.is_dir() and f.file_size)
+                    or not re.fullmatch(r"[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_.-]+)*/?",f.filename)
+                    or set(f.filename.split("/")) & {".",".."} for f in entries)):
+            raise ValueError("Invalid ZIP entry")
         files = [f for f in archive.infolist() if not f.is_dir()]
         names = {f.filename for f in files}
-        if (len(names) != len(files) or sum(f.file_size for f in files)>LIMIT or
-                any(f.compress_type != ZIP_STORED or '..' in f.filename or f.filename.startswith('/') for f in files)):
+        if sum(f.file_size for f in files)>LIMIT:
             raise ValueError('Invalid ZIP structure')
         manifest = json.loads(archive.read('manifest.json'))
         if manifest['version'] not in ['0.1','0.2','2.0'] + [f'1.{i}' for i in range(22)]:
@@ -898,8 +942,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?')
     parser.add_argument('--write', type=Path, help='write a new archive, or an example without a source')
-    parser.add_argument('--v2',action='store_true',help='write the experimental 2.0 profile')
-    parser.add_argument('--version', action='version', version='OpenAudit format 2.0 preview')
+    parser.add_argument('--v2',action='store_true',help='write the 2.0 profile')
+    parser.add_argument('--version', action='version', version='OpenAudit format 2.0')
     options = parser.parse_args()
     if not (options.source or options.write):
         parser.error('Provide a snapshot or --write FILE')

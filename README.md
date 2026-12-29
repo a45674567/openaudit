@@ -1,8 +1,12 @@
-# OpenAudit 0.45.0 · Evidence Workbench
+# OpenAudit 0.46.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.46 · Portable audit files
+
+Under **Import** or **Export**, choose **Check portable file** to inspect a synthetic archive offline. Review the event, revision and attachment counts and compare fingerprints before saving a separate verified 2.0 copy. The original compatibility export remains available. See the [walkthrough](WORKFLOWS.md#046--portable-audit-files) and [three-reader verification](specifications/README.md#three-reader-verification).
 
 ## 0.45 · Client portal
 

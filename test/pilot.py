@@ -63,7 +63,7 @@ with sync_playwright() as pw, TemporaryDirectory() as d:
     expand('Engagement dashboard')
     p.get_by_text("1 unreviewed papers",exact=True).wait_for()
     click('Export')
-    with p.expect_download() as dl: click('Portable 2.0 preview')
+    with p.expect_download() as dl: click('Verified portable 2.0')
     run(['python','specifications/portable.py',dl.value.path()],check=True)
     run(['node','validate.mjs',dl.value.path()],check=True)
     p.locator('aside .client').click()

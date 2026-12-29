@@ -109,7 +109,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         if os.getenv("OA45_OUTPUT"):
             b.screenshot(path=root / "Receipt.png")
         click(staff,"Export")
-        save(staff,"Portable 2.0 preview","Inventory.audit")
+        save(staff,"Verified portable 2.0","Inventory.audit")
         for cmd in [["node","validate.mjs"],["python","specifications/portable.py"]]:
             subprocess.run([*cmd,str(root / "Inventory.audit")],check=True)
         import sys
