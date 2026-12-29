@@ -1,5 +1,13 @@
 name: Test and build
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publisher:
+        type: boolean
+        description: Require protected Apple and Windows publisher identities
+        default: false
 permissions:
   contents: read
 jobs:
@@ -15,6 +23,8 @@ jobs:
           - os: windows-latest
             bundle: nsis
     runs-on: ${{ matrix.os }}
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    environment: ${{ inputs.publisher && 'desktop-publisher' || 'desktop-evaluation' }}
     steps:
       - uses: actions/checkout@v6
       - name: Check native SwiftUI and WebKit integration
@@ -32,7 +42,30 @@ jobs:
       - run: npm test
       - if: runner.os == 'Linux'
         run: python3 test/interop.py
-      - run: npm run tauri -- build --bundles ${{ matrix.bundle }}
+      - if: runner.os == 'Linux'
+        name: Read an independent synthetic snapshot in Rust
+        run: |
+          python3 specifications/portable.py --v2 --write "$RUNNER_TEMP/rust.audit"
+          cargo run --locked --manifest-path specifications/rust/Cargo.toml -- "$RUNNER_TEMP/rust.audit"
+      - if: runner.os != 'Windows' || !inputs.publisher
+        run: npm run tauri -- build --bundles ${{ matrix.bundle }}
+      - name: Sign executable and installer and verify publisher
+        if: runner.os == 'Windows' && inputs.publisher
+        env:
+          WIN_THUMBPRINT: ${{ vars.WIN_THUMBPRINT }}
+          WIN_PFX: ${{ secrets.WIN_PFX }}
+          WIN_PFX_PASSWORD: ${{ secrets.WIN_PFX_PASSWORD }}
+        run: ./deployment/authenticode.ps1
+      - name: Sign, notarise and verify Gatekeeper assessment
+        if: runner.os == 'macOS' && inputs.publisher
+        env:
+          APPLE_P12: ${{ secrets.APPLE_P12 }}
+          APPLE_P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}
+          APPLE_TEAM: ${{ vars.APPLE_TEAM }}
+          ASC_ID: ${{ vars.ASC_ID }}
+          ASC_ISSUER: ${{ vars.ASC_ISSUER }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+        run: bash deployment/notarise.sh
       - name: Check the sealed app, ZIP round trip and macOS launch
         if: runner.os == 'macOS'
         run: bash test/mac-package.sh
@@ -43,7 +76,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p deliverable
-          cp LICENSE README.md ROADMAP.md STANDARDS.md ENGINEERING.md MILESTONES.md dist/third-party.txt deliverable/
+          cp LICENSE README.md PILOT.md ROADMAP.md STANDARDS.md ENGINEERING.md MILESTONES.md dist/third-party.txt deliverable/
           mkdir -p deliverable/deployment
           cp deployment/{README,HARDENING,RECOVERY,SIGNING}.md deliverable/deployment/
           case "$RUNNER_OS" in
@@ -78,7 +111,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm audit --audit-level=high
+      - run: python3 test/update.py
+      - run: python3 test/snapshot.py
       - run: python3 test/projections.py
+      - run: python3 test/discovery.py
       - run: bash test/postgres.sh --exercise
       - run: docker compose build
       - name: Test offline reconciliation and team conflicts in Chrome
@@ -90,6 +126,8 @@ jobs:
           trap 'docker compose down' EXIT
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:4173/ -o /dev/null
           python test/desktop.py
+          python test/pilot.py
+          python test/review_tools.py
           python test/design.py "$RUNNER_TEMP/design"
           python test/hardened.py
           python test/recovery.py

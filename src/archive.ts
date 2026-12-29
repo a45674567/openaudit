@@ -73,7 +73,24 @@ function archiveVersion(events: Event[]) {
   }
   return "1." + minor;
 }
-export async function snapshot(events: Event[]) {
+function inventory(events: Event[], files: Record<string, string>) {
+  return (
+    [
+      "OpenAudit 2.0",
+      "Sequence\tEvent\tKind\tTarget",
+      ...events.map((e, i) =>
+        [i + 1, e.id, e.payload.kind, e.target].join("\t"),
+      ),
+      "SHA256\tFile",
+      ...Object.keys(files)
+        .filter((k) => k !== "integrity/inventory.txt")
+        .sort()
+        .map((k) => files[k] + "\t" + k),
+    ].join("\n") + "\n"
+  );
+}
+
+export async function snapshot(events: Event[], v2 = false) {
   await verifyFiling(events);
   const zip = new JSZip(),
     paths: Record<string, string> = {};
@@ -100,11 +117,16 @@ export async function snapshot(events: Event[]) {
   for (const [path, ids] of indexes(events))
     await add(path, new TextEncoder().encode(JSON.stringify(ids)));
   await add("audit-trail.jsonl", new TextEncoder().encode(lines.join("\n")));
+  if (v2)
+    await add(
+      "integrity/inventory.txt",
+      new TextEncoder().encode(inventory(events, paths)),
+    );
   zip.file(
     "manifest.json",
     JSON.stringify(
       {
-        version: archiveVersion(events),
+        version: v2 ? "2.0" : archiveVersion(events),
         engagement: events[0].eng,
         files: paths,
       },
@@ -132,7 +154,8 @@ export async function restore(file: File) {
     if (f.dir) continue;
     if (
       f.unsafeOriginalName !== f.name ||
-      (!indexNames.has(f.name) &&
+      (f.name !== "integrity/inventory.txt" &&
+        !indexNames.has(f.name) &&
         !/^(financials\/[a-f0-9-]+\.parquet|manifest\.json|audit-trail\.jsonl|evidence\/originals\/[a-f0-9-]+\.pdf)$/.test(
           f.name,
         ))
@@ -146,7 +169,12 @@ export async function restore(file: File) {
   if (!manifest.shape.version.safeParse(m.version).success)
     throw Error("Unsupported format");
   manifest.parse(m);
-  const minor = m.version.startsWith("1.") ? Number(m.version.slice(2)) : -1;
+  const v2 = m.version === "2.0";
+  const minor = v2
+    ? 21
+    : m.version.startsWith("1.")
+      ? Number(m.version.slice(2))
+      : -1;
   const get = async (path: string) => {
     const raw = new Uint8Array(await zip.file(path)!.async("uint8array"));
     if ((await hash(raw)) !== m.files[path])
@@ -157,6 +185,12 @@ export async function restore(file: File) {
     .decode(await get("audit-trail.jsonl"))
     .split("\n")
     .map((s) => eventSchema.parse(JSON.parse(s)));
+  if (
+    v2 &&
+    decoder.decode(await get("integrity/inventory.txt")) !==
+      inventory(events, m.files)
+  )
+    throw Error("Invalid integrity inventory");
   checkRevisions(events);
   const index = minor >= 0 ? indexes(events) : new Map<string, string[]>();
   for (const [path, expected] of index) {
@@ -181,9 +215,10 @@ export async function restore(file: File) {
     new Set([...docs, ...rows, m.engagement]).size !==
       events.filter((e) => ["doc", "row", "eng"].includes(e.payload.kind))
         .length ||
-    Object.keys(m.files).length !== index.size + docs.size + ledgers + 1 ||
+    Object.keys(m.files).length !==
+      index.size + docs.size + ledgers + 1 + Number(v2) ||
     Object.values(zip.files).filter((f) => !f.dir).length !==
-      index.size + docs.size + ledgers + 2
+      index.size + docs.size + ledgers + 2 + Number(v2)
   )
     throw Error("Invalid engagement");
   for (const e of events) {

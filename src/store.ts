@@ -336,7 +336,19 @@ export type Connection = {
 export class RecoveryError extends Error {}
 
 export async function sync(eng: string, c: Connection, command?: Event) {
+  // Serialise writes to the cursor across tabs without preventing offline editing.
+  if (navigator.locks)
+    return navigator.locks.request("openaudit-sync-" + eng, () =>
+      syncOne(eng, c, command),
+    );
+  return syncOne(eng, c, command);
+}
+async function syncOne(eng: string, c: Connection, command?: Event) {
   const url = new URL(c.url || location.origin);
+  if (url.username || url.password || url.search || url.hash)
+    throw Error(
+      "Use the server origin without credentials or query parameters.",
+    );
   if (
     url.protocol !== "https:" &&
     !(

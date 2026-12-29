@@ -243,7 +243,7 @@ try {
   });
   const [command, input] = positionals;
   if (values.help) console.log(usage);
-  else if (values.version) console.log("openaudit-backup 0.33.0");
+  else if (values.version) console.log("openaudit-backup 0.36.0");
   else if (
     positionals.length !== 2 ||
     !["create", "verify", "restore", "pack-postgres"].includes(command) ||

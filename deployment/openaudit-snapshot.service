@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenAudit synthetic SQLite backup and recovery rehearsal
+[Service]
+Type=oneshot
+User=openaudit
+UMask=0077
+EnvironmentFile=/etc/openaudit/backup.env
+Environment=TMPDIR=/var/lib/openaudit-backup
+ExecStart=/usr/bin/python3 /opt/openaudit/deployment/snapshot.py /var/lib/openaudit-backup --create /var/lib/openaudit/audit.sqlite
+NoNewPrivileges=true
+PrivateNetwork=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/openaudit /var/lib/openaudit-backup

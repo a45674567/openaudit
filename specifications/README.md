@@ -269,3 +269,19 @@ The optional .auditx envelope contains the ASCII prefix OpenAudit-1, a random 16
 A retained agreement is a doc event with contractPages, separate from invoices, requests, counsel responses and other special-purpose evidence. Its original bytes remain at the standard evidence path. A claims or laws revision can carry 1–100 confirmed contracts entries. Each cites a document event ID and matching SHA-256, positive paragraph number, normalised region with one-based page, category, human-checked quotation and audit relevance. Link kind register has a null reference. Claim or obligation links identify a matter in that same claims revision or an obligation in that laws revision. Risk and paper links identify exact event revisions. Superseded sources require reassessment. Paragraph numbering is per page. Human review establishes transcription accuracy and relevance.
 
 Version selection covers all historical events. Older files retain their minimum compatible version. Reject 1.21 content labelled as an earlier format. Update all clients and the firm server together before enabling contract work. Clients send contracts=true on sync and check for support in the profile before uploading findings.
+
+## Experimental 2.0 profile
+
+The default export keeps the minimum compatible 0.x or 1.x version. Use **Portable 2.0 preview** explicitly to include a human-readable member inventory. The 2.0 profile requires all applicable 1.21 checks and one additional file, integrity/inventory.txt. Its digest is in manifest.json. All names are case sensitive. No other additional members are permitted. See manifest.schema.json and event.schema.json.
+
+The UTF-8 inventory uses LF, a final newline and literal tabs between columns. Start with OpenAudit 2.0 and then the headings Sequence, Event, Kind, Target. Each subsequent line holds the one-based audit-trail sequence, event ID, payload kind and target ID in original order. After those lines write the headings SHA256 and File. Write lowercase digest and relative path for each manifest member except the inventory, sorted by ASCII path. The manifest itself is outside its digest list. Readers must reconstruct the inventory independently. An inventory is an integrity aid. Establish provenance using independently retained digests or signatures.
+
+```sh
+python3 specifications/portable.py input.audit --v2 --write preview.audit
+node validate.mjs --json preview.audit
+cargo run --locked --manifest-path specifications/rust/Cargo.toml -- preview.audit
+```
+
+TypeScript callers can use snapshot(events, true) and restore(file) in src/archive.ts. Python callers can use read and write(..., v2=True). The standalone Rust library exposes read(path) and checks stored members, fingerprints, engagement consistency and inventory for the preview. It does not validate domain rules, grant access or approve filings. Use the full validator before import. Retain originals. Avoid downgrading a preview or distributing it to older clients.
+
+For a damaged stored member with a readable ZIP directory, use `python3 specifications/recover.py damaged.audit donor.audit --sha256 TRUSTED_ORIGINAL_DIGEST -o recovered.audit`. Only members that fail ZIP reading are candidates. The tool requires an independent pre-damage SHA-256 of the entire original file and a second copy with intact corresponding bytes. It verifies the complete reconstructed bytes and independent reader, then creates a fresh output exclusively. It never edits the source. Without trusted inventory or a matching donor use a verified backup. Check the output with the Node validator as well.

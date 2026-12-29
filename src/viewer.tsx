@@ -24,6 +24,7 @@ export function Viewer({
     [count, C] = useState(1),
     [scale, S] = useState(100),
     [err, E] = useState("");
+  const [bookmark, mark] = useState<number>();
   const host = useRef<HTMLDivElement>(null),
     start = useRef<number[]>([]);
   useEffect(() => {
@@ -71,6 +72,25 @@ export function Viewer({
         >
           <ChevronRight />
         </button>
+        {!set && (
+          <>
+            <button
+              title="Bookmark this page until closing the viewer"
+              aria-label="Bookmark page"
+              onClick={() => mark(page)}
+            >
+              ☆
+            </button>
+            {bookmark && (
+              <button
+                aria-label="Return to bookmark"
+                onClick={() => P(bookmark)}
+              >
+                ★ {bookmark}
+              </button>
+            )}
+          </>
+        )}
         <i />
         <button
           aria-label="Zoom out"

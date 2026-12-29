@@ -1716,3 +1716,19 @@ button.primary:focus-visible {
     border-inline-start: 4px solid Highlight;
   }
 }
+
+.finder { width: 100%; margin-bottom: 12px; }
+.device, .overview { margin-block: 12px; }
+.device summary, .overview summary { font-weight: 650; }
+.meterRow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.movement { display: grid; grid-template-columns: 72px minmax(60px, 1fr) auto; align-items: center; gap: 16px; padding-block: 6px; font-variant-numeric: tabular-nums; }
+.movement meter { width: 100%; }
+.comparePdfs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(335px, 100%), 1fr)); gap: 12px; }
+.comparePdfs section { min-width: 0; height: 60vh; }
+@media (min-width: 1050px) {
+  .split:has(.comparePdfs) { grid-template-columns: 245px 1fr; }
+}
+.paperTabs { display:flex; gap: 5px; overflow-x:auto; padding-block: 8px; }
+.paperTab:not([hidden]) { display:contents; }
+.panelSize { width: 84px; height: 26px; padding: 0; accent-color: var(--accent); }
+@media (max-width: 1060px) { .panelSize { display:none; } }

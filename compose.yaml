@@ -8,6 +8,7 @@ services:
       AUDIT_USERS: ${AUDIT_USERS:-[]}
       AUDIT_ISSUER:
       AUDIT_AUDIENCE:
+      AUDIT_PASSKEY_ACR:
       AUDIT_JWKS:
       AUDIT_DATA_KEY:
       AUDIT_POSTGRES:

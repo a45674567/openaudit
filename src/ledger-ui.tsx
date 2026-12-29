@@ -65,6 +65,10 @@ export function Ledger({
       <p>
         Import a CSV with journal, account, posting_date, debit, credit,
         entered_by and entry_type. Use ISO dates and 0 for the opposite side.
+        Optional posting_time (local time), privileged (yes/true/1) and
+        bank_reference enable extra checks. Journal review lists postings
+        outside 07:00–20:00, flagged users, repeated references and possible
+        reversals within 31 days separately from the original flags.
       </p>
       <label>
         Run full-population tests

@@ -4,6 +4,7 @@ import { amount, current, decimal, money, uuid } from "./core";
 import { Sign, type Props } from "./engagement";
 import { draw, type Item } from "./audit";
 import {
+  discoverySize,
   hits,
   project,
   checkTests,
@@ -98,6 +99,7 @@ export function Sampling(props: Props) {
             </details>
           );
         })}
+      {!!rows.length && <Discovery key={rows.length} count={rows.length} />}
     </>
   );
 }
@@ -558,5 +560,52 @@ function EvaluationPanel({
       )}
       {error && <p role="alert">{error}</p>}
     </section>
+  );
+}
+
+function Discovery({ count }: { count: number }) {
+  const [minimum, set] = useState(1),
+    [level, choose] = useState(95);
+  return (
+    <details className="group">
+      <summary>Discovery sampling planner</summary>
+      <p>
+        For simple random selection without replacement, plan to detect at least
+        one exception if the population contains the stated minimum. No
+        conclusion about misstatement or audit sufficiency follows.
+      </p>
+      <label>
+        Minimum exceptions in the population
+        <input
+          type="number"
+          min={1}
+          max={count}
+          value={minimum || ""}
+          onChange={(e) => set(Number(e.target.value))}
+        />
+      </label>
+      <label>
+        Detection probability
+        <select value={level} onChange={(e) => choose(Number(e.target.value))}>
+          {[90, 95, 99].map((x) => (
+            <option key={x} value={x}>
+              {x}%
+            </option>
+          ))}
+        </select>
+      </label>
+      <p role="status">
+        {Number.isSafeInteger(minimum) &&
+        minimum > 0 &&
+        minimum <= count &&
+        count <= 10000000
+          ? "Select at least " +
+            discoverySize(count, minimum, level) +
+            " of " +
+            count +
+            " using Random. Record assumptions in the justification."
+          : "Check population and exception count."}
+      </p>
+    </details>
   );
 }

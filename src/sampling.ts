@@ -297,3 +297,45 @@ export function evaluationStatus(
   if (!approved.has(e.id)) return "Awaiting review";
   return p.retired ? "Retired" : "Reviewed";
 }
+
+// Exact finite-population discovery design. The probability of missing every
+// deviation is C(N - n, D) / C(N, D), with n and D interchangeable.
+export function discoverySize(
+  population: number,
+  deviations: number,
+  confidence: number,
+) {
+  if (
+    ![population, deviations, confidence].every(Number.isSafeInteger) ||
+    population < 1 ||
+    population > 10000000 ||
+    deviations < 1 ||
+    deviations > population ||
+    confidence < 1 ||
+    confidence > 99
+  )
+    throw Error(
+      "Check the population, minimum deviation count and whole confidence percentage.",
+    );
+  function enough(n: number) {
+    if (n > population - deviations) return true;
+    let miss = 100n,
+      threshold = BigInt(100 - confidence);
+    const limit = Math.min(n, deviations),
+      excluded = Math.max(n, deviations);
+    for (let i = 0; i < limit; i++) {
+      miss *= BigInt(population - excluded - i);
+      threshold *= BigInt(population - i);
+      if (miss <= threshold) return true;
+    }
+    return false;
+  }
+  let low = 1,
+    high = population - deviations + 1;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (enough(mid)) high = mid;
+    else low = mid + 1;
+  }
+  return low;
+}

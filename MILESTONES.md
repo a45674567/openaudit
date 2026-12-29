@@ -58,3 +58,9 @@ Reviewed the README, trace workflow and local and self-hosted options. The [tria
 ### 0.33 release verification follow-up
 
 The first Windows candidate timed out waiting on the laws-register fixture. The timeout alone did not establish the cause. Integration tests used overlapping random port ranges and several waited on stdout without observing early process exit. Test servers now bind loopback port zero so the OS chooses an available port. Fixtures check the full readiness line and fail promptly on exit, invalid output or startup error without logging configuration. Normal fixed-port startup is unchanged. Regression tests cover exit before readiness and two simultaneous listeners.
+
+## 0.36 · Distribution and reliability pilot
+
+The [pilot guide](PILOT.md) distinguishes working features from remaining acceptance gates. Normal releases retain the ad-hoc macOS signature and detached Cosign verification. The protected publisher paths need a credentialled run and independent install tests. The update tool stages local packages. A scheduled SQLite job performs actual isolated recoveries.
+
+Independent Python and TypeScript round trips cover 2.0 inventory and exact reconstruction from a matching donor. The separate Rust reader uses zip, serde_json and sha2 for a structural interoperability check. Its dependencies are outside the desktop runtime. The application gained optional OIDC assurance policy, local cursor locking, transfer recovery, offline search, PDF comparison, supplier checks, four review thread actions, draft rollover, journal review, finite-population planning and synthetic Australian reconciliation tools. The VBA module is source only. No refactoring of standards decisions, telemetry or model service was added.

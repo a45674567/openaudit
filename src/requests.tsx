@@ -202,7 +202,32 @@ export function Requests({
           <strong>{r.title}</strong>
           <p>
             {r.recipient} · Due {r.due} · {r.status} {r.name}
+            {r.status === "Requested" &&
+              r.due <
+                new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+                  .toISOString()
+                  .slice(0, 10) && <strong> · Overdue</strong>}
           </p>
+          {!client && r.status === "Requested" && (
+            <details>
+              <summary>Prepare reminder</summary>
+              <label>
+                Review before sending manually
+                <textarea
+                  readOnly
+                  value={
+                    "Hello " +
+                    r.recipient +
+                    ",\nPlease upload the requested synthetic document through the firm portal.\n" +
+                    r.title +
+                    " · Due " +
+                    r.due +
+                    "\nPlease do not email records or supply real data."
+                  }
+                />
+              </label>
+            </details>
+          )}
           {client && r.status === "Requested" && (
             <label>
               Upload one PDF, up to 20 MB

@@ -17,7 +17,7 @@ with sync_playwright() as pw:
             page.locator('[name=size]').fill("1")
             page.locator('[name=reason]').fill("Sample evaluation conflict")
             page.get_by_text("Draw sample").click()
-            page.locator(".content summary").first.wait_for()
+            page.locator(".content summary").filter(has_text=" of ").first.wait_for()
             page.get_by_role('button',name='Risks').click()
             page.get_by_text('New risk',exact=True).click()
             page.locator('[name=area]').fill("Receivables")
@@ -83,7 +83,7 @@ with sync_playwright() as pw:
         for page,amount in ((a,'10.90'),(b,'10.95')):
             page.context.set_offline(True)
             page.get_by_role('button',name='Sampling').click()
-            page.locator('.content summary').first.click()
+            page.locator('.content summary').filter(has_text=' of ').first.click()
             page.get_by_label('Audited AUD').fill(amount)
             page.get_by_text('Save evaluation draft').click()
             page.get_by_text('Revise evaluation').wait_for()

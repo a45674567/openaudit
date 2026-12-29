@@ -195,6 +195,79 @@ export function Sign({
   );
 }
 export function Papers(props: Props & { start?: PaperStart }) {
+  const [targets, setTargets] = useState<Record<number, string>>({
+    1: props.start?.target ?? "",
+  });
+  function claim(tab: number, target: string) {
+    const existing =
+      target && tabs.find((id) => id !== tab && targets[id] === target);
+    if (existing) {
+      select(existing);
+      return false;
+    }
+    setTargets((t) => ({ ...t, [tab]: target }));
+    return true;
+  }
+  const [tabs, update] = useState<number[]>([1]),
+    [active, select] = useState(1);
+  return (
+    <>
+      <div className="paperTabs" aria-label="Workpaper tabs">
+        {tabs.map((id) => (
+          <button
+            key={id}
+            aria-pressed={active === id}
+            onClick={() => select(id)}
+          >
+            Tab {id}
+          </button>
+        ))}
+        <button
+          disabled={tabs.length >= 5}
+          onClick={() => {
+            const id = Math.max(...tabs) + 1;
+            update([...tabs, id]);
+            select(id);
+          }}
+        >
+          New tab
+        </button>
+        {tabs.length > 1 && (
+          <button
+            onClick={() => {
+              if (!confirm("Close this tab and discard any unsaved input?"))
+                return;
+              const left = tabs.filter((id) => id !== active);
+              update(left);
+              select(left[0]);
+              setTargets((t) => ({ ...t, [active]: "" }));
+            }}
+          >
+            Close tab
+          </button>
+        )}
+      </div>
+      {tabs.length > 1 && (
+        <small>
+          Save changes before leaving Workpapers. Tabs stay open only in this
+          view.
+        </small>
+      )}
+      {tabs.map((id) => (
+        <div key={id} className="paperTab" hidden={active !== id}>
+          <PaperEditor
+            {...props}
+            claim={(target) => claim(id, target)}
+            start={id === 1 ? props.start : undefined}
+          />
+        </div>
+      ))}
+    </>
+  );
+}
+function PaperEditor(
+  props: Props & { start?: PaperStart; claim: (id: string) => boolean },
+) {
   const { events, actor, append, pick } = props,
     { rows, state } = current(events),
     { papers, reviewed, invalid, exposure, net, risks, misstatements } =
@@ -227,6 +300,7 @@ export function Papers(props: Props & { start?: PaperStart }) {
       existing?.evidence.map((l) => l.row) ?? [],
     );
   function edit(id: string, data?: Item<"paper">, i = 0) {
+    if (!props.claim(id)) return;
     set(id);
     bind(data?.response);
     choose(i);
@@ -301,7 +375,12 @@ export function Papers(props: Props & { start?: PaperStart }) {
     );
   return (
     <>
-      <button onClick={() => set("")}>
+      <button
+        onClick={() => {
+          props.claim("");
+          set("");
+        }}
+      >
         <ChevronLeft />
         Workpapers
       </button>

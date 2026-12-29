@@ -26,6 +26,7 @@ export const manifest = z.object({
     "1.19",
     "1.20",
     "1.21",
+    "2.0",
   ]),
   engagement: z.uuid(),
   files: z.record(z.string().min(1), z.string().regex(/^[0-9a-f]{64}$/)),

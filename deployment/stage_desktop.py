@@ -49,6 +49,8 @@ def collect(artifacts, sha, version, downloads, output):
                     documents.extend(["deployment/RECOVERY.md", "deployment/SIGNING.md"])
                 if "MILESTONES.md" in z.namelist():
                     documents.extend(["MILESTONES.md", "ENGINEERING.md"])
+                if "PILOT.md" in z.namelist():
+                    documents.append("PILOT.md")
                 for doc in documents:
                     data = z.read(doc).replace(b"\r\n", b"\n")
                     if doc not in shared:
@@ -91,7 +93,7 @@ def stage():
     sha = run["head_sha"]
     require(os.environ["GITHUB_SHA"] == sha, "Signing workflow must use the built commit")
     require(run["conclusion"] == "success" and run["path"] == ".github/workflows/build.yml"
-            and run["event"] == "push" and run["head_branch"] == "main"
+            and run["event"] in ("push", "workflow_dispatch") and run["head_branch"] == "main"
             and run["head_repository"]["full_name"] == repo, "Expected a successful main build")
     require(release["draft"] and not release["assets"] and release["target_commitish"] == sha,
             "Expected an empty draft targeting the exact build commit")

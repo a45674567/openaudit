@@ -27,6 +27,17 @@ export async function stage(e: Event, send: Transfer) {
   const meta = { id: e.id, hash: value.hash, length: value.data.length };
   const response = await send({ ...meta, action: "status" });
   const complete = new Set(response.parts);
+  if (
+    !Array.isArray(response.parts) ||
+    complete.size !== response.parts.length ||
+    response.parts.some(
+      (n) =>
+        !Number.isSafeInteger(n) ||
+        n < 0 ||
+        n >= Math.ceil(value.data.length / width),
+    )
+  )
+    throw Error("Invalid transfer checkpoint");
   for (let i = 0; i * width < value.data.length; i++) {
     if (complete.has(i)) continue;
     await send({
@@ -68,8 +79,17 @@ export async function receive(
       continue;
     }
     if (cached && typeof cached.data !== "string" && key) {
-      chunks.push(new TextDecoder().decode(await unseal(key, id, cached.data)));
-      continue;
+      try {
+        chunks.push(
+          new TextDecoder("utf-8", { fatal: true }).decode(
+            await unseal(key, id, cached.data),
+          ),
+        );
+        continue;
+      } catch {
+        // Only discard an invalid transfer cache entry. The original is on the server.
+        await cache.delete(id);
+      }
     }
     const { data } = await send({ ...meta, action: "read", part: i });
     if (!data || data.length !== Math.min(width, length - i * width))
@@ -80,10 +100,14 @@ export async function receive(
     });
     chunks.push(data);
   }
-  field.data = chunks.join("");
-  if ((await hash(bytes(field.data))) !== field.hash) {
+  const merged = chunks.join("");
+  try {
+    if (merged.length !== length || (await hash(bytes(merged))) !== field.hash)
+      throw Error();
+  } catch {
     await cache.bulkDelete(ids);
     throw Error("Invalid file fingerprint");
   }
+  field.data = merged;
   return ids;
 }

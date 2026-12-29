@@ -51,3 +51,19 @@ Run `node --test test/recovery.test.ts` and `bash test/postgres.sh` for disposab
 ### File format
 
 OAB1 is a server backup, separate from portable .audit files. It uses a four-byte ASCII identifier, a one-byte S or P type and a random 12-byte nonce as authenticated header, followed by AES-256-GCM ciphertext and a 16-byte tag. The key is never embedded. The tool authenticates before parsing or publishing restored bytes. Exit codes are 0 for success, 1 for operation failure and 2 for usage errors.
+
+## Scheduled SQLite rehearsal
+
+Use a private directory on an encrypted volume. For systemd, adapt the paths in openaudit-snapshot.service and openaudit-snapshot.timer. Set the original mode, database key and independent backup key in a protected backup-only environment file. Verify the service user can run Node 24 and Python 3.10+, access the database and create files on the backup volume. Test once manually before enabling the timer. It runs every six hours UTC with catch-up after downtime. Monitor service failures and storage capacity. Retention and immutable off-site copies remain an operator responsibility. No backups are deleted automatically.
+
+```sh
+umask 077
+export TMPDIR=/private/rehearsal
+python3 deployment/snapshot.py /private/rehearsal --create /data/audit.sqlite
+python3 deployment/snapshot.py /private/rehearsal --status
+python3 deployment/snapshot.py /private/rehearsal --as-of 2026-06-30T23:59:59Z -o /private/recovery/trial.sqlite
+```
+
+The first command creates, authenticates and restores the snapshot in a temporary directory. It compares inventories, then records the UTC job start time, duration, digest and counts. The status command checks local files against those reports and exits nonzero on missing or mismatched reports or an empty inventory. Keep an independently protected copy of the inventory. Local digests alone cannot detect deletion of a snapshot and its report together.
+
+The time selector chooses the latest snapshot **started** on or before the cutoff. Writes during the snapshot may be included. It cannot replay transactions or guarantee exact historical state. Use native database recovery controls for that purpose. The PostgreSQL procedure above remains separate.

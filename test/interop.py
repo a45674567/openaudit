@@ -50,3 +50,27 @@ with TemporaryDirectory() as directory:
     with ZipFile(output) as current:
         assert json.loads(current.read('manifest.json'))['version'] == '1.0'
     print('Independent reader, writer, evidence and 0.2 migration passed')
+
+    from recover import recover
+    preview=Path(directory)/'preview.audit'
+    write(preview,events,blobs,v2=True)
+    assert read(preview)==(events,blobs)
+    run(['node','validate.mjs',str(preview)],check=True)
+    run(['node','--input-type=module','-e',"""
+    import {snapshot,restore} from './src/archive.ts';
+    import {readFileSync,writeFileSync} from 'node:fs';
+    const log=await restore(new File([readFileSync(process.argv[1])],"test.audit"));
+    writeFileSync(process.argv[2],await snapshot(log,true))
+    """,str(preview),str(output)],check=True)
+    assert read(output)==(events,blobs)
+    original=preview.read_bytes()
+    broken=Path(directory)/'broken.audit'
+    repair=Path(directory)/'repair.audit'
+    broken.write_bytes(original.replace(data,b'x'*len(data)))
+    try: recover(broken,preview,'0'*64,repair)
+    except ValueError:pass
+    else:raise AssertionError('Wrong inventory accepted')
+    assert not repair.exists()
+    assert recover(broken,preview,sha256(original).hexdigest(),repair)==list(blobs)
+    assert repair.read_bytes()==original and broken.read_bytes()!=original
+    print('2.0 preview and exact recovery passed')

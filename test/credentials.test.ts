@@ -28,6 +28,15 @@ test("OIDC checks signature, issuer, audience, time and configured subject with 
       .setProtectedHeader({ alg: "ES256" })
       .sign(signer));
   assert.deepEqual(await verify(await sign({})), account);
+  const passkeyAcr = "urn:test:webauthn";
+  const strong = makeAuthorizer({ ...config, passkeyAcr }, () =>
+    createLocalJWKSet({ keys: [jwk] }),
+  );
+  assert.equal(await strong(await sign({})), undefined);
+  assert.equal(await strong(await sign({ acr: "pwd" })), undefined);
+  assert.deepEqual(await strong(await sign({ acr: passkeyAcr })), account);
+  const { configuration } = await import("../configuration.mjs");
+  assert.throws(() => configuration({ AUDIT_PASSKEY_ACR: passkeyAcr }), /OIDC/);
   for (const override of [
     { iss: issuer + "/other" },
     { aud: "other" },

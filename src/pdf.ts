@@ -32,6 +32,7 @@ export async function extract(file: File) {
   let text = "",
     engine = "PDF.js",
     region: Box | undefined;
+  const confidence: number[] = [];
   const spans: { s: string; b: Box }[] = [];
   try {
     for (let page = 1; page <= Math.min(pdf.numPages, 10); page++) {
@@ -66,7 +67,7 @@ export async function extract(file: File) {
             });
           if (i.hasEOL) line += "\n";
         }
-      if (!line.trim() && page === 1) {
+      if (!line.trim() && page <= 3) {
         const { createWorker } = await import("tesseract.js");
         const w = await createWorker("eng", 1, {
           workerPath: location.origin + "/worker.min.js",
@@ -74,8 +75,15 @@ export async function extract(file: File) {
           langPath: location.origin,
         });
         try {
-          line = (await w.recognize((await render(data, 1)).canvas)).data.text;
-          engine = "Tesseract";
+          const result = (
+            await w.recognize((await render(data, page, 1600)).canvas)
+          ).data;
+          line = result.text;
+          confidence.push(result.confidence);
+          engine =
+            "Tesseract · lowest page confidence " +
+            Math.min(...confidence) +
+            "%";
         } finally {
           await w.terminate();
         }
@@ -85,6 +93,13 @@ export async function extract(file: File) {
   } finally {
     await pdf.loadingTask.destroy();
   }
+  engine +=
+    " · " +
+    (/\bcredit (?:note|memo)\b/i.test(text)
+      ? "Possible credit note"
+      : /\binvoice\b/i.test(text)
+        ? "Possible invoice"
+        : "Unclassified");
   const field = (re: RegExp) => text.match(re)?.[1]?.trim() || "";
   const total = field(
     /(?:\btotal(?:\s+(?:aud|due|incl\.? gst))?|amount due)\s*[:$ ]*([-\d,]+\.\d\d)/i,

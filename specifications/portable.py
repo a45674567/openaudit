@@ -709,6 +709,14 @@ def check(engagement, events, blobs):
         raise ValueError('Missing root or inconsistent attachments')
 
 
+def inventory(events,files):
+    lines=['OpenAudit 2.0','Sequence\tEvent\tKind\tTarget']
+    for n,e in enumerate(events,1):
+        lines.append('\t'.join([str(n),e['id'],e['payload']['kind'],e['target']]))
+    lines.append('SHA256\tFile')
+    lines.extend(files[k]+'\t'+k for k in sorted(files) if k!='integrity/inventory.txt')
+    return ('\n'.join(lines)+'\n').encode()
+
 def read(source):
     with ZipFile(source) as archive:
         files = [f for f in archive.infolist() if not f.is_dir()]
@@ -717,7 +725,7 @@ def read(source):
                 any(f.compress_type != ZIP_STORED or '..' in f.filename or f.filename.startswith('/') for f in files)):
             raise ValueError('Invalid ZIP structure')
         manifest = json.loads(archive.read('manifest.json'))
-        if manifest['version'] not in ['0.1','0.2'] + [f'1.{i}' for i in range(22)]:
+        if manifest['version'] not in ['0.1','0.2','2.0'] + [f'1.{i}' for i in range(22)]:
             raise ValueError('Unsupported version')
         if names-{'manifest.json'} != set(manifest['files']):
             raise ValueError('Incomplete manifest')
@@ -728,6 +736,10 @@ def read(source):
                 raise ValueError('Invalid fingerprint')
     events = [json.loads(s) for s in data.pop('audit-trail.jsonl').splitlines()]
     minor = int(manifest['version'][2:]) if manifest['version'].startswith('1.') else -1
+    if manifest['version']=='2.0':
+        minor=21
+        if data.pop('integrity/inventory.txt')!=inventory(events,manifest['files']):
+            raise ValueError('Invalid integrity inventory')
     if minor<21 and has_contracts(events):
         raise ValueError("Contracts require format 1.21")
     if minor<20 and has_procedures(events):
@@ -781,7 +793,7 @@ def read(source):
     return events, data
 
 
-def write(destination, events, blobs):
+def write(destination, events, blobs, v2=False):
     engagement = events[0]['eng']
     check(engagement, events, blobs)
     data = dict(blobs)
@@ -832,6 +844,11 @@ def write(destination, events, blobs):
         version = '1.21'
     manifest = {'version':version, 'engagement':engagement,
                 'files':{k:sha256(v).hexdigest() for k,v in data.items()}}
+    if v2:
+        manifest['version']='2.0'
+        path='integrity/inventory.txt'
+        data[path]=inventory(events,manifest['files'])
+        manifest['files'][path]=sha256(data[path]).hexdigest()
     data['manifest.json'] = encode(manifest)
     if sum(map(len, data.values())) + sum(2*len(k)+76 for k in data)+22 > LIMIT:
         raise ValueError('Package exceeds limit')
@@ -851,11 +868,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?')
     parser.add_argument('--write', type=Path, help='write a new archive, or an example without a source')
-    parser.add_argument('--version', action='version', version='OpenAudit format 1.21')
+    parser.add_argument('--v2',action='store_true',help='write the experimental 2.0 profile')
+    parser.add_argument('--version', action='version', version='OpenAudit format 2.0 preview')
     options = parser.parse_args()
     if not (options.source or options.write):
         parser.error('Provide a snapshot or --write FILE')
     log, files = read(options.source) if options.source else example()
     if options.write:
-        write(options.write, log, files)
+        write(options.write, log, files, v2=options.v2)
     print(f'{len(log)} events and {len(files)} attachments')

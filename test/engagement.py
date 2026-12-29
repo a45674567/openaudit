@@ -17,7 +17,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     fill('size','4')
     fill('reason','Synthetic population')
     click('Draw sample')
-    p.locator('summary').first.click()
+    p.locator('summary').filter(has_text=' of ').first.click()
     p.once('dialog',lambda d:d.accept() if d.message=='Sample verified' else (_ for _ in ()).throw(Exception(d.message)))
     click('Verify selection')
     click('Planning')

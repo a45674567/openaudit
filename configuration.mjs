@@ -49,6 +49,9 @@ export function configuration(env) {
     (!https(issuer) || !https(jwks) || !audience?.trim())
   )
     throw Error("Configure HTTPS issuer, JWKS URL and audience together");
+  const passkeyAcr = env.AUDIT_PASSKEY_ACR || undefined;
+  if (passkeyAcr && (!jwks || !/^[!-~]{1,200}$/.test(passkeyAcr)))
+    throw Error("Passkey assurance requires an exact ACR value and OIDC configuration");
   const offlineHours = Number(env.AUDIT_OFFLINE_HOURS || (hardened ? 24 : 168));
   const limit = hardened ? 24 : 8760;
   if (
@@ -126,6 +129,7 @@ export function configuration(env) {
     hardened,
     users,
     issuer,
+    passkeyAcr,
     audience,
     jwks,
     key,

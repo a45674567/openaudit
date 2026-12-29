@@ -1,8 +1,12 @@
-# OpenAudit 0.33.0 · Evidence Workbench
+# OpenAudit 0.36.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.36 · Synthetic pilot
+
+See the [new walkthrough and acceptance checklist](PILOT.md). Try Ctrl or ⌘ K, the Completion dashboard, draft rollover, multiple workpaper tabs, invoice comparison, ledger review, the finite population planner and optional 2.0 export. Operator tools cover signed update staging, scheduled SQLite recovery rehearsals and exact archive recovery. The standard desktop prerelease still lacks publisher trust.
 
 ## Design specifications
 

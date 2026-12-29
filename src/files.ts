@@ -166,6 +166,7 @@ export async function workbook(events: Event[], exercise = false) {
       "Reason",
       "Source",
       "Line",
+      "Source links",
     ]),
     evidence = tab("Evidence", [
       "Row",
@@ -184,6 +185,7 @@ export async function workbook(events: Event[], exercise = false) {
       "Action",
       "Details",
       "Revision",
+      "Thread action",
     ]),
     imports = tab("Reconciliation", ["Source", "Rows", "AUD", "Rejected"]);
   const audit = readiness(events);
@@ -2641,7 +2643,15 @@ export async function workbook(events: Event[], exercise = false) {
       p.rejected.forEach((s) => imports.addRow([p.source, "", "", s]));
     }
     if (["decision", "review", "note"].includes(p.kind))
-      reviews.addRow([e.target, e.by, e.at, p.kind, JSON.stringify(p), e.id]);
+      reviews.addRow([
+        e.target,
+        e.by,
+        e.at,
+        p.kind,
+        JSON.stringify(p),
+        e.id,
+        JSON.stringify(e.extensions?.["org.openaudit.thread"] ?? null),
+      ]);
   }
   const findings = [...audit.claims.versions, ...audit.laws.versions].flatMap(
     (e) =>
@@ -2699,6 +2709,12 @@ export async function workbook(events: Event[], exercise = false) {
     line.getCell(5).numFmt = "#,##0.00";
     if (decision?.status !== "Matched")
       exceptions.addRow([r.id, r.supplier, status, decision?.reason]);
+    if (decision?.links.length) {
+      line.getCell(10).value = {
+        text: decision.links.length + " documents",
+        hyperlink: "#'Evidence'!A" + (evidence.rowCount + 1),
+      };
+    }
     for (const l of decision?.links || []) {
       const d = docs.find((x) => x.id === l.doc)!,
         b = l.region;

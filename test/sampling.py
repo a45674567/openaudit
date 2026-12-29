@@ -33,7 +33,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
 
     def sample():
         click("Sampling")
-        page.locator(".content summary").first.click()
+        page.locator(".content summary").filter(has_text=" of ").first.click()
 
     def export(label, filename):
         click("Export")
@@ -47,7 +47,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     fill("size","1")
     fill("reason","Test the sample projection")
     click("Draw sample")
-    page.locator(".content summary").first.click()
+    page.locator(".content summary").filter(has_text=" of ").first.click()
     row = page.locator(".sampleItem button")
     recorded = Decimal(re.search(r'\$([\d,.]+)', row.inner_text()).group(1).replace(',', ''))
     row.click()

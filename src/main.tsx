@@ -1,3 +1,13 @@
+import { TieOut } from "./tieout";
+import { bridge, splitInvoices, rollover, preset, mappings } from "./pilot";
+import {
+  Conversations,
+  Finder,
+  Overview,
+  Device,
+  Trends,
+  Compare,
+} from "./pilot-ui";
 import { Exercise, DrillSettings } from "./drill-ui";
 import { isFrozen } from "./core";
 import {
@@ -270,6 +280,7 @@ function App({ win }: { win?: WindowsUI }) {
     [syncState, U] = useState(""),
     [version, R] = useState(0),
     [docId, D] = useState(""),
+    [width, resize] = useState(47),
     [page, L] = useState(0);
   const [input, A] = useState<{
     name: string;
@@ -345,6 +356,17 @@ function App({ win }: { win?: WindowsUI }) {
   }, [eng, version]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === (localStorage.getItem("finderKey") || "k") &&
+        !modal &&
+        !busy &&
+        !locked
+      ) {
+        e.preventDefault();
+        M("Find and navigate");
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key === "f" && !modal) {
         const s = document.querySelector<HTMLInputElement>("#search");
         if (s) {
@@ -355,7 +377,7 @@ function App({ win }: { win?: WindowsUI }) {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [modal]);
+  }, [modal, busy, grants, eng, clock]);
   const grant = grants?.get(eng);
   const locked = !grants || expired(grant);
   useEffect(() => {
@@ -583,6 +605,14 @@ function App({ win }: { win?: WindowsUI }) {
               Import
             </button>
             <strong>{s.title}</strong>
+            <button
+              aria-label="Find and navigate"
+              title="Find and navigate"
+              disabled={locked}
+              onClick={() => M("Find and navigate")}
+            >
+              <Search />
+            </button>
             <button disabled={!s.canExport} onClick={() => M("Export")}>
               <ArrowUpFromLine />
               Export
@@ -615,7 +645,17 @@ function App({ win }: { win?: WindowsUI }) {
         {!firm &&
           selected &&
           (["Workbench", "Exceptions", "Reviews"].includes(view) ? (
-            <div className={"split " + (id ? "detail" : "")}>
+            <div
+              className={"split workSplit " + (id ? "detail" : "")}
+              style={{
+                gridTemplateColumns:
+                  "minmax(430px," +
+                  width +
+                  "fr) minmax(390px," +
+                  (100 - width) +
+                  "fr)",
+              }}
+            >
               <section className="listing">
                 <div className="heading">
                   <h2>
@@ -713,6 +753,16 @@ function App({ win }: { win?: WindowsUI }) {
                     </>
                   )}
                   <span className="grow" />
+                  <input
+                    type="range"
+                    className="panelSize"
+                    aria-label="Transaction panel width"
+                    min="34"
+                    max="64"
+                    step="1"
+                    value={width}
+                    onChange={(e) => resize(Number(e.target.value))}
+                  />
                   Total AUD{" "}
                   <b>{money(list.reduce((n, r) => n + BigInt(r.cents), 0n))}</b>
                 </footer>
@@ -772,7 +822,7 @@ function App({ win }: { win?: WindowsUI }) {
                       <ArrowLeft />
                       Invoices
                     </button>
-                    <Viewer key={doc.id} doc={doc} region={doc.region} />
+                    <Compare key={doc.id} doc={doc} docs={docs} />
                     <p>
                       {doc.supplier} · {doc.date} · {doc.engine} · ABN{" "}
                       {doc.abn || "—"} · GST {doc.gst || "—"}
@@ -811,7 +861,11 @@ function App({ win }: { win?: WindowsUI }) {
               ) : view === "Sampling" ? (
                 <Sampling key={eng} {...context} />
               ) : view === "Workpapers" ? (
-                <Papers key={eng} {...context} start={paperStart} />
+                <Papers
+                  key={eng + ":" + (paperStart?.target ?? "")}
+                  {...context}
+                  start={paperStart}
+                />
               ) : view === "Risks" ? (
                 <Risks
                   key={eng}
@@ -939,10 +993,15 @@ function App({ win }: { win?: WindowsUI }) {
                   open={go}
                 />
               ) : view === "Completion" ? (
-                <Completion {...context} />
+                <>
+                  <Overview {...context} go={go} />
+                  <Completion {...context} />
+                </>
               ) : view === "Analytics" ? (
                 <>
                   <Ledger key={eng} {...context} />
+                  <Trends {...context} />
+                  <TieOut {...context} />
                   <h2>Transaction tests</h2>
                   <p>
                     Flags for investigation across {rows.length} imported
@@ -1065,6 +1124,29 @@ function App({ win }: { win?: WindowsUI }) {
       {modal && (
         <Modal title={modal} close={() => M("")}>
           {notice}
+          {modal === "Find and navigate" && !locked && (
+            <Finder
+              events={ev}
+              go={(name) => {
+                go(name);
+                M("");
+              }}
+              pick={(r) => {
+                context.pick(r);
+                M("");
+              }}
+              document={(id) => {
+                go("Documents");
+                D(id);
+                M("");
+              }}
+              openPaper={(target) => {
+                go("Workpapers");
+                setPaperStart({ target });
+                M("");
+              }}
+            />
+          )}
           {modal === "Engagements" && (
             <>
               {all
@@ -1104,6 +1186,37 @@ function App({ win }: { win?: WindowsUI }) {
                   Create engagement
                 </button>
               </form>
+              {!locked && !grant && selected && (
+                <details className="group">
+                  <summary>Roll forward standalone engagement</summary>
+                  <p>
+                    Create a new period with draft workpaper titles, procedures
+                    and references. Reassess every risk. Prior evidence,
+                    results, adjustments, assignments and approvals stay in the
+                    original file.
+                  </p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const period = String(
+                        new FormData(e.currentTarget).get("next"),
+                      );
+                      run(async () => {
+                        const next = rollover(ev, period, context.actor);
+                        await save(next);
+                        select(next[0].eng);
+                        go("Workpapers");
+                      });
+                    }}
+                  >
+                    <label>
+                      New reporting period
+                      <input required name="next" />
+                    </label>
+                    <button>Create next period</button>
+                  </form>
+                </details>
+              )}
             </>
           )}
           {modal === "Import" && (
@@ -1199,13 +1312,35 @@ function App({ win }: { win?: WindowsUI }) {
                 />
               </label>
               <p>
-                Use synthetic data only. Unlabelled totals default to AUD.
-                Scanned first pages use local OCR.
+                Use synthetic data only. Unlabelled totals default to AUD. Local
+                OCR checks image-only pages among the first three. Verify
+                suggested types and amounts.
               </p>
             </>
           )}
           {modal === "Map columns" && input && (
             <>
+              <label>
+                Transaction export preset
+                <select
+                  defaultValue=""
+                  onChange={(e) => {
+                    const v = e.target.value as keyof typeof mappings;
+                    if (v) A({ ...input, map: preset(v, input.rows[0]) });
+                  }}
+                >
+                  <option disabled value="">
+                    Choose a column layout
+                  </option>
+                  {Object.keys(mappings).map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              <small>
+                Check the suggested columns and confirm one row per transaction.
+                Unmapped currencies default to AUD.
+              </small>
               {columns.map((c, i) => (
                 <label key={c}>
                   {c}
@@ -1281,14 +1416,18 @@ function App({ win }: { win?: WindowsUI }) {
                   Download synthetic evidence pack
                 </button>
               </details>
-              {["Excel evidence pack", "Portable audit file"].map((s, i) => (
+              {[
+                "Excel evidence pack",
+                "Portable audit file",
+                "Portable 2.0 preview",
+              ].map((s, i) => (
                 <button
                   key={s}
                   onClick={() =>
                     run(async () => {
                       await download(
                         "Engagement-" + eng + (i ? ".audit" : ".zip"),
-                        await (i ? snapshot(ev) : workbook(ev)),
+                        await (i ? snapshot(ev, i === 2) : workbook(ev)),
                       );
                       M("");
                     })
@@ -1328,7 +1467,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.33.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.36.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
@@ -1336,6 +1475,27 @@ function App({ win }: { win?: WindowsUI }) {
                 </p>
                 <button className="primary">Save</button>
               </form>
+              {!locked && (
+                <>
+                  <button onClick={() => M("Find and navigate")}>
+                    Search this engagement
+                  </button>
+                  <Device eng={eng} />
+                  <label>
+                    Search shortcut
+                    <select
+                      defaultValue={localStorage.getItem("finderKey") || "k"}
+                      onChange={(e) =>
+                        localStorage.setItem("finderKey", e.target.value)
+                      }
+                    >
+                      <option value="k">Ctrl / ⌘ K</option>
+                      <option value="j">Ctrl / ⌘ J</option>
+                      <option value="off">Disabled</option>
+                    </select>
+                  </label>
+                </>
+              )}
               <VaultSettings />
               <DrillSettings />
             </>
@@ -1435,7 +1595,12 @@ function App({ win }: { win?: WindowsUI }) {
                 {row.supplier} · {row.invoice}
               </b>
               {ev
-                .filter((e) => e.target === row.id && e.payload.kind !== "row")
+                .filter(
+                  (e) =>
+                    e.target === row.id &&
+                    e.payload.kind !== "row" &&
+                    e.payload.kind !== "note",
+                )
                 .map((e) => (
                   <p key={e.id}>
                     {e.by} · {e.payload.kind}
@@ -1447,6 +1612,12 @@ function App({ win }: { win?: WindowsUI }) {
                         : ""}
                   </p>
                 ))}
+              <Conversations
+                events={ev}
+                row={row}
+                actor={context.actor}
+                run={run}
+              />
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1532,6 +1703,13 @@ function Inspect({
     S(link ? link.region : docs.find((d) => d.id === id)?.region);
   }
   const others = links.filter((x) => x.doc !== key);
+  const pairs = useMemo(() => splitInvoices(row, docs), [row, docs]);
+  const combined = d
+    ? bridge(row, [
+        ...others.flatMap((l) => docs.filter((d) => d.id === l.doc)),
+        d,
+      ])
+    : null;
   const warning =
     candidate?.warning ||
     (ranked.length > 1 &&
@@ -1624,6 +1802,33 @@ function Inspect({
               {d.currency && money(d.cents)}
               <br />
               Pinned invoices and the current PDF will be saved.
+              <br />
+              {combined ? (
+                <>
+                  Combined {money(combined.total)} · Transaction less evidence{" "}
+                  {money(combined.difference)}
+                  {combined.credit ? " · Includes credit" : ""}
+                </>
+              ) : (
+                "Verify currencies and check for repeated evidence."
+              )}
+              {pairs.map(([first, second]) => (
+                <button
+                  key={first.id + second.id}
+                  className="doc"
+                  disabled={frozen}
+                  onClick={() => {
+                    K([
+                      { doc: first.id, region: first.region },
+                      { doc: second.id, region: second.region },
+                    ]);
+                    D(first.id);
+                    S(first.region);
+                  }}
+                >
+                  Replace pins with {first.name} + {second.name}
+                </button>
+              ))}
             </p>
           )}
         </>
@@ -1635,8 +1840,37 @@ function Inspect({
           Reconcile both decisions before saving.
           {info.versions.map((e) => (
             <details key={e.id}>
-              <summary>{e.by}</summary>
-              <pre>{JSON.stringify(e.payload, null, 2)}</pre>
+              <summary>
+                {e.by} ·{" "}
+                {e.payload.kind === "decision" && e.payload.value.status}
+              </summary>
+              {e.payload.kind === "decision" && (
+                <>
+                  <p>{e.payload.value.reason}</p>
+                  <p>
+                    {e.payload.value.links
+                      .map(
+                        (l) => docs.find((d) => d.id === l.doc)?.name ?? l.doc,
+                      )
+                      .join(" · ")}
+                  </p>
+                  <button
+                    disabled={frozen}
+                    onClick={() => {
+                      if (e.payload.kind !== "decision") return;
+                      const links = e.payload.value.links;
+                      K(links);
+                      if (links.length) {
+                        D(links[0].doc);
+                        S(links[0].region);
+                      }
+                      N("");
+                    }}
+                  >
+                    Use these links for reconciliation
+                  </button>
+                </>
+              )}
             </details>
           ))}
         </div>

@@ -6,7 +6,7 @@ export const settings = configuration(process.env);
 const { key } = settings;
 const digest = (token) => createHash("sha256").update(token).digest();
 export function makeAuthorizer(
-  { users, issuer, audience, jwks },
+  { users, issuer, audience, jwks, passkeyAcr },
   resolveKeys = createRemoteJWKSet,
 ) {
   const keys = jwks ? resolveKeys(new URL(jwks)) : null;
@@ -28,6 +28,7 @@ export function makeAuthorizer(
         requiredClaims: ["sub", "exp"],
         algorithms: ["RS256", "ES256"],
       });
+      if (passkeyAcr && payload.acr !== passkeyAcr) return;
       return users.find((u) => u.sub === payload.sub);
     } catch {
       return;
