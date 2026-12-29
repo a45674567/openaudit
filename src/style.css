@@ -4,13 +4,13 @@
     sans-serif;
   color-scheme: light dark;
   --base: light-dark(#fff, #242424);
-  --side: light-dark(#ebebed, #303030);
-  --ink: light-dark(#242426, #fafafa);
-  --dim: light-dark(#636368, #bdbdc2);
-  --line: light-dark(#0002, #fff2);
-  --sub: light-dark(#0000000c, #ffffff12);
-  --active: light-dark(#dceafa, #233d5b);
-  --accent: light-dark(#195bb4, #8dc1ff);
+  --side: light-dark(#eff2f5, #20252b);
+  --ink: light-dark(#192632, #f4f7fb);
+  --dim: light-dark(#4c5b6a, #c1ccd7);
+  --line: light-dark(#19395230, #cde3ff35);
+  --sub: light-dark(#1939520e, #dbedff14);
+  --active: light-dark(#deebfa, #193a59);
+  --accent: light-dark(#104f9c, #a0d1ff);
   color: var(--ink);
   background: var(--base);
 }
@@ -71,12 +71,12 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible {
-  outline: 3px solid #3584e4;
+  outline: 3px solid var(--accent);
   outline-offset: -3px;
 }
 button.primary,
 .primary:hover:not(:disabled) {
-  background: #176bd1;
+  background: #135cb5;
   color: white;
   padding-inline: 19px;
   border-radius: 22px;
@@ -112,7 +112,7 @@ section {
   min-height: 0;
 }
 aside {
-  width: 218px;
+  width: 232px;
   background: var(--side);
   padding: 0 10px 12px;
   border-right: 1px solid var(--line);
@@ -149,7 +149,9 @@ aside button {
   font-weight: 500;
 }
 aside button[aria-current="true"] {
-  background: light-dark(#d6d6d9, #ffffff21);
+  background: var(--active);
+  color: var(--accent);
+  box-shadow: inset 3px 0 currentColor;
   font-weight: 640;
 }
 .logo {
@@ -157,7 +159,7 @@ aside button[aria-current="true"] {
   place-items: center;
   width: 28px;
   height: 28px;
-  background: linear-gradient(#529ff3, #1254bc);
+  background: #155db0;
   color: #fff;
   border-radius: 9px;
   box-shadow: inset 0 -2px #0002;
@@ -210,7 +212,7 @@ em {
 }
 .bar {
   padding: 0 12px;
-  box-shadow: 0 1px 3px #0002;
+  border-bottom: 1px solid var(--line);
   z-index: 1;
 }
 .bar strong {
@@ -241,8 +243,8 @@ em {
   font-size: 13px;
 }
 h2 {
-  font-size: 19px;
-  letter-spacing: -0.5px;
+  font-size: 20px;
+  letter-spacing: -0.025em;
   margin: 19px 0;
 }
 h2 em {
@@ -262,7 +264,7 @@ h2 em {
 }
 .cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 56px 89px 86px;
+  grid-template-columns: minmax(0, 1fr) 56px 96px 86px;
   gap: 7px;
   padding: 10px 9px;
   font-size: 12px;
@@ -298,7 +300,7 @@ h2 em {
   content: "";
   position: absolute;
   inset: 0 9px auto;
-  border-top: 1px solid var(--sub);
+  border-top: 1px solid var(--line);
 }
 .line[aria-current="true"],
 .doc[aria-current="true"],
@@ -402,7 +404,8 @@ footer b {
   margin: auto;
   text-align: center;
   color: var(--dim);
-  padding: 45px;
+  padding: 38px 20px;
+  line-height: 1.6;
 }
 .doc {
   width: 100%;
@@ -492,7 +495,7 @@ dialog p {
 }
 @media (max-width: 1120px) {
   aside {
-    width: 188px;
+    width: 205px;
   }
   .listing,
   .detailPane {
@@ -564,8 +567,7 @@ dialog p {
 }
 .group {
   padding: 18px;
-  border-radius: 15px;
-  box-shadow: 0 1px 3px var(--line);
+  border-radius: 12px;
   border: 1px solid var(--line);
   margin: 12px 2px 22px;
   gap: 10px;
@@ -1661,3 +1663,56 @@ select[name="response"] {
 .exercisePage {max-width:44rem; margin:auto; padding:2rem; max-height:100dvh; overflow:auto}
 .exercise {overflow-wrap:anywhere}
 .exercise label {display:block;margin-block:.75rem}
+
+/* Workbench typography and hierarchy. Native shells retain their own chrome. */
+.content > h2:first-child {
+  font-size: 23px;
+  margin-block: 20px 18px;
+  text-wrap: balance;
+}
+.content > p {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.menuGroup h4 {
+  letter-spacing: 0.035em;
+  font-weight: 680;
+  margin-block: 15px 4px;
+}
+.cols, .hint, footer, .ledger, .score {
+  font-variant-numeric: tabular-nums;
+}
+.listing > .cols:not(.line), .listing footer {
+  font-weight: 650;
+  border-block-end: 1px solid var(--line);
+}
+.listing footer {
+  border-block-start: 1px solid var(--line);
+  border-block-end: 0;
+}
+.app[data-shell="standard"] .group :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.app[data-shell="standard"] .group :is(textarea, input, select):focus {
+  background-color: var(--base);
+}
+.app[data-shell="standard"] form.group {
+  gap: 14px;
+}
+::placeholder {
+  color: var(--dim);
+  opacity: 1;
+}
+button.primary:focus-visible {
+  outline: 3px solid white;
+  outline-offset: -5px;
+}
+@media (forced-colors: active) {
+  :focus-visible, button.primary:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+  [aria-current="true"] {
+    border-inline-start: 4px solid Highlight;
+  }
+}

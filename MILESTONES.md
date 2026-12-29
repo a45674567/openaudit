@@ -36,3 +36,9 @@ Reviewed the README and container deployment guidance. The optional Compose exer
 ## 0.31 · AgentCapture
 
 Read the project overview and licence for the automated-access threat model only. No AGPL material was incorporated. A constant synthetic configuration and inert marker path feed the isolated journal. Tests exercise exact paths, silent unknown routes, time grouping, reopening, no submitted identifiers and denial in Docker. No client fingerprinting, credential collection, outbound alerts or active response.
+
+## 0.32 · Hallmark and Unslop
+
+Reviewed both design READMEs and their hierarchy, typography and review guidance. Captured the synthetic evidence viewer, Completion dashboard, Risks and Sampling before changing styles. The shared workbench uses a cool neutral background, stronger blue selection, clearer headings and field boundaries, and tabular amounts. SwiftUI and Fluent retain platform controls. No workflow changes, external fonts, photo assets or remote theme.
+
+Run `python test/design.py OUTPUT [BASELINE]` against the built app before and after changes. The script exercises offline keyboard navigation, dark, forced-colour and narrow views. Pass the first directory as BASELINE on the second run to compare headings, fields and action inventory. Also run `python test/desktop.py`. Screenshots and control comparisons do not certify accessibility or replace testing with assistive technology.
