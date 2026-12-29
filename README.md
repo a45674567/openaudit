@@ -1,8 +1,12 @@
-# OpenAudit 0.28.0 · Evidence Workbench
+# OpenAudit 0.29.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## New in 0.29
+
+Try the opt-in [synthetic security exercises](deployment/HARDENING.md) from Settings or Export. Opening a document stays silent.
 
 ## New in 0.28
 

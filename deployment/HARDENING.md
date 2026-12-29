@@ -46,3 +46,11 @@ Use a separate backup key, retain the original database key and mode, and follow
 ## Synthetic agreement review
 
 Use synthetic, trusted PDFs only. Text is untrusted display data. No instructions in it are executed and no key or inference service is needed. The reader accepts PDFs up to 20 MB, reports text coverage and requires manual review of scans. Treat all exports as sensitive. Update the server and devices together before sharing contract evidence. Never reconnect an older client to a newer workspace.
+
+## Synthetic tripwire drills
+
+Settings → Synthetic security exercise provides a fabricated request checklist and a device log. Export → Synthetic exercise export creates a separate Excel evidence ZIP containing a labelled text file. Never use real records. Ordinary exports, PDFs and portable archives have no marker. The marker is an opaque demonstration identifier, never a secret or an authentication factor. Opening, scanning and previewing a pack are silent. Only deliberate activation records an event. An exercise cannot detect arbitrary file reads.
+
+Paste the code into Settings on desktop or open the web address from the card in a new tab of the installed web app. Activate only in an authorised drill. The separate local IndexedDB stores only code, time and delivery and acknowledgement states. It is outside the vault. Acknowledge and clear test entries after the exercise. The queue holds 100 items. Only acknowledged, delivered entries are evicted automatically.
+
+Delivery is off by default. In a browser, explicitly enable the same-origin listener in Settings for that tab. Keep the exercise view open when reconnecting or use Retry delivery. Only the marker goes to POST /exercise/events/{marker}, without cookies, redirection, engagement, user, PDF or audit credentials. A 204 response confirms delivery. Temporary failures receive up to three attempts per flush. A failed delivery stays local. Configure a private reverse proxy and suppress request URI logging for exercise routes. No external webhook, email, third-party URL or beacon is involved.

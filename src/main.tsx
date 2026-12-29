@@ -1,3 +1,4 @@
+import { Exercise, DrillSettings } from "./drill-ui";
 import { isFrozen } from "./core";
 import {
   useMacShell,
@@ -1259,6 +1260,27 @@ function App({ win }: { win?: WindowsUI }) {
               <button onClick={() => M("Encrypted backup")}>
                 Encrypted backup
               </button>
+              <details>
+                <summary>Synthetic exercise export</summary>
+                <p>
+                  For demo data only. Includes the unencrypted evidence pack and
+                  a labelled, manually activated exercise code. No automatic
+                  alerts.
+                </p>
+                <button
+                  onClick={() =>
+                    run(async () => {
+                      await download(
+                        "Synthetic-evidence.zip",
+                        await workbook(ev, true),
+                      );
+                      M("");
+                    })
+                  }
+                >
+                  Download synthetic evidence pack
+                </button>
+              </details>
               {["Excel evidence pack", "Portable audit file"].map((s, i) => (
                 <button
                   key={s}
@@ -1306,7 +1328,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.28.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.29.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
@@ -1315,6 +1337,7 @@ function App({ win }: { win?: WindowsUI }) {
                 <button className="primary">Save</button>
               </form>
               <VaultSettings />
+              <DrillSettings />
             </>
           )}
           {modal === "Sync" && (
@@ -1664,14 +1687,20 @@ function Inspect({
 }
 const root = createRoot(document.getElementById("root")!);
 function render(win?: WindowsUI) {
-  const content =
-    location.hash === "#client" ? (
-      <Client />
-    ) : (
-      <Gate>
-        <App win={win} />
-      </Gate>
-    );
+  const content = location.hash.startsWith("#exercise/") ? (
+    <main className="exercisePage">
+      <Exercise initial={location.hash.slice(10)} />
+      <a href="/" target="_blank" rel="noreferrer">
+        Open workspace
+      </a>
+    </main>
+  ) : location.hash === "#client" ? (
+    <Client />
+  ) : (
+    <Gate>
+      <App win={win} />
+    </Gate>
+  );
   root.render(win ? <win.Theme>{content}</win.Theme> : content);
 }
 if (windows) import("./windows").then(render, () => render());

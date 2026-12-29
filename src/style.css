@@ -1658,3 +1658,6 @@ select[name="response"] {
 .clauseList button {white-space:normal;text-align:left;justify-content:start;height:auto;overflow-wrap:anywhere;}
 .clauseList [aria-pressed=true]{background:var(--active);color:var(--accent)}
 .contractReview blockquote {border-inline-start:3px solid var(--accent);padding-inline:1em;overflow-wrap:anywhere}
+.exercisePage {max-width:44rem; margin:auto; padding:2rem; max-height:100dvh; overflow:auto}
+.exercise {overflow-wrap:anywhere}
+.exercise label {display:block;margin-block:.75rem}

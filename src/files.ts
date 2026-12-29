@@ -28,6 +28,7 @@ import { readiness, levels, materialityBand } from "./audit";
 import Excel from "exceljs";
 import Papa from "papaparse";
 import JSZip from "jszip";
+import { insertMarker } from "./drill";
 import { current, event, date, amount, decimal, type Event } from "./core";
 import { bytes } from "./bytes";
 import { render } from "./pdf";
@@ -132,7 +133,7 @@ export function listing(
   return events;
 }
 export { snapshot, restore } from "./archive";
-export async function workbook(events: Event[]) {
+export async function workbook(events: Event[], exercise = false) {
   const { docs, rows, state } = current(events),
     book = new Excel.Workbook(),
     zip = new JSZip();
@@ -2727,6 +2728,8 @@ export async function workbook(events: Event[]) {
       ]);
     }
   }
+  if (exercise)
+    insertMarker(zip, "evidence-" + crypto.randomUUID(), location.origin);
   zip.file("Working paper.xlsx", await book.xlsx.writeBuffer());
   return zip.generateAsync({ type: "uint8array" });
 }

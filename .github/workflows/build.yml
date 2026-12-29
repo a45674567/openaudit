@@ -106,6 +106,7 @@ jobs:
           python test/laws.py
           python test/claims.py
           python test/contracts.py
+          python test/drill.py
           OPENAUDIT_GOVERNANCE_SAMPLE="$RUNNER_TEMP/governance" python test/governance.py
           python test/kam.py "$RUNNER_TEMP/governance-synthetic.audit"
           python test/other_information.py
