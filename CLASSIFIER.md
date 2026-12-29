@@ -1,6 +1,6 @@
 # Offline document triage · 0.35 specification
 
-**Deferred until hardware and privacy review.** This document defines an experiment. OpenAudit contains no classifier, training logger, model runtime or grad service. No device capability is assumed. A trial may produce a suggested document type and alternatives for a human to inspect. Risk area and procedure are contextual labels for evaluation only. A suggestion cannot file evidence, change a risk, select an audit procedure, assess a standard or generate a sign-off.
+**Deferred until hardware and privacy review.** This document defines an experiment. The 0.42 [optional runtime exercise](WORKFLOWS.md) uses an already loaded local model for one suggestion. OpenAudit bundles no model, training logger, runtime or grad service. No device capability is assumed. A trial may produce a suggested document type and alternatives for a human to inspect. Risk area and procedure are contextual labels for evaluation only. A suggestion cannot file evidence, change a risk, select an audit procedure, assess a standard or generate a sign-off.
 
 ## Data boundary and proposed trace format
 

@@ -76,9 +76,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p deliverable
-          cp LICENSE README.md PRACTICE.md ANALYTICS.md TRAINING.md PILOT.md EVIDENCE.md ROADMAP.md STANDARDS.md ENGINEERING.md MILESTONES.md dist/third-party.txt deliverable/
+          cp LICENSE README.md WORKFLOWS.md PRACTICE.md ANALYTICS.md TRAINING.md PILOT.md EVIDENCE.md ROADMAP.md STANDARDS.md ENGINEERING.md MILESTONES.md dist/third-party.txt deliverable/
           mkdir -p deliverable/deployment deliverable/examples
-          cp examples/purchases.csv deliverable/examples/
+          cp examples/{purchases.csv,components.csv,purchases.json,specialist.csv} deliverable/examples/
           cp deployment/readiness.py deliverable/deployment/
           cp deployment/{README,HARDENING,RECOVERY,SIGNING}.md deliverable/deployment/
           case "$RUNNER_OS" in
@@ -142,6 +142,7 @@ jobs:
           python test/analytics.py
           python test/roadmap.py
           python test/practice.py
+          python test/advanced.py
           python test/pilot.py
           python test/review_tools.py
           python test/design.py "$RUNNER_TEMP/design"

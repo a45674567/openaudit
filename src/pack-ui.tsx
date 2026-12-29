@@ -1,3 +1,8 @@
+import type { Append } from "./audit";
+import { digitalAccounts } from "./digital";
+import { DisclosureReview } from "./disclosures-ui";
+import { current } from "./core";
+import { disclosureKey, disclosure } from "./disclosures";
 import { useState } from "react";
 import { draftAccounts, frameworks, translate } from "./accounts-pack";
 import { type Event } from "./core";
@@ -86,11 +91,13 @@ export function Currency() {
   );
 }
 export function AccountsPack({
+  append,
   events,
   actor,
   disabled,
 }: {
   events: Event[];
+  append: Append;
   actor: string;
   disabled: boolean;
 }) {
@@ -122,6 +129,43 @@ export function AccountsPack({
                 policies: fields.getAll("policy").map(String),
               });
               const zip = new JSZip();
+              const { heads, approved } = current(events);
+              const candidates = [...heads.values()]
+                .flat()
+                .filter(
+                  (e) =>
+                    disclosure.safeParse(e.extensions?.[disclosureKey]).data
+                      ?.template === template,
+                );
+              if (candidates.length) {
+                const entry = candidates[0],
+                  record = disclosure.parse(entry.extensions![disclosureKey]);
+                if (
+                  candidates.length !== 1 ||
+                  heads.get(entry.target)?.length !== 1 ||
+                  !approved.has(entry.id) ||
+                  entry.payload.kind !== "paper" ||
+                  !entry.payload.ready ||
+                  record.report !== draft.report ||
+                  record.items.some((i) => i.status === "Outstanding")
+                )
+                  throw Error(
+                    "Resolve and independently review the disclosure record for this reporting revision.",
+                  );
+                zip.file(
+                  "disclosures.json",
+                  JSON.stringify({ ...record, revision: entry.id }, null, 2),
+                );
+              }
+              if (fields.has("digital")) {
+                const { instance, taxonomy, dictionary } = digitalAccounts(
+                  draft,
+                  events[0].eng,
+                );
+                zip.file("training.xbrl", instance);
+                zip.file("training.xsd", taxonomy);
+                zip.file("concepts.json", JSON.stringify(dictionary, null, 2));
+              }
               const doc = await wordDraft((para) => {
                 const lines = [
                   para(draft.scope, 30, true),
@@ -191,8 +235,19 @@ export function AccountsPack({
               <textarea name="policy" maxLength={2000} required />
             </label>
           ))}
+          <label className="check">
+            <input name="digital" type="checkbox" /> Include synthetic XBRL for
+            two consecutive annual periods. Training taxonomy only. Check dates
+            and mappings before use.
+          </label>
           <button disabled={disabled}>Download draft accounts</button>
         </form>
+      )}
+      {reviewed && (
+        <DisclosureReview
+          key={template}
+          {...{ events, actor, append, disabled, template }}
+        />
       )}
       <p role="status">{msg}</p>
     </details>

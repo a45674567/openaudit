@@ -245,6 +245,7 @@ export function validateLinks(book: Excel.Workbook, events: Event[]) {
     ws.columnCount !== balanceHeaders.length ||
     ws.state !== "visible" ||
     ws.hasMerges ||
+    ws.columns.some((c) => c.hidden) ||
     expected.some(
       (row, i) =>
         ws.getRow(i + 1).hidden ||
@@ -263,4 +264,20 @@ export async function refreshOffice(events: Event[]) {
   if (!book.worksheets.length)
     throw Error("Add a reviewed schedule or draft first.");
   return new Uint8Array(await book.xlsx.writeBuffer());
+}
+
+export async function checkOfficeExport(file: File, events: Event[]) {
+  if (file.size > 10000000 || !file.name.toLowerCase().endsWith(".xlsx"))
+    throw Error("Choose a macro-free XLSX up to 10 MB.");
+  if (!linkRows(events).length)
+    throw Error("No current reviewed balances. Reassess the sources first.");
+  const raw = await file.arrayBuffer();
+  checkPackage(raw);
+  const book = new Excel.Workbook();
+  await book.xlsx.load(raw);
+  validateLinks(book, events);
+  return {
+    count: book.getWorksheet("Linked balances")!.rowCount - 1,
+    digest: await hash(new Uint8Array(raw)),
+  };
 }

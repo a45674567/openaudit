@@ -482,6 +482,14 @@ function PaperEditor(
             return alert(
               "Complete the owner, risk, assertion, procedure, results and conclusion first.",
             );
+          if (
+            ready &&
+            e?.extensions?.["org.openaudit.disclosure"] &&
+            invalid.has(target)
+          )
+            return alert(
+              "Revisit Reporting and resolve the disclosure checklist against the current report first.",
+            );
           if (links.length !== linked.length)
             return alert("Resolve the linked evidence conflicts first.");
           append(

@@ -1,4 +1,4 @@
-# OpenAudit Excel add-in · 0.39
+# OpenAudit Excel add-in · 0.42
 
 The regular Excel evidence pack is a macro-free XLSX with local PDF links. Extract the entire pack and keep its evidence folder beside the workbook. Excel for the web does not run VBA. The desktop OpenAudit application on Linux can exchange XLSX files without the add-in.
 
@@ -29,3 +29,7 @@ Packaging and offline workbook tests do not establish desktop Excel compatibilit
 In Reporting → Balance trail, choose Refresh Excel balances for a new macro-free workbook. The **Linked balances** sheet includes signed AUD text, source and journal revision IDs, reviewer names and the trial hash. With the optional add-in installed, use `=OpenAuditBalance(B2,D2)` on that sheet or pass TRUE for the third argument for the comparative. Missing, ambiguous or formula-valued results return #N/A. This lookup reads cached text in the caller workbook. It cannot check server freshness. Re-export to refresh and use the draft exchange to check stale or edited rows. Desktop Excel and Word verification is outstanding.
 
 The Word schedule uses DOCVARIABLE fields and cached AUD values for each period. Fields refer to local document settings and can be updated within Word. To incorporate a revised reconciliation, regenerate the document in OpenAudit. The document makes no network request and has no automatic connection to the firm server.
+
+## Referencing a separate balance workbook
+
+Open a freshly validated Linked balances.xlsx in the same desktop Excel session. In a separate working sheet copy the engagement ID to A2, account code as text to D2 and exact Sources value to K2. Try `=OpenAuditLiveBalance("Linked balances.xlsx",A2,K2,D2)`. Supply TRUE as the fifth argument for the comparative amount. The volatile function returns decimal text on recalculation or #N/A if the lookup fails. It only reads an already open workbook. It cannot see changes inside OpenAudit or authenticate an export. After changes, re-export and use **Reporting → Balance trail → Validate balance workbook** before refreshing the references. Native Excel acceptance testing is outstanding.

@@ -1,0 +1,9 @@
+entity,account,group,currency,opening,closing,open_rate,close_rate,basis,journal
+Parent,Cash,1000,AUD,100,150,1,1,Closing,
+Parent,Intercompany,1200,AUD,50,50,1,1,Closing,
+Parent,Capital,3000,AUD,-150,-200,1,1,Historical,
+Subsidiary,Cash,1000,NZD,200,220,0.90,0.95,Closing,
+Subsidiary,Due,2100,NZD,-50,-50,1,1,Historical,
+Subsidiary,Capital,3000,NZD,-150,-170,0.90,0.90,Historical,
+Parent,Intercompany,1200,AUD,-50,-50,1,1,Elimination,E1
+Subsidiary,Due,2100,AUD,50,50,1,1,Elimination,E1

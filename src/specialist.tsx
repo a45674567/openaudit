@@ -31,9 +31,11 @@ const programmes = {
   ],
 };
 export function Specialist({
+  events,
   append,
   disabled,
 }: {
+  events: Event[];
   append: Append;
   disabled: boolean;
 }) {
@@ -61,6 +63,7 @@ export function Specialist({
           ))}
         </select>
       </label>
+      <Schedule key={name} {...{ name, events, append, disabled }} />
       {programmes[name].map((step, i) => (
         <button
           className="doc"
@@ -82,5 +85,258 @@ export function Specialist({
       ))}
       <p role="status">{message}</p>
     </details>
+  );
+}
+
+import {
+  assignments,
+  details,
+  specialistKey,
+  loadSchedule,
+  inspectSchedule,
+  type Practice,
+} from "./specialist-tests";
+import { hash } from "./bytes";
+import { sheet, download } from "./files";
+import { current, type Event } from "./core";
+import { readiness } from "./audit";
+import { wordDraft } from "./word";
+function Schedule({
+  name,
+  events,
+  append,
+  disabled,
+}: {
+  name: Practice;
+  events: Event[];
+  append: Append;
+  disabled: boolean;
+}) {
+  const [data, set] = useState<
+      ReturnType<typeof loadSchedule> & { hash: string }
+    >(),
+    [message, say] = useState(""),
+    [busy, wait] = useState(false);
+  const { approved, heads } = current(events),
+    { invalid } = readiness(events);
+  const [title, description] = assignments[name];
+  const records = [...heads.values()]
+    .flat()
+    .filter((e) => e.payload.kind === "paper" && e.extensions?.[specialistKey])
+    .flatMap((e) => {
+      const r = details.safeParse(e.extensions?.[specialistKey]);
+      return r.success && r.data.practice === name ? [{ e, d: r.data }] : [];
+    });
+  return (
+    <section>
+      <h3>{title}</h3>
+      <p>{description}</p>
+      <p>
+        Use reference, quantity, rate and observed in that order. Positive
+        decimal inputs only. The calculated expectation rounds to two places,
+        except for the minimum pass count which rounds up.
+      </p>
+      <label>
+        Specialist listing
+        <input
+          type="file"
+          accept=".csv,.xlsx"
+          disabled={busy}
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            set(undefined);
+            if (!file) return;
+            wait(true);
+            say("");
+            try {
+              set({
+                ...loadSchedule(name, await sheet(file)),
+                hash: await hash(new Uint8Array(await file.arrayBuffer())),
+              });
+            } catch (e) {
+              say(String(e));
+            } finally {
+              wait(false);
+            }
+          }}
+        />
+      </label>
+      {data && (
+        <>
+          <p>
+            {data.tests.filter((r) => r.flagged).length} flagged in{" "}
+            {data.tests.length} observations. Preview shows the first 50
+            exceptions.
+          </p>
+          <div className="ledger">
+            <table>
+              <thead>
+                <tr>
+                  <th>Reference</th>
+                  <th>Expected</th>
+                  <th>Observed</th>
+                  <th>Difference</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.tests
+                  .filter((r) => r.flagged)
+                  .slice(0, 50)
+                  .map((r) => (
+                    <tr key={r.reference}>
+                      <td>{r.reference}</td>
+                      <td>{r.expected}</td>
+                      <td>{r.observed}</td>
+                      <td>{r.difference}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+          <button
+            onClick={() =>
+              download(
+                "Reperformance.json",
+                new TextEncoder().encode(
+                  JSON.stringify(
+                    { practice: name, hash: data.hash, tests: data.tests },
+                    null,
+                    2,
+                  ),
+                ),
+              )
+            }
+          >
+            Download all observations
+          </button>
+          <form
+            key={data.hash}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = Object.fromEntries(new FormData(e.currentTarget));
+              try {
+                const record = details.parse({
+                  ...f,
+                  rows: data.raw,
+                  practice: name,
+                  hash: data.hash,
+                });
+                const p = paper(
+                  name + " · " + title,
+                  description +
+                    "\nCriteria · " +
+                    record.criteria +
+                    "\nUnits · " +
+                    record.units +
+                    "\nSHA-256 " +
+                    record.hash,
+                );
+                p.owner = record.owner;
+                p.assertion = title;
+                p.risk =
+                  "Reported results may not agree with the specified criteria.";
+                const flags = data.tests.filter((r) => r.flagged);
+                p.result = [
+                  flags.length +
+                    " of " +
+                    data.tests.length +
+                    " require investigation.",
+                  record.response + " · follow up by " + record.due,
+                  ...flags
+                    .slice(0, 12)
+                    .map((r) => r.reference + " · " + r.difference),
+                ].join("\n");
+                append(
+                  p,
+                  undefined,
+                  [],
+                  () => {
+                    set(undefined);
+                    say(
+                      "Results saved. Complete and review the draft in Workpapers.",
+                    );
+                  },
+                  [],
+                  { [binderKey]: name, [specialistKey]: record },
+                );
+              } catch (err) {
+                say(String(err));
+              }
+            }}
+          >
+            <label>
+              Agreed scope, criteria and source of rate
+              <textarea required name="criteria" maxLength={500} />
+            </label>
+            <label>
+              Measurement units
+              <input required name="units" maxLength={80} />
+            </label>
+            <label>
+              Investigation and response
+              <textarea required name="response" maxLength={500} />
+            </label>
+            <label>
+              Follow-up owner
+              <input required name="owner" maxLength={160} />
+            </label>
+            <label>
+              Follow-up date
+              <input required name="due" type="date" />
+            </label>
+            <button disabled={disabled}>Save specialist results</button>
+          </form>
+        </>
+      )}
+      {records.map(({ e, d }) => {
+        const p = e.payload;
+        if (p.kind !== "paper") return null;
+        const ready = approved.has(e.id) && p.ready && !invalid.has(e.target);
+        return (
+          <div key={e.id}>
+            <p>
+              {d.owner} · {d.due} · {ready ? "Reviewed" : "Review required"}
+            </p>
+            <button
+              disabled={!ready}
+              onClick={async () => {
+                const tests = inspectSchedule(d.practice, d.rows);
+                await download(
+                  "Specialist findings.docx",
+                  await wordDraft((para) => [
+                    para("Synthetic exercise · " + d.practice, 28, true),
+                    para(title, 24, true),
+                    para(description),
+                    para(d.criteria),
+                    para("Units · " + d.units),
+                    para("Source SHA-256 " + d.hash),
+                    para("Workpaper revision " + e.id),
+                    ...tests.map((t) =>
+                      para(
+                        t.reference +
+                          " · observed " +
+                          t.observed +
+                          " · expected " +
+                          t.expected +
+                          " · difference " +
+                          t.difference +
+                          (t.flagged ? " · follow up" : ""),
+                      ),
+                    ),
+                    para(d.response),
+                    para(d.owner + " · " + d.due),
+                    para("Exercise only. No assurance is expressed."),
+                  ]),
+                );
+              }}
+            >
+              Export reviewed observations
+            </button>
+          </div>
+        );
+      })}
+      <p role="status">{message}</p>
+    </section>
   );
 }

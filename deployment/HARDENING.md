@@ -107,3 +107,11 @@ For bearer accounts, replace the individual token with a devices array of 1–10
 Set revoked to true and restart the service. Test both denial and continued access from another credential. A disconnected replica can retain its existing offline grant and local material. Preserve unsynced work and follow the incident procedure. Never assume remote deletion.
 
 Upload limits are ten distinct synthetic PDFs and 20 MB combined. Inspect submissions before accepting them. Rejecting requests a replacement, removes the pending body and retains reason, name, hashes, time and actor metadata for new submissions. Previously downloaded copies and backups have independent lifetimes. A reminder records a staff action in the portal once per UTC day. It sends no email. Treat filenames, rejected imports, portable files, marked PDFs and Office exports as sensitive. None of these exports inherit the local vault's encryption. See the [production decision checks](../PRACTICE.md#production-decision-evidence).
+
+## 0.42 local evaluation controls
+
+Treat all generated files, including group.json with its source rows and specialist observations, as sensitive workspace material. Keep local job inputs and outputs in a restricted directory. The cycle command creates new files exclusively with mode 0600 where supported. Configure Windows access controls separately. The operator controls recurrence and retention.
+
+Document type suggestions are optional. The app checks /api/ps on 127.0.0.1 port 11434 for the named loaded model and rejects remote indicators before submitting one selected excerpt of up to 700 characters to /api/generate. Requests omit credentials and reject redirects. This check relies on the service's own description. Enforce offline operation independently, disable cloud features and deny outbound access for the runtime. The separate question tool has a wider context of up to five search results. Leave both unused on unverified machines. Treat model output as untrusted. A verbatim citation does not validate the classification. Automated tests simulate the runtime.
+
+Check the exact build with an independent auditor and security reviewer. These exercises do not authorise any use of real data.

@@ -31,7 +31,14 @@ export function capacity(entries: Entry[]) {
       t.fees += (hours * BigInt(toCents(d.rate)) + 50n) / 100n;
       jobs.set(d.reference, t);
     }
-    return { e, overlap };
+    const rotation = !d.limit
+      ? "Assess policy"
+      : Number(d.tenure) > Number(d.limit)
+        ? "Beyond limit"
+        : Number(d.tenure) === Number(d.limit)
+          ? "At limit"
+          : "Within limit";
+    return { e, overlap, rotation };
   });
   return { rows, jobs };
 }

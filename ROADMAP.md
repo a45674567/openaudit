@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.41 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.42 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.41 development and the proposed 0.42–1.0 sequence](PRACTICE.md) tracks available workflows, limits and outstanding acceptance work. Later numbers describe planned scope and have no release status.
+[0.42 evaluation](WORKFLOWS.md) adds statement checks, Excel validation, disclosure review, group translation, local cycle replay, staffing limits, specialist testing and optional local suggestions. These exercises sample later stages. Independent acceptance and approval for live use remain open.
+
+[0.41 baseline and the proposed 0.42–1.0 sequence](PRACTICE.md) tracks available workflows, limits and outstanding acceptance work. Later numbers describe planned scope and have no release status.
 
 [0.40](ANALYTICS.md) adds configurable journal indicators, account pairs, Benford first digits and similar payment testing. Run `test/analytics.py` against the built app to replay the synthetic analysis offline.
 

@@ -1,10 +1,14 @@
-# OpenAudit 0.41.0 · Evidence Workbench
+# OpenAudit 0.42.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
 
-## 0.41 · Financial workflows in development
+## 0.42 · Statement verification and financial workflows
+
+[Run the offline evaluation](WORKFLOWS.md). Trace a synthetic inventory correction into Excel, check nested statement totals and missing captions, prepare disclosure workpapers and reimport a two-period training XBRL file. Reperform group translation and eliminations, replay cycle tests and check specialist results. Local document suggestions require an explicit request and a separately controlled offline runtime.
+
+## 0.41 · Financial workflows
 
 [Run the synthetic inventory case and check the roadmap](PRACTICE.md). Trace a sampled PDF through a correction, comparative lead, statement note and Excel. Try statement retesting, the binder, tailored programmes, client resubmissions, cycle checks and isolated training. Keep all replicas on the same build. Later roadmap features are prototypes.
 

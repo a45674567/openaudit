@@ -1,3 +1,5 @@
+import { capacity } from "./capacity";
+import { decimal } from "./core";
 import Excel from "exceljs";
 import { firmState, select, type Entry } from "./firm";
 export function fields(d: Entry["data"]) {
@@ -242,5 +244,50 @@ export async function firmBook(entries: Entry[], today: string) {
       ),
     ),
   );
+  const { jobs, rows } = capacity(entries);
+  if (rows.length) {
+    sheet(
+      "Job comparison",
+      [
+        "Reference",
+        "Budget hours",
+        "Actual hours",
+        "Balance hours",
+        "Indicative fees AUD",
+      ],
+      [30, 18, 18, 18, 24],
+      [...jobs].map(([k, v]) => [
+        k,
+        decimal(v.budget),
+        decimal(v.hours),
+        decimal(v.budget - v.hours),
+        decimal(v.fees),
+      ]),
+    );
+    sheet(
+      "Allocations",
+      [
+        "Job",
+        "Person",
+        "Start",
+        "End",
+        "Decision",
+        "Rotation",
+        "Overlap",
+        "Revision",
+      ],
+      [24, 26, 14, 14, 16, 20, 16, 42],
+      rows.map(({ e, overlap, rotation }) => [
+        e.data.reference,
+        e.data.person,
+        e.data.start,
+        e.data.end,
+        e.data.decision,
+        rotation,
+        overlap ? "Check" : "",
+        e.id,
+      ]),
+    );
+  }
   return new Uint8Array(await b.xlsx.writeBuffer());
 }

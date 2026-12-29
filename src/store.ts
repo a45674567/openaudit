@@ -503,36 +503,40 @@ async function syncOne(eng: string, c: Connection, command?: Event) {
     throw Error("Update the firm server before sending contract evidence.");
   // Send source records and risk assessments before dependent work, then reviews.
   const order = (e: Event) =>
-    e.payload.kind === "decision" && e.extensions?.["org.openaudit.allocations"]
-      ? 0.5
-      : (e.payload.kind === "claims" || e.payload.kind === "laws") &&
-          e.payload.contracts
-        ? 2.5
-        : e.payload.kind === "quality"
-          ? 5
-          : e.payload.kind === "review"
-            ? 4
-            : e.payload.kind === "report"
-              ? 3
-              : [
-                    "lead",
-                    "register",
-                    "confirmation",
-                    "closing",
-                    "estimate",
-                    "group",
-                    "related",
-                    "representations",
-                    "laws",
-                    "claims",
-                    "services",
-                    "procedures",
-                    "governance",
-                  ].includes(e.payload.kind)
-                ? 2
-                : ["balance", "evaluation", "paper"].includes(e.payload.kind)
-                  ? 1
-                  : 0;
+    e.payload.kind === "paper" &&
+    e.extensions?.["org.openaudit.financial-source"]
+      ? 3.5
+      : e.payload.kind === "decision" &&
+          e.extensions?.["org.openaudit.allocations"]
+        ? 0.5
+        : (e.payload.kind === "claims" || e.payload.kind === "laws") &&
+            e.payload.contracts
+          ? 2.5
+          : e.payload.kind === "quality"
+            ? 5
+            : e.payload.kind === "review"
+              ? 4
+              : e.payload.kind === "report"
+                ? 3
+                : [
+                      "lead",
+                      "register",
+                      "confirmation",
+                      "closing",
+                      "estimate",
+                      "group",
+                      "related",
+                      "representations",
+                      "laws",
+                      "claims",
+                      "services",
+                      "procedures",
+                      "governance",
+                    ].includes(e.payload.kind)
+                  ? 2
+                  : ["balance", "evaluation", "paper"].includes(e.payload.kind)
+                    ? 1
+                    : 0;
   queue.sort((a, b) => order(a) - order(b) || a.at.localeCompare(b.at));
   let more = true;
   while (queue.length || more) {

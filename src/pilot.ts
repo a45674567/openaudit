@@ -164,7 +164,12 @@ export function rollover(events: Event[], period: string, actor: string) {
     if (p.kind !== "paper") continue;
     // Keep rendered balances, document hashes and prior-period edits out of the new file.
     const ext = v.extensions;
-    if (ext?.["org.openaudit.statement-checks"] || ext?.["org.openaudit.bank"])
+    if (
+      ext?.["org.openaudit.specialist"] ||
+      ext?.["org.openaudit.cycle"] ||
+      ext?.["org.openaudit.statement-checks"] ||
+      ext?.["org.openaudit.bank"]
+    )
       continue;
     const design = ext?.["org.openaudit.design"] as
       { body?: unknown } | undefined;

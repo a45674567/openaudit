@@ -1,3 +1,4 @@
+import { Consolidation } from "./organisation-ui";
 import { Specialist } from "./specialist";
 import practice from "../training/practice.html?raw";
 import { Currency, AccountsPack } from "./pack-ui";
@@ -392,13 +393,20 @@ function App({ win }: { win?: WindowsUI }) {
               i || v.parentElement?.classList.contains("workSplit"),
         );
         if (!panes.length) return;
-        const i = panes.findIndex((v) =>
-          v.parentElement?.matches("aside,nav,header")
-            ? v.parentElement.contains(document.activeElement)
-            : v.contains(document.activeElement),
-        );
+        // Choose the innermost matching pane, including nested split views.
+        const focused = panes.indexOf(document.activeElement as HTMLElement);
+        const i =
+          focused >= 0
+            ? focused
+            : panes.findLastIndex((v) =>
+                v.parentElement?.matches("aside,nav,header")
+                  ? v.parentElement.contains(document.activeElement)
+                  : v.contains(document.activeElement),
+              );
         const next =
-          panes[(i + (e.shiftKey ? -1 : 1) + panes.length) % panes.length];
+          i === -1
+            ? panes[e.shiftKey ? panes.length - 1 : 0]
+            : panes[(i + (e.shiftKey ? -1 : 1) + panes.length) % panes.length];
         e.preventDefault();
         if (!next.matches("button")) next.tabIndex = -1;
         next.focus();
@@ -1003,6 +1011,11 @@ function App({ win }: { win?: WindowsUI }) {
               ) : view === "Group audit" ? (
                 <>
                   <Currency key={"currency-" + eng} />
+                  <Consolidation
+                    key={"consolidate-" + eng}
+                    append={append}
+                    disabled={!controls.state.canImport}
+                  />
                   <GroupDesk
                     key={eng}
                     {...context}
@@ -1045,6 +1058,7 @@ function App({ win }: { win?: WindowsUI }) {
               ) : view === "Reporting" ? (
                 <>
                   <AccountsPack
+                    append={append}
                     key={"accounts-" + eng}
                     events={ev}
                     actor={context.actor}
@@ -1154,6 +1168,7 @@ function App({ win }: { win?: WindowsUI }) {
                     disabled={!controls.state.canImport}
                   />
                   <Specialist
+                    events={ev}
                     key={"specialist-" + eng}
                     append={append}
                     disabled={!controls.state.canImport}
@@ -1618,7 +1633,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.41.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.42.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

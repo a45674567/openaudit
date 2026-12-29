@@ -1,4 +1,4 @@
-import { refreshOffice } from "./exchange";
+import { checkOfficeExport, refreshOffice } from "./exchange";
 import { wordDraft } from "./word";
 import { useState } from "react";
 import { current, event, decimal, type Event, type Doc } from "./core";
@@ -7,6 +7,7 @@ import {
   checksKey,
   sourcesKey,
   verifyLines,
+  transcribeStatement,
   type Finding,
 } from "./verification";
 import { financialSources } from "./financial";
@@ -97,6 +98,7 @@ type Result = ReturnType<typeof verifyLines> & {
   doc: Doc;
   basis: string[];
   previous?: Event;
+  transcription: string;
   tolerance: number;
   newDoc?: Event;
   base: Event[];
@@ -135,7 +137,8 @@ export function Verification({
       <summary>Statement verification · {history.length} saved checks</summary>
       <p>
         Check structured PDF text in signed AUD. Use one line per row. Totals
-        list the items to add. Amounts follow lead schedule signs.
+        list the items to add. Reference a subtotal with @ followed by its
+        label. Amounts follow lead schedule signs.
       </p>
       <pre style={{ overflow: "auto" }}>
         {
@@ -152,8 +155,11 @@ export function Verification({
               previous = history.find((e) => e.id === f.get("previous"));
             const { pages, value } = await read(f.get("statement") as File);
             const tolerance = Number(f.get("tolerance"));
+            const transcription = String(f.get("transcription") || "").trim();
             const scan = verifyLines(
-              pages,
+              transcription
+                ? transcribeStatement(transcription, pages.length)
+                : pages,
               source?.figures || [],
               checkRecord(previous)?.findings,
               tolerance,
@@ -172,6 +178,7 @@ export function Verification({
                 );
             set({
               ...scan,
+              transcription,
               basis: source?.basis || [],
               previous,
               doc: stored ?? { ...value, id: newDoc!.target },
@@ -226,6 +233,20 @@ export function Verification({
             accept="application/pdf"
           />
         </label>
+        <details>
+          <summary>Scans and other layouts</summary>
+          <p>
+            Transcribe the figures from the original PDF. Supplying rows
+            replaces automatic text extraction for this test. Include the
+            original page before each row, for example 2 | Note | 5 | 90 | 80.
+            Check the full scope against the PDF and retain the transcription
+            with the workpaper.
+          </p>
+          <label>
+            Page-specific transcription
+            <textarea name="transcription" maxLength={128000} />
+          </label>
+        </details>
         <button disabled={busy}>Check statement</button>
       </form>
       {error && <p role="alert">{error}</p>}
@@ -236,6 +257,18 @@ export function Verification({
             {test.cleared.length} no longer detected. Check scope, omissions and
             references manually.
           </p>
+          {test.transcription && (
+            <p role="status">
+              Testing a manual transcription. Check every input against the
+              source pages.
+            </p>
+          )}
+          {test.omitted.length > 0 && (
+            <p role="alert">
+              Outside statement · {test.omitted.length} lead captions ·{" "}
+              {test.omitted.slice(0, 20).join(", ")}
+            </p>
+          )}
           <div style={{ height: 340, display: "flex" }}>
             <Viewer
               key={test.doc.hash + page}
@@ -315,6 +348,13 @@ export function Verification({
                       " findings · " +
                       test.skipped.length +
                       " previous checks outside scope",
+                    test.transcription
+                      ? "Manual transcription supplied. Refer to the saved check."
+                      : "Extracted digital PDF text.",
+                    "Lead captions outside scope · " +
+                      test.omitted.length +
+                      " · " +
+                      test.omitted.slice(0, 20).join(", "),
                     ...test.skipped.map(
                       (f) => "Not retested · " + f.label + " · " + f.issue,
                     ),
@@ -357,6 +397,10 @@ export function Verification({
                       findings,
                       cleared,
                       skipped: test.skipped,
+                      omitted: test.omitted,
+                      ...(test.transcription
+                        ? { transcription: test.transcription }
+                        : {}),
                     },
                     ...(basis.length ? { [sourcesKey]: basis } : {}),
                   };
@@ -374,6 +418,7 @@ export function Verification({
   );
 }
 export function Trace({ events }: { events: Event[] }) {
+  const [proof, setProof] = useState<{ events: Event[]; message: string }>();
   const sources = financialSources(events);
   return (
     <details className="group">
@@ -422,6 +467,38 @@ export function Trace({ events }: { events: Event[] }) {
         Only current reviewed schedules and reviewed corrections are included.
         Positive amounts are debits. Revisit linked results when sources change.
       </p>
+      <label>
+        Validate balance workbook
+        <input
+          type="file"
+          accept=".xlsx"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            setProof(undefined);
+            if (!file) return;
+            try {
+              const v = await checkOfficeExport(file, events);
+              setProof({
+                events,
+                message:
+                  v.count +
+                  " balance rows match the current reviewed sources. Workbook SHA-256 " +
+                  v.digest,
+              });
+            } catch (err) {
+              setProof({ events, message: String(err) });
+            }
+          }}
+        />
+      </label>
+      {proof && (
+        <p role="status">
+          {proof.events === events
+            ? proof.message
+            : "The workspace changed. Check the workbook again."}
+        </p>
+      )}
       {sources.map((s) => (
         <section key={s.id}>
           <h3>{s.name}</h3>

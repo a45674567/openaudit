@@ -2812,8 +2812,23 @@ export async function workbook(events: Event[], exercise = false) {
       "No longer detected",
       "Outside retest scope",
     ]);
+    const inputs = tab("Statement scope", [
+      "Revision",
+      "Method",
+      "Page and transcribed row",
+      "Lead caption outside scope",
+    ]);
     for (const e of checks) {
       const r = checkRecord(e)!;
+      const rows =
+        r.transcription?.split(/\r?\n/).filter((v) => v.trim()) ?? [];
+      for (let i = 0; i < Math.max(1, rows.length, r.omitted?.length || 0); i++)
+        inputs.addRow([
+          e.id,
+          r.transcription ? "Transcribed" : "Digital PDF",
+          rows[i],
+          r.omitted?.[i],
+        ]);
       for (const f of r.findings.length ? r.findings : [undefined]) {
         const page = f?.page ?? 1;
         log.addRow([

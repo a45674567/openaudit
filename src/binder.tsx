@@ -100,6 +100,8 @@ function CarryOptions({ events }: { events: Event[] }) {
         ([v]) =>
           v.payload.kind === "paper" &&
           !v.extensions?.["org.openaudit.statement-checks"] &&
+          !v.extensions?.["org.openaudit.specialist"] &&
+          !v.extensions?.["org.openaudit.cycle"] &&
           !v.extensions?.["org.openaudit.bank"] &&
           (!v.extensions?.["org.openaudit.financial-source"] ||
             !!v.extensions?.["org.openaudit.design"]) &&

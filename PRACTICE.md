@@ -1,4 +1,6 @@
-# Financial workflows · 0.41 development build
+# Financial workflows · 0.41 baseline
+
+This table records the scope at 0.41. See [the 0.42 evaluation](WORKFLOWS.md) for subsequent work and current limitations.
 
 Use synthetic examples only. Run the same build on every replica and server. Keep original files. A review badge describes a recorded action. It does not establish compliance, competence or suitability for client work.
 

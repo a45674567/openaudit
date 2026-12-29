@@ -1,3 +1,4 @@
+import { disclosure, disclosureKey } from "./disclosures.ts";
 import { z } from "zod";
 import { decimal, type Event } from "./core.ts";
 import { toCents } from "./balance.ts";
@@ -19,6 +20,8 @@ export const record = z.object({
   doc: z.uuid(),
   hash: z.string().regex(/^[a-f0-9]{64}$/),
   count: z.int().positive().max(250),
+  transcription: z.string().max(128000).optional(),
+  omitted: z.array(z.string().max(160)).max(10000).optional(),
   tolerance: z.int().min(0).max(100),
   findings: z.array(finding).max(1000),
   cleared: z.array(finding).max(1000),
@@ -33,6 +36,20 @@ export function changedBasis(
   heads: Map<string, Event[]>,
   byId: Map<string, Event>,
 ) {
+  if (e.extensions?.[disclosureKey] !== undefined) {
+    const d = disclosure.safeParse(e.extensions[disclosureKey]);
+    if (!d.success || d.data.items.some((v) => v.status === "Outstanding"))
+      return true;
+    const report = byId.get(d.data.report),
+      group = report && heads.get(report.target);
+    if (
+      !report ||
+      report.payload.kind !== "report" ||
+      group?.length !== 1 ||
+      group[0].id !== report.id
+    )
+      return true;
+  }
   const raw = e.extensions?.[sourcesKey];
   if (raw === undefined) return false;
   const ids = basisSchema.safeParse(raw);
@@ -95,6 +112,38 @@ export function verifyLines(
     throw Error("Use a unique label within each row type.");
   const findings: Finding[] = [];
   const tested = new Set<string>();
+  const omitted = figures
+    .filter((v) => !index.has("Item|" + v.caption))
+    .map((v) => v.caption);
+  const calculated = new Map<
+    string,
+    { current: bigint; prior: bigint; items: Set<string> }
+  >();
+  const visiting = new Set<string>();
+  function cast(label: string) {
+    const cached = calculated.get(label);
+    if (cached) return cached;
+    if (visiting.has(label)) throw Error("Circular subtotal " + label);
+    const row = index.get("Total|" + label);
+    if (!row?.refs) throw Error("Check subtotal " + label);
+    visiting.add(label);
+    const result = { current: 0n, prior: 0n, items: new Set<string>() };
+    for (const term of row.refs.split("+").map((v) => v.trim())) {
+      const nested = term.startsWith("@") ? cast(term.slice(1)) : undefined;
+      const value = nested ?? index.get("Item|" + term);
+      if (!value) throw Error("Unknown total component " + term);
+      for (const component of nested?.items ?? [term]) {
+        if (result.items.has(component))
+          throw Error("Repeated component " + component);
+        result.items.add(component);
+      }
+      result.current += value.current;
+      result.prior += value.prior;
+    }
+    visiting.delete(label);
+    calculated.set(label, result);
+    return result;
+  }
   for (const row of rows) {
     const { kind, label, page, refs } = row;
     function flag(
@@ -153,17 +202,7 @@ export function verifyLines(
         else check("Note " + refs, row, note);
       }
     } else if (kind === "Total") {
-      const names = refs.split("+").map((s) => s.trim());
-      if (!refs || new Set(names).size !== names.length)
-        throw Error("List distinct items for each total.");
-      const total = { current: 0n, prior: 0n };
-      for (const n of names) {
-        const item = index.get("Item|" + n);
-        if (!item) throw Error("Unknown total component " + n);
-        total.current += item.current;
-        total.prior += item.prior;
-      }
-      check("Casting", total);
+      check("Casting", cast(label));
     } else {
       tested.add(JSON.stringify([kind, label, "Unreferenced note"]));
       if (!rows.some((r) => r.kind === "Item" && r.refs === label))
@@ -176,5 +215,26 @@ export function verifyLines(
   const skipped = previous.filter(
     (f) => !tested.has(f.key) && !findings.some((n) => n.key === f.key),
   );
-  return { findings, count: rows.length, cleared, skipped };
+  return { findings, count: rows.length, cleared, skipped, omitted };
+}
+
+export function transcribeStatement(text: string, pageCount: number) {
+  if (
+    text.length > 128000 ||
+    !Number.isInteger(pageCount) ||
+    pageCount < 1 ||
+    pageCount > 100
+  )
+    throw Error("Check transcription length and page count.");
+  const pages = Array.from({ length: pageCount }, () => "");
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const m = /^\s*([1-9]\d{0,2})\s*\|\s*(.+)$/.exec(line);
+    if (!m || Number(m[1]) > pageCount || !m[2].includes("|"))
+      throw Error(
+        "Start each transcribed row with its PDF page number and a bar.",
+      );
+    pages[Number(m[1]) - 1] += m[2] + "\n";
+  }
+  return pages;
 }

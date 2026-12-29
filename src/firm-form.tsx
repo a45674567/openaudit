@@ -27,6 +27,8 @@ export const titles: Record<Kind, string> = {
 const labels: Record<string, string> = {
   start: "Start date",
   end: "End date",
+  tenure: "Years on engagement including this period",
+  limit: "Maximum years under the applicable policy",
   budget: "Budget hours",
   actual: "Hours recorded",
   rate: "Rate per hour (AUD)",
@@ -184,7 +186,9 @@ export function FirmForm({
   function input(key: string, type = "text", value = defaults[key] ?? "") {
     return (
       <label key={key}>
-        {labels[key]}
+        {k === "Assignment" && key === "reference"
+          ? "Job reference"
+          : labels[key]}
         <input
           required={key !== "reviewer"}
           type={type}
@@ -348,6 +352,8 @@ export function FirmForm({
       {k === "Assignment" && (
         <>
           {input("reference")}
+          {input("tenure", "number")}
+          {input("limit", "number")}
           {choice(
             "person",
             leader?.personnel

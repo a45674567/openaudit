@@ -1,3 +1,4 @@
+import { triage } from "./local-triage";
 import { useState } from "react";
 import type { Doc } from "./core";
 import { openPdf } from "./pdf";
@@ -53,6 +54,11 @@ export function Research({ docs }: { docs: Doc[] }) {
     [error, E] = useState(""),
     [question, Q] = useState(""),
     [answer, A] = useState(""),
+    [suggestion, suggest] = useState<{
+      type: string;
+      excerpt: string;
+      index: number;
+    }>(),
     [selected, S] = useState<Hit>(),
     [busy, B] = useState(false);
   if (selected)
@@ -80,6 +86,7 @@ export function Research({ docs }: { docs: Doc[] }) {
             E("");
             A("");
             H([]);
+            suggest(undefined);
             Q(query);
             const results = await search(
               fields.get("doc")
@@ -134,6 +141,10 @@ export function Research({ docs }: { docs: Doc[] }) {
                 const model = String(
                   new FormData(f.currentTarget).get("model"),
                 ).trim();
+                const action = (f.nativeEvent as SubmitEvent).submitter;
+                const index = Number(
+                  new FormData(f.currentTarget).get("excerpt"),
+                );
                 const sources = hits
                   .slice(0, 5)
                   .map(({ quote }, i) => ({ number: i + 1, quote }));
@@ -141,6 +152,14 @@ export function Research({ docs }: { docs: Doc[] }) {
                   B(true);
                   E("");
                   A("");
+                  suggest(undefined);
+                  if (action?.getAttribute("name") === "classify") {
+                    suggest({
+                      ...(await triage(model, hits[index].quote)),
+                      index,
+                    });
+                    return;
+                  }
                   const url = "http://127.0.0.1:11434/api/";
                   const options = {
                     redirect: "error" as const,
@@ -197,6 +216,35 @@ export function Research({ docs }: { docs: Doc[] }) {
                 <input required name="model" placeholder="model:tag" />
               </label>
               <button disabled={busy}>Ask local model</button>
+              <h4>Document triage</h4>
+              <p>
+                Use a model already loaded on this machine. Send only the
+                selected passage. Check the suggestion and source yourself. This
+                action cannot file or change evidence.
+              </p>
+              <label>
+                Passage to classify
+                <select
+                  name="excerpt"
+                  disabled={busy}
+                  onChange={() => suggest(undefined)}
+                >
+                  {hits.map((h, i) => (
+                    <option value={i} key={i}>
+                      [{i + 1}] {h.doc.name} · page {h.page}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button disabled={busy} name="classify">
+                Suggest document type
+              </button>
+              {suggestion && (
+                <p role="status">
+                  Unverified suggestion · {suggestion.type} [
+                  {suggestion.index + 1}] · “{suggestion.excerpt}”
+                </p>
+              )}
             </form>
           </details>
           {answer && (

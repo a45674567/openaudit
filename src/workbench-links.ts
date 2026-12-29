@@ -1,11 +1,25 @@
+import { details, inspectSchedule, specialistKey } from "./specialist-tests.ts";
+import { disclosure, disclosureKey } from "./disclosures.ts";
 import type { Event } from "./core.ts";
 import { comparative, openingKey, sourceKey, trialSource } from "./accounts.ts";
-import { basisSchema, sourcesKey, checksKey, record } from "./verification.ts";
+import {
+  transcribeStatement,
+  verifyLines,
+  basisSchema,
+  sourcesKey,
+  checksKey,
+  record,
+} from "./verification.ts";
 
 export function hasWorkbenchLinks(e: Event) {
-  return [openingKey, sourceKey, sourcesKey, checksKey].some(
-    (key) => e.extensions?.[key] !== undefined,
-  );
+  return [
+    openingKey,
+    sourceKey,
+    sourcesKey,
+    checksKey,
+    disclosureKey,
+    specialistKey,
+  ].some((key) => e.extensions?.[key] !== undefined);
 }
 
 // Validate original revisions, including superseded work. Currentness is
@@ -19,6 +33,11 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
   for (const e of batch) {
     const { extensions: info, payload: p } = e;
     if (!info) continue;
+    if (info[specialistKey] !== undefined) {
+      const d = details.parse(info[specialistKey]);
+      if (p.kind !== "paper") throw Error("Expected a specialist workpaper.");
+      inspectSchedule(d.practice, d.rows);
+    }
     if (info[openingKey] !== undefined) {
       const rows = comparative.parse(info[openingKey]);
       if (
@@ -53,6 +72,24 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
       )
         throw Error("Invalid workpaper financial source.");
     }
+    if (info[disclosureKey] !== undefined) {
+      const data = disclosure.parse(info[disclosureKey]);
+      const report = byId.get(data.report),
+        r = report?.payload;
+      if (
+        p.kind !== "paper" ||
+        r?.kind !== "report" ||
+        report?.eng !== e.eng ||
+        !r.ready ||
+        JSON.stringify(info[sourcesKey]) !==
+          JSON.stringify([
+            r.balance,
+            r.lead,
+            ...(r.register ? [r.register] : []),
+          ])
+      )
+        throw Error("Check disclosure reporting source.");
+    }
     if (info[checksKey] !== undefined) {
       const checks = record.parse(info[checksKey]);
       const doc = documents.get(checks.doc);
@@ -66,6 +103,14 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
         checks.findings.some((f) => f.page > pdf.annualPages!)
       )
         throw Error("Check statement document, hash and page links.");
+      if (
+        checks.transcription &&
+        verifyLines(
+          transcribeStatement(checks.transcription, pdf.annualPages),
+          [],
+        ).count !== checks.count
+      )
+        throw Error("Statement row count changed.");
     }
   }
 }

@@ -151,13 +151,25 @@ const assignment = z
     budget: z.string().regex(/^\d{1,5}(?:\.\d{1,2})?$/),
     actual: z.string().regex(/^\d{1,5}(?:\.\d{1,2})?$/),
     rate: z.string().regex(/^\d{1,5}(?:\.\d{1,2})?$/),
+    tenure: z
+      .string()
+      .regex(/^([1-9]\d?|100)$/)
+      .optional(),
+    limit: z
+      .string()
+      .regex(/^([1-9]\d?|100)$/)
+      .optional(),
     conflictCheck: text,
     competence: text,
     decision: z.enum(["Pending", "Proceed", "Decline"]),
   })
   .refine(
-    (d) => d.end >= d.start && Number(d.budget) > 0,
-    "Check dates and budget hours.",
+    (d) =>
+      d.end >= d.start &&
+      Number(d.budget) > 0 &&
+      !!d.tenure === !!d.limit &&
+      !(d.decision === "Proceed" && Number(d.tenure) > Number(d.limit)),
+    "Check dates, budget and rotation. Do not proceed beyond the specified tenure limit.",
   );
 const data = z.discriminatedUnion("kind", [
   system,

@@ -58,6 +58,10 @@ def collect(artifacts, sha, version, downloads, output):
                     documents.extend(["MILESTONES.md", "ENGINEERING.md"])
                 if "PILOT.md" in z.namelist():
                     documents.extend(["PILOT.md","EVIDENCE.md"])
+                if "WORKFLOWS.md" in z.namelist():
+                    documents.extend(["PRACTICE.md","WORKFLOWS.md","ANALYTICS.md","TRAINING.md",
+                                      "examples/purchases.csv","examples/components.csv","examples/purchases.json",
+                                      "examples/specialist.csv","deployment/readiness.py"])
                 for doc in documents:
                     data = z.read(doc).replace(b"\r\n", b"\n")
                     if doc not in shared:

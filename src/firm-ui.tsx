@@ -708,6 +708,7 @@ function Staffing({
   group: (e: Entry) => React.ReactNode;
 }) {
   const { jobs, rows } = capacity(entries);
+  const roster = firmState(entries, day()).independence;
   return (
     <>
       <div className="ledger">
@@ -734,8 +735,21 @@ function Staffing({
           </tbody>
         </table>
       </div>
-      {rows.map(({ e, overlap }) => (
+      {rows.map(({ e, overlap, rotation }) => (
         <section key={e.id}>
+          <p>Rotation · {rotation}</p>
+          {e.data.decision !== "Decline" &&
+            !roster.some(
+              (v) =>
+                v.person === e.data.person &&
+                !v.needed &&
+                v.due! > e.data.end &&
+                v.record!.date <= e.data.start,
+            ) && (
+              <p role="status">
+                Check independence for the entire allocation · {e.data.person}
+              </p>
+            )}
           {overlap && <p role="status">Schedule overlap · {e.data.person}</p>}
           {group(e)}
         </section>
