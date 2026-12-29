@@ -42,3 +42,7 @@ Read the project overview and licence for the automated-access threat model only
 Reviewed both design READMEs and their hierarchy, typography and review guidance. Captured the synthetic evidence viewer, Completion dashboard, Risks and Sampling before changing styles. The shared workbench uses a cool neutral background, stronger blue selection, clearer headings and field boundaries, and tabular amounts. SwiftUI and Fluent retain platform controls. No workflow changes, external fonts, photo assets or remote theme.
 
 Run `python test/design.py OUTPUT [BASELINE]` against the built app before and after changes. The script exercises offline keyboard navigation, dark, forced-colour and narrow views. Pass the first directory as BASELINE on the second run to compare headings, fields and action inventory. Also run `python test/desktop.py`. Screenshots and control comparisons do not certify accessibility or replace testing with assistive technology.
+
+## 0.33 · Astryx
+
+Reviewed the repository and published core README, neutral theme setup and button API. [The separate browser experiment](experiments/astryx/README.md) uses pinned MIT packages. A clean install, package audit and offline keyboard and filter test covered the prototype and control. The extra 162941 gzip bytes for this example and the beta dependency weigh against a broader migration. No application dependencies changed.
