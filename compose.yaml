@@ -15,5 +15,19 @@ services:
       AUDIT_OFFLINE_HOURS:
     volumes:
       - records:/data
+  exercise:
+    profiles: [exercise]
+    build: ./deployment/exercise
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 32
+    volumes:
+      - exercise-alerts:/alerts
+      - exercise-socket:/socket
 volumes:
+  exercise-alerts:
+  exercise-socket:
   records:

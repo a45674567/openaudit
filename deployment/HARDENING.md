@@ -54,3 +54,20 @@ Settings → Synthetic security exercise provides a fabricated request checklist
 Paste the code into Settings on desktop or open the web address from the card in a new tab of the installed web app. Activate only in an authorised drill. The separate local IndexedDB stores only code, time and delivery and acknowledgement states. It is outside the vault. Acknowledge and clear test entries after the exercise. The queue holds 100 items. Only acknowledged, delivered entries are evicted automatically.
 
 Delivery is off by default. In a browser, explicitly enable the same-origin listener in Settings for that tab. Keep the exercise view open when reconnecting or use Retry delivery. Only the marker goes to POST /exercise/events/{marker}, without cookies, redirection, engagement, user, PDF or audit credentials. A 204 response confirms delivery. Temporary failures receive up to three attempts per flush. A failed delivery stays local. Configure a private reverse proxy and suppress request URI logging for exercise routes. No external webhook, email, third-party URL or beacon is involved.
+
+### Isolated listener
+
+Use only on an authorised synthetic exercise host. Start and inspect separately from the firm application.
+
+```sh
+docker compose --profile exercise up --build -d exercise
+docker compose --profile exercise exec -T exercise node listener.mjs list
+docker compose --profile exercise exec -T exercise node listener.mjs ack ID
+docker compose --profile exercise stop exercise
+```
+
+Replace ID with an alert identifier from the list. The non-root service has no network interface beyond loopback, no exposed port, no firm volume, no login implementation and no firm configuration. Give a private TLS reverse proxy access only to the exercise-socket volume, read-only, group 1000. Route exact /admin and /admin/login and the /exercise/events/ prefix to HTTP on /socket/exercise.sock. Never route to a real admin service. Remove cookies, authorisation, forwarded identity and request bodies at the proxy. Preserve the exercise header. Disable request logging, restrict request sizes and rate-limit upstream. Never mount the Docker socket. Without this routing the local drill still works but delivery remains pending.
+
+Admin hits get a fixed denial and increment one counter per minute. Duplicate pack events are ignored. Inspect unacknowledged rows locally. The separate alerts volume holds category, derived identifier, timestamps, count and acknowledgement. No request data is retained beyond these fields. The journal trims to 1,000 rows and removes items older than 30 days on startup, list and writes. Stopping preserves the volume. Remove only the exercise volumes after the drill. The process limits requests to 120 per minute and connections to 24. Floods can suppress alerts. Never rely on it as the sole monitoring control.
+
+Run `bash test/postgres.sh --exercise` with Docker Compose to test against a disposable PostgreSQL instance. It checks mount and credential isolation, no network route to that database and positive socket delivery.

@@ -28,3 +28,7 @@ Tests cover categories, ambiguous language, downgrade refusal, mismatched hashes
 ## 0.29 · Canarytokens
 
 Studied the README, throttling and webhook failure policies and custom GPL terms. Wrote an independent, labelled opt-in drill with separate IndexedDB storage, deduplication, bounded delivery and manual acknowledgement. Synthetic request packs contain a fabricated checklist. The standard evidence and portable exports remain inert. The browser test checks offline activation, persistence, acknowledgement and ordinary exports. Unit tests cover invalid codes, no passive requests and retry limits. No upstream server, agent, hidden remote resource or credential handling is included.
+
+## 0.30 · OpenCanary
+
+Reviewed the README and container deployment guidance. The optional Compose exercise profile uses a separate Unix socket and SQLite event journal. Tests cover access, redaction, rate limits, expiry, acknowledgement and container isolation from a running PostgreSQL fixture. No third-party daemon, real credentials or vulnerable service is installed. See [operator instructions](deployment/HARDENING.md#isolated-listener).
