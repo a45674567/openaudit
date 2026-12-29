@@ -1,4 +1,4 @@
-# OpenAudit portable format 1.20
+# OpenAudit portable format 1.21
 
 Project specification, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). A stored (uncompressed) ZIP of at most 200 MB with manifest.json, audit-trail.jsonl and, where present, evidence/originals/{document UUID}.pdf and financials/{ledger event UUID}.parquet. The manifest contains version "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10", "1.11", "1.12", "1.13", "1.14", "1.15", "1.16", "1.17", "1.18", "1.19" or "1.20", engagement UUID and files mapping relative paths to lowercase SHA-256 hex. Fingerprints detect accidental changes and do not authenticate authors. The event log is UTF-8, one event per line. PDF events contain empty data strings on disk. Restore attaches base64 bytes after fingerprint verification. No embedded database is required.
 
@@ -263,3 +263,9 @@ Ledger events store their input fields in Parquet. The manifest and ledger event
 The 0.2 sample fingerprint is SHA-256 of compact UTF-8 JSON arrays [UUID,cents,currency] ordered by UUID. The draw function in src/sampling.ts specifies the random stream, selection ordering and allocation. Persisted selections are ordered UUIDs with replacement possible for monetary unit testing. This is an experimental algorithm without professional validation.
 
 The optional .auditx envelope contains the ASCII prefix OpenAudit-1, a random 16-byte salt, a 12-byte nonce and AES-256-GCM ciphertext with the 16-byte tag appended. The prefix is authenticated additional data. Derive the key from the UTF-8 passphrase using PBKDF2-SHA256 with 600,000 iterations. The decrypted content is an ordinary .audit file. The CLI validator accepts plaintext snapshots.
+
+## Agreement evidence in 1.21
+
+A retained agreement is a doc event with contractPages, separate from invoices, requests, counsel responses and other special-purpose evidence. Its original bytes remain at the standard evidence path. A claims or laws revision can carry 1–100 confirmed contracts entries. Each cites a document event ID and matching SHA-256, positive paragraph number, normalised region with one-based page, category, human-checked quotation and audit relevance. Link kind register has a null reference. Claim or obligation links identify a matter in that same claims revision or an obligation in that laws revision. Risk and paper links identify exact event revisions. Superseded sources require reassessment. Paragraph numbering is per page. Human review establishes transcription accuracy and relevance.
+
+Version selection covers all historical events. Older files retain their minimum compatible version. Reject 1.21 content labelled as an earlier format. Update all clients and the firm server together before enabling contract work. Clients send contracts=true on sync and check for support in the profile before uploading findings.

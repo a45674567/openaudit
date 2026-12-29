@@ -131,7 +131,7 @@ export function Viewer({
         {region
           ? "Highlighted on page " + region.page
           : set
-            ? "Drag on the invoice to highlight evidence"
+            ? "Drag on the document to highlight evidence"
             : "Source document"}
         <span className="grow" />
         {region && set && <button onClick={() => set?.()}>Clear</button>}

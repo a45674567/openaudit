@@ -1,3 +1,4 @@
+import { ContractList, ContractReview } from "./contract-ui";
 import { useMemo, useRef, useState } from "react";
 import { Scale, Search, CalendarClock, Plus } from "lucide-react";
 import { current, event, uuid, type Event } from "./core";
@@ -31,6 +32,7 @@ const tabs = [
   "Framework",
   "Obligations",
   "Investigations",
+  "Document review",
   "Conclusion",
 ] as const;
 const short = (s: string) => s.slice(0, 8);
@@ -98,6 +100,7 @@ function Details({ p, events }: { p: Laws; events: Event[] }) {
   return (
     <>
       <Summary p={p} />
+      <ContractList list={p.contracts} events={events} />
       <section className="group">
         <h3>{p.framework || "Framework pending"}</h3>
         <p>
@@ -330,6 +333,7 @@ function Editor({
 }: { desk: Desk; stop: () => void } & Draft) {
   const { events, actor } = desk,
     eng = events[0].eng;
+  const [pending, attach] = useState<Event[]>([]);
   const [p, set] = useState({ ...base, resolution: "" }),
     [tab, choose] = useState<(typeof tabs)[number]>("Framework"),
     [index, select] = useState(0),
@@ -386,14 +390,17 @@ function Editor({
       const result = lawsSchema.safeParse({ ...p, ready });
       if (!result.success) throw Error(result.error.issues[0].message);
       const v = event(eng, result.data, lawsTarget(eng), parents, actor);
-      validateLaws(v, new Map(events.map((e) => [e.id, e])));
+      validateLaws(v, new Map([...events, ...pending].map((e) => [e.id, e])));
       if (
         ready &&
         (!papers.some((w) => w.id === p.paper) ||
           (p.letter && p.letter !== letter))
       )
         throw Error("Select current reviewed sources in Conclusion.");
-      await save([v]);
+      await save([
+        ...pending.filter((d) => p.contracts?.some((c) => c.doc === d.id)),
+        v,
+      ]);
       stop();
     } catch (e) {
       fail(e instanceof Error ? e.message : String(e));
@@ -581,6 +588,16 @@ function Editor({
             />
           )}
         </>
+      )}
+      {tab === "Document review" && (
+        <ContractReview
+          register={p}
+          events={[...events, ...pending]}
+          actor={actor}
+          wait={wait}
+          attach={(e) => attach((prev) => [...prev, e])}
+          change={(contracts) => change({ contracts })}
+        />
       )}
       {tab === "Conclusion" && (
         <>

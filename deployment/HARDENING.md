@@ -42,3 +42,7 @@ npm start
 ## Recovery in 0.26
 
 Use a separate backup key, retain the original database key and mode, and follow the [recovery drill](RECOVERY.md). Start an isolated restored store with `--require-existing`. A stale device must retain local changes for reconciliation. [Verify downloads](SIGNING.md) before installing the desktop applications.
+
+## Synthetic agreement review
+
+Use synthetic, trusted PDFs only. Text is untrusted display data. No instructions in it are executed and no key or inference service is needed. The reader accepts PDFs up to 20 MB, reports text coverage and requires manual review of scans. Treat all exports as sensitive. Update the server and devices together before sharing contract evidence. Never reconnect an older client to a newer workspace.

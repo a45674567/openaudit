@@ -1,3 +1,4 @@
+import { ContractList, ContractReview } from "./contract-ui";
 import { useMemo, useRef, useState } from "react";
 import {
   Briefcase,
@@ -43,6 +44,7 @@ const tabs = [
   "Identification",
   "Claims",
   "Legal enquiries",
+  "Document review",
   "Conclusion",
 ] as const;
 type Draft = { base: Claims; parents: string[] };
@@ -139,6 +141,7 @@ function Details({
   return (
     <>
       <Summary p={p} />
+      <ContractList list={p.contracts} events={events} />
       <h3>Claims and provisions</h3>
       {!p.matters.length && <p>No individual matters recorded.</p>}
       {p.matters.map((m) => (
@@ -670,7 +673,11 @@ function Editor({
       )
         throw Error("Select current reviewed sources in Conclusion.");
       await save([
-        ...pending.filter((d) => p.requests.some((q) => q.doc === d.id)),
+        ...pending.filter(
+          (d) =>
+            p.contracts?.some((c) => c.doc === d.id) ||
+            p.requests.some((q) => q.doc === d.id),
+        ),
         v,
       ]);
       stop();
@@ -867,6 +874,16 @@ function Editor({
             />
           )}
         </>
+      )}
+      {tab === "Document review" && (
+        <ContractReview
+          register={p}
+          events={[...events, ...pending]}
+          actor={actor}
+          wait={wait}
+          attach={(e) => attach((prev) => [...prev, e])}
+          change={(contracts) => change({ contracts })}
+        />
       )}
       {tab === "Conclusion" && (
         <>

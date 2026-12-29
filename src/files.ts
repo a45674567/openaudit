@@ -2642,6 +2642,45 @@ export async function workbook(events: Event[]) {
     if (["decision", "review", "note"].includes(p.kind))
       reviews.addRow([e.target, e.by, e.at, p.kind, JSON.stringify(p), e.id]);
   }
+  const findings = [...audit.claims.versions, ...audit.laws.versions].flatMap(
+    (e) =>
+      e.payload.kind === "laws" || e.payload.kind === "claims"
+        ? (e.payload.contracts ?? []).map((f) => ({ e, f }))
+        : [],
+  );
+  if (findings.length) {
+    const sheet = tab("Contract findings", [
+      "Register",
+      "Revision",
+      "Topic",
+      "Quotation",
+      "Reason",
+      "Link",
+      "Source",
+      "Paragraph",
+      "SHA-256",
+      "Document revision",
+    ]);
+    for (const { e, f } of findings) {
+      const doc = events.find((v) => v.id === f.doc);
+      if (!doc || doc.payload.kind !== "doc") throw Error("Missing agreement");
+      sheet.addRow([
+        e.payload.kind,
+        e.id,
+        f.topic,
+        f.quote,
+        f.reason,
+        f.kind + " " + (f.link ?? ""),
+        {
+          text: doc.payload.value.name + " · p. " + f.region.page,
+          hyperlink: "evidence/" + doc.target + ".pdf#page=" + f.region.page,
+        },
+        f.paragraph,
+        f.hash,
+        f.doc,
+      ]);
+    }
+  }
   for (const d of docs) zip.file("evidence/" + d.id + ".pdf", bytes(d.data));
   for (const r of rows) {
     const { status, decision } = state(r.id);

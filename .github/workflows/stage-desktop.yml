@@ -18,11 +18,28 @@ jobs:
   stage:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Wait for this commit's build before signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_ID: ${{ inputs.run_id }}
+        run: |
+          [[ "$BUILD_ID" =~ ^[0-9]+$ ]] || exit 1
+          for attempt in {1..60}; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_ID" --jq '[.head_sha,.status,.conclusion] | @tsv')
+            read -r sha status outcome <<< "$result"
+            [[ "$sha" == "$GITHUB_SHA" ]] || exit 1
+            if [[ "$status" == completed ]]; then
+              [[ "$outcome" == success ]] || exit 1
+              exit 0
+            fi
+            sleep 30
+          done
+          exit 1
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.5

@@ -1,8 +1,12 @@
-# OpenAudit 0.27.0 · Evidence Workbench
+# OpenAudit 0.28.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## New in 0.28
+
+In Litigation and claims or Laws and regulations, start or revise a register and choose **Document review**. Add a synthetic PDF, verify the paragraph, explain its audit relevance and confirm. Save the register to retain it. Use manual marking for scans. These are prompts for investigation. Upgrade the team server and every replica before using [format 1.21](specifications/README.md).
 
 See [milestones](MILESTONES.md) and [engineering checks](ENGINEERING.md) for reliability changes and the upstream reference register.
 

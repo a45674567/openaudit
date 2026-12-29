@@ -1654,3 +1654,7 @@ select[name="response"] {
 .assessment :is(summary, p, h3) { overflow-wrap: anywhere; }
 .claims .qSteps strong { overflow-wrap: anywhere; }
 .claims .group details { margin-top: 14px; }
+.clauseList {display:grid;max-height:15rem;overflow:auto;gap:4px;}
+.clauseList button {white-space:normal;text-align:left;justify-content:start;height:auto;overflow-wrap:anywhere;}
+.clauseList [aria-pressed=true]{background:var(--active);color:var(--accent)}
+.contractReview blockquote {border-inline-start:3px solid var(--accent);padding-inline:1em;overflow-wrap:anywhere}

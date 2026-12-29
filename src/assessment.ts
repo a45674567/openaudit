@@ -29,6 +29,21 @@ export function assessmentState<
     if (!p) return "Not started";
     if (versions.length !== 1) return "Conflict";
     if (!p.ready) return "Draft";
+    if (
+      (p.kind === "claims" || p.kind === "laws") &&
+      p.contracts?.some((f) => {
+        if (f.kind !== "risk" && f.kind !== "paper") return false;
+        const source = byId.get(f.link ?? "");
+        const current = source && heads.get(source.target);
+        return (
+          !source ||
+          current?.length !== 1 ||
+          current[0].id !== source.id ||
+          invalid.has(source.target)
+        );
+      })
+    )
+      return "Reassess";
     const w = byId.get(p.paper ?? ""),
       active = w && heads.get(w.target);
     if (

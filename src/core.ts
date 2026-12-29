@@ -19,15 +19,7 @@ import { z } from "zod";
 const id = z.uuid(),
   str = z.string().max(10000),
   num = z.number().int().safe();
-const box = z
-  .object({
-    page: num.min(1),
-    x: z.number().min(0),
-    y: z.number().min(0),
-    w: z.number().positive(),
-    h: z.number().positive(),
-  })
-  .refine((b) => b.x + b.w <= 1.00001 && b.y + b.h <= 1.00001);
+import { regionSchema as box } from "./contracts.ts";
 export type Box = z.infer<typeof box>;
 const fields = {
   supplier: str,
@@ -48,6 +40,7 @@ const doc = z
     region: box.optional(),
     engine: str,
     request: id.optional(),
+    contractPages: z.number().int().min(1).max(100000).optional(),
     servicePages: z.number().int().min(1).max(100000).optional(),
     annualPages: z.number().int().min(1).max(100000).optional(),
     communicationPages: z.number().int().min(1).max(100000).optional(),
@@ -55,6 +48,20 @@ const doc = z
     representationPages: z.number().int().min(1).max(100000).optional(),
     confirmationPages: z.number().int().min(1).max(100000).optional(),
   })
+  .refine(
+    (d) =>
+      !d.contractPages ||
+      !(
+        d.request ||
+        d.claimPages ||
+        d.representationPages ||
+        d.servicePages ||
+        d.annualPages ||
+        d.communicationPages ||
+        d.confirmationPages
+      ),
+    "Keep contracts separate from other evidence.",
+  )
   .refine(
     (d) =>
       !d.servicePages ||

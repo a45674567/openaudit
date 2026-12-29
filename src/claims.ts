@@ -1,3 +1,4 @@
+import { contractLinks, contractRefs, validateContracts } from "./contracts.ts";
 import { z } from "zod";
 import type { Event } from "./core.ts";
 import type { Report } from "./reporting.ts";
@@ -77,6 +78,7 @@ const enquiry = z.object({
 });
 const schema = z.object({
   kind: z.literal("claims"),
+  contracts: contractLinks,
   ready: z.boolean(),
   periodEnd: date,
   reportDate: date,
@@ -358,9 +360,12 @@ export const claimsSchema = schema.superRefine((p, ctx) => {
 export function claimsRefs(p: Claims) {
   return [
     ...new Set(
-      [p.paper, p.letter, ...p.requests.map((r) => r.doc)].filter(
-        (s): s is string => !!s,
-      ),
+      [
+        ...contractRefs(p.contracts),
+        p.paper,
+        p.letter,
+        ...p.requests.map((r) => r.doc),
+      ].filter((s): s is string => !!s),
     ),
   ];
 }
@@ -372,6 +377,7 @@ export function validateClaims(e: Event, byId: Map<string, Event>) {
     !identity(e.by)
   )
     throw Error("Invalid claims register target or preparer.");
+  validateContracts(e, byId);
   if (e.parents.length > 1 && !p.resolution)
     throw Error("Explain how the competing registers were reconciled.");
   if (p.paper) {

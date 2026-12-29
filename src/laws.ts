@@ -1,3 +1,4 @@
+import { contractLinks, contractRefs, validateContracts } from "./contracts.ts";
 import { z } from "zod";
 import type { Event } from "./core.ts";
 import { identity } from "./quality.ts";
@@ -75,6 +76,7 @@ const matter = z.object({
 });
 const schema = z.object({
   kind: z.literal("laws"),
+  contracts: contractLinks,
   ready: z.boolean(),
   periodEnd: date,
   reportDate: date,
@@ -209,12 +211,15 @@ export const lawsSchema = schema.superRefine((p, ctx) => {
   if (message) ctx.addIssue({ code: "custom", message });
 });
 export function lawsRefs(p: Laws) {
-  return [p.paper, p.letter].filter((id): id is string => !!id);
+  return [...contractRefs(p.contracts), p.paper, p.letter].filter(
+    (id): id is string => !!id,
+  );
 }
 export function validateLaws(e: Event, byId: Map<string, Event>) {
   const p = e.payload;
   if (p.kind !== "laws" || e.target !== lawsTarget(e.eng) || !identity(e.by))
     throw Error("Invalid laws register target or preparer.");
+  validateContracts(e, byId);
   if (e.parents.length > 1 && !p.resolution)
     throw Error("Explain how the competing registers were reconciled.");
   if (p.paper) {

@@ -45,9 +45,16 @@ const introduced: Partial<Record<Event["payload"]["kind"], number>> = {
   procedures: 20,
   governance: 17,
 };
+function needsContracts(p: Event["payload"]) {
+  return (
+    (p.kind === "doc" && p.value.contractPages) ||
+    ((p.kind === "claims" || p.kind === "laws") && p.contracts)
+  );
+}
 function archiveVersion(events: Event[]) {
   let minor = 0;
   for (const { payload: p } of events) {
+    if (needsContracts(p)) minor = Math.max(minor, 21);
     minor = Math.max(minor, introduced[p.kind] ?? 0);
     if (p.kind === "report") {
       if (p.services || p.procedures) minor = Math.max(minor, 20);
@@ -293,6 +300,8 @@ export async function restore(file: File) {
       if (minor < 16) throw Error("Claims require format 1.16");
       if (p.kind === "claims") validateClaims(e, byId);
     }
+    if (minor < 21 && needsContracts(p))
+      throw Error("Contracts require format 1.21");
     if (p.kind === "laws") {
       if (minor < 15) throw Error("Laws require format 1.15");
       validateLaws(e, byId);

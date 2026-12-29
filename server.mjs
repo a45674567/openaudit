@@ -40,7 +40,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.27.0");
+  console.log("OpenAudit 0.28.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./access.mjs";
@@ -195,6 +195,7 @@ createServer(async (req, res) => {
         name: user.name,
         role: user.role,
         engagements: user.engagements,
+        contracts: true,
         hardened,
       });
     if (user.role === "client" && req.url !== "/api/requests")
@@ -592,6 +593,13 @@ async function dispatch(url, user, body) {
     n = 0;
   for await (const row of changes.iterate(eng, cursor)) {
     const change = JSON.parse(decrypt(row.event, eng + row.id + row.actor));
+    const p = change.payload;
+    if (
+      body.contracts !== true &&
+      ((p.kind === "doc" && p.value.contractPages) ||
+        (["claims", "laws"].includes(p.kind) && p.contracts))
+    )
+      return reply(426, { upgrade: true });
     if (body.chunked) files.split(change, blobs);
     out.push(change);
     actors[row.id] = row.actor;

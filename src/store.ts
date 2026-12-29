@@ -370,6 +370,8 @@ export async function sync(eng: string, c: Connection, command?: Event) {
       redirect: "error",
       signal: AbortSignal.timeout(30000),
     });
+    if (r.status === 426)
+      throw Error("Update OpenAudit to sync contract evidence.");
     if (r.status === 428) throw Error(vaultMessage);
     if (r.status === 409) {
       const problem = await r.json();
@@ -422,7 +424,11 @@ export async function sync(eng: string, c: Connection, command?: Event) {
     );
   const transfer = (body: object) => post("transfer", { ...body, ...position });
   const request = async (body: object) => {
-    return (await post("sync", { ...body, chunked: true })) as {
+    return (await post("sync", {
+      ...body,
+      chunked: true,
+      contracts: true,
+    })) as {
       frozen?: boolean;
       grant: { name: string; seconds: number; role: string };
       blobs: Record<string, number>;
@@ -459,33 +465,46 @@ export async function sync(eng: string, c: Connection, command?: Event) {
     throw Error(
       "This server requires every pending record to match the connected account. Keep the original work and connect from its author’s workspace.",
     );
+  // Old servers strip unknown fields. Check before staging or acknowledging any contract.
+  if (
+    queue.some(
+      ({ payload: p }) =>
+        (p.kind === "doc" && p.value.contractPages) ||
+        ((p.kind === "laws" || p.kind === "claims") && p.contracts),
+    ) &&
+    (await post("profile", {})).contracts !== true
+  )
+    throw Error("Update the firm server before sending contract evidence.");
   // Send source records and risk assessments before dependent work, then reviews.
   const order = (e: Event) =>
-    e.payload.kind === "quality"
-      ? 5
-      : e.payload.kind === "review"
-        ? 4
-        : e.payload.kind === "report"
-          ? 3
-          : [
-                "lead",
-                "register",
-                "confirmation",
-                "closing",
-                "estimate",
-                "group",
-                "related",
-                "representations",
-                "laws",
-                "claims",
-                "services",
-                "procedures",
-                "governance",
-              ].includes(e.payload.kind)
-            ? 2
-            : ["balance", "evaluation", "paper"].includes(e.payload.kind)
-              ? 1
-              : 0;
+    (e.payload.kind === "claims" || e.payload.kind === "laws") &&
+    e.payload.contracts
+      ? 2.5
+      : e.payload.kind === "quality"
+        ? 5
+        : e.payload.kind === "review"
+          ? 4
+          : e.payload.kind === "report"
+            ? 3
+            : [
+                  "lead",
+                  "register",
+                  "confirmation",
+                  "closing",
+                  "estimate",
+                  "group",
+                  "related",
+                  "representations",
+                  "laws",
+                  "claims",
+                  "services",
+                  "procedures",
+                  "governance",
+                ].includes(e.payload.kind)
+              ? 2
+              : ["balance", "evaluation", "paper"].includes(e.payload.kind)
+                ? 1
+                : 0;
   queue.sort((a, b) => order(a) - order(b) || a.at.localeCompare(b.at));
   let more = true;
   while (queue.length || more) {

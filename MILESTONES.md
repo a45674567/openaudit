@@ -18,3 +18,9 @@ All reference READMEs and repository licence files were reviewed at the pinned r
 ## 0.27 · Matt Pocock
 
 Reviewed grill-me, to-spec and tdd. [Engineering](ENGINEERING.md) records the review interview and test-first specification process. Migration fixtures now exercise both legacy and every 1.0–1.20 manifest with an extension-bearing record. Full feature histories have separate domain tests. Removed premature 1.20 version selection. Sampling now rejects duplicate population identifiers and tests order independence across all designs, with 156 independent projection comparisons. The two macOS architecture check failures were already fixed at 125096c. No formal AUASB coverage was changed. Independent professional review remains outstanding.
+
+## 0.28 · Mike
+
+Reviewed the README, local deployment, safe testing and security docs. Reused the workflow idea with existing PDF.js and self-hosted deployment. Test synthetic PDFs in Litigation and claims or Laws and regulations under Document review. Review the highlight, transcribe scanned or rotated pages manually, select a topic and link, explain relevance, confirm and save the register. Only confirmed findings and referenced PDFs persist. Read-only review reopens the original region. Revised registers inherit review and conflict rules. Local matching is heuristic. It cannot establish legal effect, quote accuracy or audit sufficiency. No hosted inference, credentials, telemetry, copied legal templates or model dependency.
+
+Tests cover categories, ambiguous language, downgrade refusal, mismatched hashes and invalid references. The offline browser test verifies both registers, manual page warnings, source deduplication, Excel hyperlinks and Python interoperability. Before distribution, the signing workflow can now wait for the exact build commit to pass. It still requires the original successful main-branch build and empty matching draft.

@@ -43,7 +43,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p deliverable
-          cp LICENSE README.md ROADMAP.md STANDARDS.md dist/third-party.txt deliverable/
+          cp LICENSE README.md ROADMAP.md STANDARDS.md ENGINEERING.md MILESTONES.md dist/third-party.txt deliverable/
           mkdir -p deliverable/deployment
           cp deployment/{README,HARDENING,RECOVERY,SIGNING}.md deliverable/deployment/
           case "$RUNNER_OS" in
@@ -105,6 +105,7 @@ jobs:
           python test/representations.py
           python test/laws.py
           python test/claims.py
+          python test/contracts.py
           OPENAUDIT_GOVERNANCE_SAMPLE="$RUNNER_TEMP/governance" python test/governance.py
           python test/kam.py "$RUNNER_TEMP/governance-synthetic.audit"
           python test/other_information.py

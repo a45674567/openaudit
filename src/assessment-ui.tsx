@@ -155,8 +155,8 @@ export function AssessmentDesk<
           )}
           {["Reassess", "Pending source review"].includes(status) && (
             <p>
-              Revisit the supporting workpaper and any linked letter. Select a
-              current reviewed revision.
+              Revisit the supporting workpaper, linked letter and contract
+              sources. Select a current reviewed revision.
             </p>
           )}
           {versions.map(

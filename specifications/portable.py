@@ -136,6 +136,44 @@ def check_kam(p, governance):
             raise ValueError('Check public disclosure')
 
 
+def has_contracts(events):
+    return any((p['kind']=='doc' and 'contractPages' in p['value']) or
+               (p['kind'] in ('claims','laws') and 'contracts' in p)
+               for p in (e['payload'] for e in events))
+
+
+def check_contracts(p, lookup):
+    if p['kind']=='doc' and 'contractPages' in p['value']:
+        v=p['value']
+        if type(v['contractPages']) is not int or not 1<=v['contractPages']<=100000 or any(
+                key in v for key in ('request','confirmationPages','claimPages','representationPages',
+                                     'communicationPages','annualPages','servicePages')):
+            raise ValueError('Invalid contract document')
+    if p['kind'] not in ('laws','claims') or 'contracts' not in p:
+        return
+    if not 1<=len(p['contracts'])<=100:
+        raise ValueError('Invalid contract count')
+    for f in p['contracts']:
+        doc=lookup[f['doc']]['payload']
+        b=f['region']
+        if (doc['kind']!='doc' or doc['value']['hash']!=f['hash'] or type(b['page']) is not int
+                or not 1<=b['page']<=doc['value'].get('contractPages',0)
+                or type(f['paragraph']) is not int or f['paragraph']<1
+                or not (b['x']>=0 and b['y']>=0 and b['w']>0 and b['h']>0
+                        and b['x']+b['w']<=1.00001 and b['y']+b['h']<=1.00001)
+                or not all(0<len(f[k].strip())<=4000 for k in ('quote','reason'))
+                or f['topic'] not in ('Debt covenants','Related parties','Termination and renewal',
+                    'Litigation and indemnities','Regulatory obligations','Subsequent events',
+                    'Estimates and contingent payments','Guarantees and commitments')):
+            raise ValueError('Invalid contract evidence')
+        k,ref=f['kind'],f['link']
+        if not ((k=='register' and ref is None)
+                or (k=='claim' and p['kind']=='claims' and any(m['id']==ref for m in p['matters']))
+                or (k=='obligation' and p['kind']=='laws' and any(m['id']==ref for m in p['obligations']))
+                or (k in ('risk','paper') and lookup[ref]['payload']['kind']==k)):
+            raise ValueError('Invalid contract link')
+
+
 def has_procedures(events):
     return any(p['kind'] in ('services','procedures')
                or (p['kind']=='doc' and p['value'].get('servicePages'))
@@ -253,6 +291,7 @@ def check(engagement, events, blobs):
         if e['eng'] != engagement:
             raise ValueError('Foreign engagement')
         p = e['payload']
+        check_contracts(p, lookup)
         if p['kind'] == 'eng':
             roots.append(e['target'])
         if p['kind']=='balance' and ledgers.get(e['target'])!=p['ledgerHash']:
@@ -678,7 +717,7 @@ def read(source):
                 any(f.compress_type != ZIP_STORED or '..' in f.filename or f.filename.startswith('/') for f in files)):
             raise ValueError('Invalid ZIP structure')
         manifest = json.loads(archive.read('manifest.json'))
-        if manifest['version'] not in ['0.1','0.2'] + [f'1.{i}' for i in range(21)]:
+        if manifest['version'] not in ['0.1','0.2'] + [f'1.{i}' for i in range(22)]:
             raise ValueError('Unsupported version')
         if names-{'manifest.json'} != set(manifest['files']):
             raise ValueError('Incomplete manifest')
@@ -689,6 +728,8 @@ def read(source):
                 raise ValueError('Invalid fingerprint')
     events = [json.loads(s) for s in data.pop('audit-trail.jsonl').splitlines()]
     minor = int(manifest['version'][2:]) if manifest['version'].startswith('1.') else -1
+    if minor<21 and has_contracts(events):
+        raise ValueError("Contracts require format 1.21")
     if minor<20 and has_procedures(events):
         raise ValueError("Procedures require format 1.20")
     if minor<19 and has_annual(events):
@@ -787,6 +828,8 @@ def write(destination, events, blobs):
         version = '1.19'
     if has_procedures(events):
         version = '1.20'
+    if has_contracts(events):
+        version = '1.21'
     manifest = {'version':version, 'engagement':engagement,
                 'files':{k:sha256(v).hexdigest() for k,v in data.items()}}
     data['manifest.json'] = encode(manifest)
@@ -808,7 +851,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path, nargs='?')
     parser.add_argument('--write', type=Path, help='write a new archive, or an example without a source')
-    parser.add_argument('--version', action='version', version='OpenAudit format 1.20')
+    parser.add_argument('--version', action='version', version='OpenAudit format 1.21')
     options = parser.parse_args()
     if not (options.source or options.write):
         parser.error('Provide a snapshot or --write FILE')
