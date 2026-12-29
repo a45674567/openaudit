@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from pathlib import Path
 
 with TemporaryDirectory() as folder, sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=shutil.which('chromium'))
+    browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
     staff=browser.new_page()
     staff.goto('http://127.0.0.1:4173/')
     staff.locator('mark').wait_for()
@@ -30,7 +30,12 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         staff.locator('[name=title]').fill('Outstanding purchase invoice')
         staff.locator('[name=due]').fill('2027-06-30')
         staff.get_by_text('Create request').click()
-        staff.get_by_text('Outstanding purchase invoice').wait_for(timeout=8000)
+        staff.get_by_text('Outstanding purchase invoice',exact=True).wait_for(timeout=8000)
+        staff.get_by_text('Prepare reminder',exact=True).click()
+        draft=staff.get_by_label('Review before sending manually')
+        assert draft.is_visible() and not draft.is_editable()
+        assert 'Outstanding purchase invoice' in draft.input_value()
+        assert '2027-06-30' in draft.input_value()
         c=browser.new_page()
         c.goto(origin+'/#client')
         c.locator('[name=token]').fill(users[1]['token'])
@@ -40,6 +45,8 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         canvas=Canvas(str(path))
         canvas.drawString(120,400,'Total AUD $6.45')
         canvas.save()
+        c.get_by_text('Outstanding purchase invoice',exact=True).wait_for(timeout=9000)
+        assert c.get_by_text('Prepare reminder',exact=True).count()==0
         c.locator('[type=file]').set_input_files(path,timeout=9000)
         c.get_by_text('Submitted',exact=False).wait_for(timeout=8000)
         staff.get_by_role('button',name='Refresh').click()

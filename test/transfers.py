@@ -6,7 +6,7 @@ from reportlab.pdfgen.canvas import Canvas
 import base64, secrets, json, os, shutil, subprocess
 
 with TemporaryDirectory() as folder, sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
+    browser = pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'))
     a, b = browser.new_page(), browser.new_page()
     for page in (a,b):
         page.set_default_timeout(15000)
