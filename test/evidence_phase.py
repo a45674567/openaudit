@@ -72,6 +72,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     p.locator('dialog [accept=".csv,.xlsx"]').set_input_files(csv)
     click("Import 2 records")
     click("Workbench")
+    assert p.get_by_role("heading",name="General ledger · AUD").count()==0
     p.get_by_text("P901",exact=True).first.click()
     click("Allocate")
     dialog=p.locator('dialog')
@@ -90,6 +91,10 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     dialog.wait_for(state="hidden")
     p.reload()
     click("Analytics")
+    click("Completion")
+    assert p.get_by_role("heading",name="General ledger · AUD").count()==0
+    click("Analytics")
+    assert p.get_by_role("heading",name="General ledger · AUD").count()==1
     expand("Allocated invoices")
     p.get_by_text("credit.pdf -$10.00",exact=False).first.wait_for()
     bank=root/'bank.csv'

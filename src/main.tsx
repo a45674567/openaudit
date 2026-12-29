@@ -1024,7 +1024,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <Ledger key={eng} {...context} />
                   <AllocationRegister events={ev} open={context.pick} />
                   <Bank
-                    key={eng}
+                    key={"bank-" + eng}
                     events={ev}
                     by={context.actor}
                     disabled={!controls.state.canImport}

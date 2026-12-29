@@ -25,7 +25,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     (Path(folder)/'ledger.csv').write_text('Date,Invoice,Supplier,Amount\n03/04/2026,ABC123,Pine,450.12\n')
     for f in ('ledger.xlsx','ledger.csv'):
         page.get_by_text('Import',exact=True).click()
-        page.locator('input[accept=".csv,.xlsx"]').set_input_files(Path(folder)/f)
+        page.locator('dialog input[accept=".csv,.xlsx"]').set_input_files(Path(folder)/f)
         page.locator('dialog .primary').click()
         page.get_by_text(f,exact=False).wait_for()
     assert '1 rejected' in page.locator('.content').inner_text()
