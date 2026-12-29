@@ -83,8 +83,20 @@ export function listener(log, clock = Date.now) {
           log.record("exercise", event[1]);
           return reply(204);
         }
-        if (["/admin", "/admin/login"].includes(path)) {
+        if (
+          [
+            "/admin",
+            "/admin/login",
+            "/.env",
+            "/exercise/config/synthetic-drill-only",
+          ].includes(path)
+        ) {
           log.record("admin", String(minute));
+          if (path === "/.env" && req.method === "GET")
+            return reply(
+              200,
+              "# Synthetic exercise only. Public marker, no access.\nOPENAUDIT_DEMO_KEY=synthetic-drill-only\nOPENAUDIT_DEMO_PATH=/exercise/config/synthetic-drill-only\n",
+            );
           return reply(
             403,
             "Synthetic administration exercise. Access denied.",

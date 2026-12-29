@@ -28,7 +28,7 @@ await new Promise((ok,fail)=>{
 });
 const socketPath="/socket/exercise.sock";
 for(let i=0;i<40&&!fs.existsSync(socketPath);i++)await delay(100);
-for(const [path,expected] of [["/admin/login",403],["/exercise/events/request-"+crypto.randomUUID(),204],["/api/sync",404]]) {
+for(const [path,expected] of [["/admin/login",403],["/.env",403],["/exercise/config/synthetic-drill-only",403],["/exercise/events/request-"+crypto.randomUUID(),204],["/api/sync",404]]) {
  const status=await new Promise((ok,fail)=>http.request({socketPath,path,method:"POST",headers:{"X-OpenAudit-Exercise":"synthetic"}},res=>{res.resume();ok(res.statusCode)}).on("error",fail).end());
  assert.equal(status,expected);
 }

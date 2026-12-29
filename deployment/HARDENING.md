@@ -71,3 +71,11 @@ Replace ID with an alert identifier from the list. The non-root service has no n
 Admin hits get a fixed denial and increment one counter per minute. Duplicate pack events are ignored. Inspect unacknowledged rows locally. The separate alerts volume holds category, derived identifier, timestamps, count and acknowledgement. No request data is retained beyond these fields. The journal trims to 1,000 rows and removes items older than 30 days on startup, list and writes. Stopping preserves the volume. Remove only the exercise volumes after the drill. The process limits requests to 120 per minute and connections to 24. Floods can suppress alerts. Never rely on it as the sole monitoring control.
 
 Run `bash test/postgres.sh --exercise` with Docker Compose to test against a disposable PostgreSQL instance. It checks mount and credential isolation, no network route to that database and positive socket delivery.
+
+### Automated access drill
+
+A small firm may receive automated requests for configuration files and administrative routes. Automation might be assisted by AI. A hit cannot identify its operator or distinguish tooling from a person, a legitimate vulnerability scanner or a misconfigured monitoring probe.
+
+Only on a dedicated synthetic exercise origin, optionally route **exactly** `/.env` and `/exercise/config/synthetic-drill-only` to the isolated listener as above. Never serve a file, forward to a real application or change production dotfile protection. GET on the first path returns a constant labelled text fixture containing a public, nonfunctional marker and a relative drill path. No environment values are read. The marker path always denies access. Neither route authenticates anyone. The firm server needs no decoy secret.
+
+These routes and the two admin paths share a single admin alert bucket per UTC minute. Repeated access increases hits and reopens an acknowledged bucket. Grouping by time deliberately loses attribution and may merge unrelated probes. Review local counts against scheduled drills, check independently authorised logs if unexpected, then acknowledge. Do not automatically block a user, infer compromise or treat an empty journal as proof of safety.

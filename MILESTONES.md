@@ -32,3 +32,7 @@ Studied the README, throttling and webhook failure policies and custom GPL terms
 ## 0.30 · OpenCanary
 
 Reviewed the README and container deployment guidance. The optional Compose exercise profile uses a separate Unix socket and SQLite event journal. Tests cover access, redaction, rate limits, expiry, acknowledgement and container isolation from a running PostgreSQL fixture. No third-party daemon, real credentials or vulnerable service is installed. See [operator instructions](deployment/HARDENING.md#isolated-listener).
+
+## 0.31 · AgentCapture
+
+Read the project overview and licence for the automated-access threat model only. No AGPL material was incorporated. A constant synthetic configuration and inert marker path feed the isolated journal. Tests exercise exact paths, silent unknown routes, time grouping, reopening, no submitted identifiers and denial in Docker. No client fingerprinting, credential collection, outbound alerts or active response.
