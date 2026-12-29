@@ -9,11 +9,21 @@ export function wordDraft(
   render: (
     para: (s: string, size?: number, bold?: boolean, color?: string) => string,
   ) => string[],
+  linked: {
+    caption: string;
+    current: string;
+    prior: string;
+    source: string;
+  }[] = [],
 ) {
   const zip = new JSZip();
   zip.file(
     "[Content_Types].xml",
-    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+      (linked.length
+        ? '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>'
+        : "") +
+      "</Types>",
   );
   zip.file(
     "_rels/.rels",
@@ -38,7 +48,46 @@ export function wordDraft(
       "</w:r></w:p>"
     );
   }
-  const body = render(para).join("");
+  let body = render(para).join("");
+  if (linked.length) {
+    // Field instructions and variable names are generated locally. Captions
+    // and source text must never become Word instructions or external links.
+    const vars: string[] = [];
+    function amount(index: number, period: "Current" | "Prior", value: string) {
+      if (!/^-?\d+\.\d{2}$/.test(value)) throw Error("Expected signed AUD.");
+      const key = "OA_" + (index + 1) + "_" + period;
+      vars.push('<w:docVar w:name="' + key + '" w:val="' + value + '"/>');
+      return (
+        '<w:fldSimple w:instr=" DOCVARIABLE ' +
+        key +
+        ' "><w:r><w:t>' +
+        value +
+        "</w:t></w:r></w:fldSimple>"
+      );
+    }
+    linked.forEach((line, i) => {
+      if (!i || line.source !== linked[i - 1].source)
+        body += para(line.source, 20, true);
+      body +=
+        '<w:p><w:r><w:t xml:space="preserve">' +
+        xml(line.caption) +
+        " · </w:t></w:r>" +
+        amount(i, "Current", line.current) +
+        '<w:r><w:t xml:space="preserve"> · prior </w:t></w:r>' +
+        amount(i, "Prior", line.prior) +
+        "</w:p>";
+    });
+    zip.file(
+      "word/settings.xml",
+      '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docVars>' +
+        vars.join("") +
+        "</w:docVars></w:settings>",
+    );
+    zip.file(
+      "word/_rels/document.xml.rels",
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdSettings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>',
+    );
+  }
   zip.file(
     "word/document.xml",
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +

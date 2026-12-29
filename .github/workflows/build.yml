@@ -76,8 +76,10 @@ jobs:
         shell: bash
         run: |
           mkdir -p deliverable
-          cp LICENSE README.md PILOT.md EVIDENCE.md ROADMAP.md STANDARDS.md ENGINEERING.md MILESTONES.md dist/third-party.txt deliverable/
-          mkdir -p deliverable/deployment
+          cp LICENSE README.md PRACTICE.md ANALYTICS.md TRAINING.md PILOT.md EVIDENCE.md ROADMAP.md STANDARDS.md ENGINEERING.md MILESTONES.md dist/third-party.txt deliverable/
+          mkdir -p deliverable/deployment deliverable/examples
+          cp examples/purchases.csv deliverable/examples/
+          cp deployment/readiness.py deliverable/deployment/
           cp deployment/{README,HARDENING,RECOVERY,SIGNING}.md deliverable/deployment/
           case "$RUNNER_OS" in
             Linux) cp src-tauri/target/release/bundle/deb/*.deb deliverable/ ;;

@@ -27,3 +27,5 @@ Packaging and offline workbook tests do not establish desktop Excel compatibilit
 ## Reviewed balances
 
 In Reporting → Balance trail, choose Refresh Excel balances for a new macro-free workbook. The **Linked balances** sheet includes signed AUD text, source and journal revision IDs, reviewer names and the trial hash. With the optional add-in installed, use `=OpenAuditBalance(B2,D2)` on that sheet or pass TRUE for the third argument for the comparative. Missing, ambiguous or formula-valued results return #N/A. This lookup reads cached text in the caller workbook. It cannot check server freshness. Re-export to refresh and use the draft exchange to check stale or edited rows. Desktop Excel and Word verification is outstanding.
+
+The Word schedule uses DOCVARIABLE fields and cached AUD values for each period. Fields refer to local document settings and can be updated within Word. To incorporate a revised reconciliation, regenerate the document in OpenAudit. The document makes no network request and has no automatic connection to the firm server.

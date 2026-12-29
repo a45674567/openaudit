@@ -266,6 +266,12 @@ export function Verification({
               </label>
             </div>
           ))}
+          {test.skipped.map((f) => (
+            <p key={f.key} role="alert">
+              Not retested · {f.label} · {f.issue}. Check source selection,
+              omitted lines and references.
+            </p>
+          ))}
           {test.cleared.map((f) => (
             <p key={f.key}>
               Retest · {f.label} · {f.issue} · prior response{" "}
@@ -306,7 +312,12 @@ export function Verification({
                     count +
                       " structured rows · " +
                       findings.length +
-                      " findings",
+                      " findings · " +
+                      test.skipped.length +
+                      " previous checks outside scope",
+                    ...test.skipped.map(
+                      (f) => "Not retested · " + f.label + " · " + f.issue,
+                    ),
                     ...findings.map(
                       (f) =>
                         "Page " +
@@ -345,6 +356,7 @@ export function Verification({
                       count,
                       findings,
                       cleared,
+                      skipped: test.skipped,
                     },
                     ...(basis.length ? { [sourcesKey]: basis } : {}),
                   };
@@ -365,7 +377,10 @@ export function Trace({ events }: { events: Event[] }) {
   const sources = financialSources(events);
   return (
     <details className="group">
-      <summary>Balance trail · {sources.length} reviewed schedules</summary>
+      <summary>
+        Balance trail · {sources.length} reviewed{" "}
+        {sources.length === 1 ? "schedule" : "schedules"}
+      </summary>
       {sources.length > 0 && (
         <div className="oaTools">
           <button
@@ -379,25 +394,23 @@ export function Trace({ events }: { events: Event[] }) {
             onClick={async () =>
               download(
                 "Schedule.docx",
-                await wordDraft((para) => [
-                  para(
-                    "Draft · reviewed lead figures · synthetic AUD",
-                    28,
-                    true,
-                  ),
-                  ...sources.flatMap((s) => [
-                    para(s.name + " · " + s.basis.join(" / "), 20, true),
-                    ...s.figures.map((f) =>
-                      para(
-                        f.caption +
-                          " · " +
-                          decimal(BigInt(f.current)) +
-                          " · prior " +
-                          decimal(BigInt(f.prior)),
-                      ),
+                await wordDraft(
+                  (para) => [
+                    para(
+                      "Draft · reviewed lead figures · synthetic AUD",
+                      28,
+                      true,
                     ),
-                  ]),
-                ]),
+                  ],
+                  sources.flatMap((s) =>
+                    s.figures.map((f) => ({
+                      caption: f.caption,
+                      source: s.name + " · " + s.basis.join(" / "),
+                      current: decimal(BigInt(f.current)),
+                      prior: decimal(BigInt(f.prior)),
+                    })),
+                  ),
+                ),
               )
             }
           >
@@ -417,7 +430,12 @@ export function Trace({ events }: { events: Event[] }) {
             {"\n"}
             {s.reviews.map((v) => v.by + " · " + v.at).join("\n")}
           </p>
-          <div className="ledger">
+          <div
+            className="ledger"
+            role="region"
+            aria-label="Reviewed balances"
+            tabIndex={0}
+          >
             <table>
               <thead>
                 <tr>
@@ -442,7 +460,15 @@ export function Trace({ events }: { events: Event[] }) {
                     {[r.prior, r.original, r.change, r.closing].map((v, i) => (
                       <td key={i}>{v === null ? "—" : decimal(BigInt(v))}</td>
                     ))}
-                    <td>{r.entries.join(", ")}</td>
+                    <td
+                      style={{
+                        whiteSpace: "normal",
+                        overflowWrap: "anywhere",
+                        minWidth: 125,
+                      }}
+                    >
+                      {r.entries.join(", ")}
+                    </td>
                   </tr>
                 ))}
               </tbody>

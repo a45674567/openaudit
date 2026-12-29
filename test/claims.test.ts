@@ -286,19 +286,23 @@ test("Word enquiry includes only the intended counsel and selected management ev
     title: "Unrelated matter",
     management: "Other advice",
   };
+  // Include the provision digits in a legitimate revision ID, as occurred on Windows.
+  const revision = "51602a26-b538-4321-adbe-46ebe0fa19cc";
   const doc = await counselLetter(
     { ...p, matters: [m, other] },
     r,
     "Entity",
-    register.id,
+    revision,
   );
   const z = await JSZip.loadAsync(doc);
   const xml = await z.file("word/document.xml")!.async("text");
   assert.match(xml, /North &amp; Co/);
   assert.match(xml, /Costs &lt; 9000/);
+  const reference = "Enquiry " + r.id + "    /    Revision " + revision;
+  assert.ok(xml.includes(reference));
   assert.doesNotMatch(
-    xml,
-    /Unrelated matter|Other advice|Internal assessment|Note 7|Under auditor control|4321/,
+    xml.replace(reference, ""),
+    /Unrelated matter|Other advice|Internal assessment|Note 7|Under auditor control|4,?321/,
   );
   await assert.rejects(
     counselLetter(

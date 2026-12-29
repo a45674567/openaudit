@@ -2810,6 +2810,7 @@ export async function workbook(events: Event[], exercise = false) {
       "Expected",
       "Response",
       "No longer detected",
+      "Outside retest scope",
     ]);
     for (const e of checks) {
       const r = checkRecord(e)!;
@@ -2830,6 +2831,7 @@ export async function workbook(events: Event[], exercise = false) {
           f?.expected,
           f?.resolution,
           r.cleared.length,
+          r.skipped.length,
         ]);
       }
     }

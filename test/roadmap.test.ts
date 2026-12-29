@@ -78,6 +78,9 @@ test("digital statement casts, prior, notes, stable issue identity and changed o
   assert.equal(next.findings[0].page, 2);
   assert.equal(next.findings[0].resolution, "Reviewed");
   assert.equal(next.findings[1].resolution, "");
+  const reduced = verifyLines(["Item | Inventory | 90 | 80"], [], annotated);
+  assert.equal(reduced.cleared.length, 0);
+  assert.equal(reduced.skipped.length, 3);
   assert.throws(() => verifyLines([pages[0] + "\n" + pages[0]], figures));
   assert.throws(() =>
     verifyLines(
@@ -473,4 +476,28 @@ test("statement references bind to the original PDF, page and financial revision
   assert.throws(() => validateWorkbenchLinks([...log, v]), /hash/);
   v.extensions = { [sourcesKey]: s.basis.toReversed() };
   assert.throws(() => validateWorkbenchLinks([...log, v]), /financial/);
+});
+
+import { wordDraft } from "../src/word.ts";
+import JSZip from "jszip";
+test("Word balance fields bind only generated local variables and escape imported captions", async () => {
+  const fields = [
+    {
+      source: "Synthetic & Co",
+      caption: "Stock </w:t>",
+      current: "90.00",
+      prior: "-100.00",
+    },
+  ];
+  const zip = await JSZip.loadAsync(await wordDraft(() => [], fields));
+  const xml = await zip.file("word/document.xml")!.async("text");
+  assert.match(xml, /Stock &lt;\/w:t&gt;/);
+  assert.match(xml, /DOCVARIABLE OA_1_Current/);
+  assert.match(xml, /DOCVARIABLE OA_1_Prior/);
+  const settings = await zip.file("word/settings.xml")!.async("text");
+  assert.match(settings, /w:name="OA_1_Current" w:val="90.00"/);
+  assert.match(settings, /w:name="OA_1_Prior" w:val="-100.00"/);
+  assert.throws(() =>
+    wordDraft(() => [], [{ ...fields[0], current: "=SUM(1)" }]),
+  );
 });
