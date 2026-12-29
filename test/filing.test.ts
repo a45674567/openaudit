@@ -1,7 +1,7 @@
+import { readyPort } from "./server-start.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { assembly, filingFixture } from "./filing-fixture.ts";
 import { event, uuid, type Event } from "../src/core.ts";
 import { readiness } from "../src/audit.ts";
@@ -202,7 +202,6 @@ test(
   async () => {
     const { f, base, start, seal, open } = await filingFixture(),
       eng = f.eng;
-    const port = String(22000 + Math.floor(Math.random() * 10000));
     const users = [
       ["Alex", "preparer"],
       ["Supervisor", "reviewer"],
@@ -218,13 +217,13 @@ test(
       env: {
         ...process.env,
         HOST: "127.0.0.1",
-        PORT: port,
+        PORT: "0",
         AUDIT_USERS: JSON.stringify(users),
         AUDIT_DB: ":memory:",
       },
     });
     try {
-      await once(proc.stdout, "data");
+      const port = await readyPort(proc);
       const send = (i: number, ...events: Event[]) =>
         fetch("http://127.0.0.1:" + port + "/api/sync", {
           method: "POST",

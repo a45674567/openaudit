@@ -1,3 +1,4 @@
+import { readyPort } from "./server-start.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { topics, suggest } from "../src/contracts.ts";
@@ -111,12 +112,11 @@ test(
       { once } = await import("node:events");
     const eng = uuid(),
       by = "Morgan",
-      token = uuid(),
-      port = String(45000 + Math.floor(Math.random() * 3000));
+      token = uuid();
     const child = spawn(process.execPath, ["server.mjs"], {
       env: {
         ...process.env,
-        PORT: port,
+        PORT: "0",
         HOST: "127.0.0.1",
         AUDIT_DB: ":memory:",
         AUDIT_POSTGRES: "",
@@ -127,12 +127,7 @@ test(
     });
     const exited = once(child, "exit");
     try {
-      assert.ok(
-        await Promise.race([
-          once(child.stdout, "data"),
-          exited.then(() => null),
-        ]),
-      );
+      const port = await readyPort(child);
       const post = (events: Event[], contracts = true) =>
         fetch("http://127.0.0.1:" + port + "/api/sync", {
           method: "POST",

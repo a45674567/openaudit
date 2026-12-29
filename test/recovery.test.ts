@@ -1,3 +1,4 @@
+import { readyPort } from "./server-start.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -45,7 +46,6 @@ const config = {
 };
 const backupKey = key();
 async function server(path: string, recovering = false) {
-  const port = String(50000 + Math.floor(Math.random() * 5000));
   const proc = spawn(
     process.execPath,
     recovering ? ["server.mjs", "--require-existing"] : ["server.mjs"],
@@ -54,18 +54,14 @@ async function server(path: string, recovering = false) {
         ...process.env,
         ...config,
         HOST: "127.0.0.1",
-        PORT: port,
+        PORT: "0",
         AUDIT_DB: pg ? "" : path,
         AUDIT_POSTGRES: pg ? path : "",
       },
     },
   );
   const exit = once(proc, "exit");
-  const started = await Promise.race([
-    once(proc.stdout, "data"),
-    exit.then(() => null),
-  ]);
-  assert.ok(started, "Server startup failed");
+  const port = await readyPort(proc);
   return {
     async post(path: string, body: object, account = 0, status = 200) {
       const res = await fetch("http://127.0.0.1:" + port + "/api/" + path, {

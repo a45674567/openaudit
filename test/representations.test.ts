@@ -1,7 +1,7 @@
+import { readyPort } from "./server-start.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { once } from "node:events";
 import JSZip from "jszip";
 import { event, uuid, type Event } from "../src/core.ts";
 import { readiness } from "../src/audit.ts";
@@ -192,18 +192,17 @@ test(
       token: uuid(),
       engagements: [eng],
     }));
-    const port = String(56000 + Math.floor(Math.random() * 7000));
     const proc = spawn(process.execPath, ["server.mjs"], {
       env: {
         ...process.env,
         HOST: "127.0.0.1",
-        PORT: port,
+        PORT: "0",
         AUDIT_DB: ":memory:",
         AUDIT_USERS: JSON.stringify(users),
       },
     });
     try {
-      await once(proc.stdout, "data");
+      const port = await readyPort(proc);
       const send = async (e: Event, i = e.payload.kind === "review" ? 1 : 0) =>
         (
           await fetch("http://127.0.0.1:" + port + "/api/sync", {

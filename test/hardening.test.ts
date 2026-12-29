@@ -1,3 +1,4 @@
+import { readyPort } from "./server-start.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -101,11 +102,10 @@ test("hardened preflight refuses unsafe settings and account ambiguity without p
 
 async function start(eng: string, path: string) {
   const { env, users } = settings(eng);
-  const port = String(24000 + Math.floor(Math.random() * 14000));
   const config = {
     ...env,
     HOST: "127.0.0.1",
-    PORT: port,
+    PORT: "0",
     AUDIT_DB: path,
     AUDIT_POSTGRES:
       path === ":memory:"
@@ -117,11 +117,7 @@ async function start(eng: string, path: string) {
   };
   const proc = spawn(process.execPath, ["server.mjs"], { env: config });
   const exit = once(proc, "exit");
-  const ready = await Promise.race([
-    once(proc.stdout, "data"),
-    exit.then(() => null),
-  ]);
-  assert.ok(ready, "Server did not start");
+  const port = await readyPort(proc);
   const url = "http://127.0.0.1:" + port;
   const send = (
     actor: string,

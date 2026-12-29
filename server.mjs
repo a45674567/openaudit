@@ -239,7 +239,10 @@ createServer(async (req, res) => {
 }).listen(
   Number(process.env.PORT || 4173),
   process.env.HOST || "127.0.0.1",
-  () => console.log("OpenAudit server ready"),
+  function () {
+    const bound = process.env.PORT === "0" ? " " + this.address().port : "";
+    console.log("OpenAudit server ready" + bound);
+  },
 );
 
 // Read referenced events in bounded batches within the active engagement.

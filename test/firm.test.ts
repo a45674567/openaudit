@@ -1,7 +1,7 @@
+import { readyPort } from "./server-start.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { once } from "node:events";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
@@ -110,8 +110,7 @@ test(
   "firm grants are separate from engagement access, validate authors and preserve concurrent branches",
   { timeout: 20000 },
   async () => {
-    const firm = randomUUID(),
-      port = String(40000 + Math.floor(Math.random() * 9000));
+    const firm = randomUUID();
     const users = ["director", "officer", undefined].map(
       (qualityRole, index) => ({
         name: [system.by, "Oliver", "Morgan"][index],
@@ -125,14 +124,14 @@ test(
     const proc = spawn(process.execPath, ["server.mjs"], {
       env: {
         ...process.env,
-        PORT: port,
+        PORT: "0",
         HOST: "127.0.0.1",
         AUDIT_DB: ":memory:",
         AUDIT_USERS: JSON.stringify(users),
       },
     });
     try {
-      await once(proc.stdout, "data");
+      const port = await readyPort(proc);
       const post = (
         user: number,
         pending: Entry[] = [],

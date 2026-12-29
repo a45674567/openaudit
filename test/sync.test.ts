@@ -1,3 +1,4 @@
+import { readyPort } from "./server-start.ts";
 import { newAnnualDocument, newInformation } from "../src/other-information.ts";
 import { qualityFixture } from "./quality-fixture.ts";
 import { estimateData } from "./estimate-fixture.ts";
@@ -12,15 +13,13 @@ import { hash, encode } from "../src/bytes.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { event, uuid, type Event } from "../src/core.ts";
 test(
   "sync isolates engagements, enforces roles and replays idempotently",
   { timeout: 12000 },
   async () => {
     const eng = uuid(),
-      other = uuid(),
-      port = String(20000 + Math.floor(Math.random() * 20000));
+      other = uuid();
     const users = ["reviewer", "preparer"].map((role) => ({
       role,
       name: role,
@@ -31,13 +30,13 @@ test(
       env: {
         ...process.env,
         HOST: "127.0.0.1",
-        PORT: port,
+        PORT: "0",
         AUDIT_DB: ":memory:",
         AUDIT_USERS: JSON.stringify(users),
       },
     });
     try {
-      await once(proc.stdout, "data");
+      const port = await readyPort(proc);
       const send = (i: number, events: Event[] = [], cursor = 0, room = eng) =>
         fetch("http://127.0.0.1:" + port + "/api/sync", {
           method: "POST",
@@ -511,18 +510,17 @@ test(
       token: uuid(),
       engagements: [eng],
     }));
-    const port = String(20000 + Math.floor(Math.random() * 20000));
     const proc = spawn(process.execPath, ["server.mjs"], {
       env: {
         ...process.env,
         HOST: "127.0.0.1",
-        PORT: port,
+        PORT: "0",
         AUDIT_DB: ":memory:",
         AUDIT_USERS: JSON.stringify(users),
       },
     });
     try {
-      await once(proc.stdout, "data");
+      const port = await readyPort(proc);
       const send = async (i: number, e: Event) =>
         (
           await fetch("http://127.0.0.1:" + port + "/api/sync", {

@@ -54,3 +54,7 @@ Reviewed the agent skills README and Socratic tutor skill. The [training specifi
 ## 0.35 · grad
 
 Reviewed the README, trace workflow and local and self-hosted options. The [triage design](CLASSIFIER.md) specifies generated inputs, closed labels, family splits, baseline comparisons, proposed abstention gates and rollback checks. No hardware was confirmed. No traces, package installation, training, model dependency or inference is part of OpenAudit. The 0.34 and 0.35 documents do not change the 0.33 application version.
+
+### 0.33 release verification follow-up
+
+The first Windows candidate timed out waiting on the laws-register fixture. The timeout alone did not establish the cause. Integration tests used overlapping random port ranges and several waited on stdout without observing early process exit. Test servers now bind loopback port zero so the OS chooses an available port. Fixtures check the full readiness line and fail promptly on exit, invalid output or startup error without logging configuration. Normal fixed-port startup is unchanged. Regression tests cover exit before readiness and two simultaneous listeners.
