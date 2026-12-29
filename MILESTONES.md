@@ -50,3 +50,7 @@ Reviewed the repository and published core README, neutral theme setup and butto
 ## 0.34 · Jane Street
 
 Reviewed the agent skills README and Socratic tutor skill. The [training specification](TRAINING.md) describes an isolated synthetic exercise, diagnostics, one prompt per turn, an independent 0–5 skill map, delayed review, a rubric and negative acceptance cases. No runtime code or automated professional assessment. A qualified auditor must approve the curriculum before a pilot.
+
+## 0.35 · grad
+
+Reviewed the README, trace workflow and local and self-hosted options. The [triage design](CLASSIFIER.md) specifies generated inputs, closed labels, family splits, baseline comparisons, proposed abstention gates and rollback checks. No hardware was confirmed. No traces, package installation, training, model dependency or inference is part of OpenAudit. The 0.34 and 0.35 documents do not change the 0.33 application version.

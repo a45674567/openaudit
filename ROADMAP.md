@@ -4,7 +4,7 @@ Version 0.33 retains the five stages of the local-first pilot. Use synthetic rec
 
 ## Engineering milestones
 
-[0.34 training design](TRAINING.md) is a specification only. Application releases remain at 0.33.
+[0.34 training](TRAINING.md) and [0.35 document triage](CLASSIFIER.md) are specifications only. Application releases remain at 0.33.
 
 See the [milestone log](MILESTONES.md) for upstream sources, licences, decisions and checks. The 0.27 safeguards and 0.28 contract review feed the existing evidence and portable workflows. Versions 0.29–0.31 introduce optional [synthetic drills](deployment/HARDENING.md#synthetic-tripwire-drills). The 0.32 design pass preserves existing controls. The [0.33 Astryx experiment](experiments/astryx/README.md) is isolated from all application builds. The documentation criteria remain at 0.25.0. No new AUASB compliance claim follows from these changes.
 
