@@ -1752,3 +1752,29 @@ button.primary:focus-visible {
     outline: 3px solid Highlight !important;
   }
 }
+
+.teamPeriod fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: grid;
+  gap: 12px;
+}
+.teamPeriod legend {
+  padding: 0 0 8px;
+  font-weight: 650;
+}
+.teamPeriod fieldset fieldset,
+.teamPeriod [aria-label="Rollover preview"] {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.teamPeriod fieldset fieldset legend { padding: 0 6px; }
+.teamPeriod fieldset p { margin: 0; }
+.teamPeriod .check { gap: 8px; }
+.teamPeriod .check input { flex: none; }
+.teamPeriod small { color: var(--dim); }
+.teamPeriod .ledger { max-height: 240px; }

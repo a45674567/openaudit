@@ -8,6 +8,9 @@ function sqlite(path) {
     exec: (sql) => db.exec(sql),
     prepare: (sql) => db.prepare(sql),
     // Keep the single SQLite connection isolated across async operations.
+    rollover(source, _destination, user, read, write) {
+      return this.transaction(source, user, async () => write(await read()));
+    },
     transaction(_eng, _user, work) {
       const next = tail.then(async () => {
         db.exec("BEGIN IMMEDIATE");
@@ -57,6 +60,18 @@ export async function openDatabase() {
             yield { ...page[0], seq: Number(page[0].seq) };
         },
       };
+    },
+    rollover(source, destination, user, read, write) {
+      return pool.begin(async (tx) => {
+        // Use the same locks as sync, always in the same order. Row security
+        // exposes a single engagement at a time, even inside the transaction.
+        for (const id of [source, destination].sort())
+          await tx`SELECT pg_advisory_xact_lock(hashtextextended(${id},0))`;
+        await tx`SELECT set_config('audit.eng',${source},true),set_config('audit.role',${user.role},true),set_config('audit.actor',${user.name},true)`;
+        const result = await scope.run(tx, read);
+        await tx`SELECT set_config('audit.eng',${destination},true)`;
+        return scope.run(tx, () => write(result));
+      });
     },
     transaction(eng, user, work) {
       return pool.begin(async (tx) => {

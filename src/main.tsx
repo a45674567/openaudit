@@ -60,7 +60,7 @@ import type { PaperStart } from "./risk";
 import { Research } from "./research";
 import { Designer, Programme } from "./methods-ui";
 import { Verification, Trace } from "./verification-ui";
-import { Binder, RolloverChoice } from "./binder";
+import { Binder, RolloverChoice, TeamPeriod } from "./binder";
 import { carry } from "./financial";
 import { PaymentReview } from "./advanced-ui";
 import { Ledger } from "./ledger-ui";
@@ -516,6 +516,7 @@ function App({ win }: { win?: WindowsUI }) {
     D("");
   }
   const context = {
+    teamRole: grant?.role,
     events: ev,
     actor: grant?.name || connect(eng)?.name || profile(),
     append,
@@ -1324,6 +1325,20 @@ function App({ win }: { win?: WindowsUI }) {
                   Create engagement
                 </button>
               </form>
+              {!locked && grant?.role === "manager" && selected && (
+                <TeamPeriod
+                  key={eng + ":" + ev.length}
+                  events={ev}
+                  connection={connect(eng)}
+                  run={run}
+                  opened={(id, c) => {
+                    sessionStorage.setItem("sync" + id, JSON.stringify(c));
+                    R(version + 1);
+                    select(id);
+                    go("Workpapers");
+                  }}
+                />
+              )}
               {!locked && !grant && selected && (
                 <details className="group">
                   <summary>Roll forward standalone engagement</summary>
@@ -1633,7 +1648,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.42.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.43.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

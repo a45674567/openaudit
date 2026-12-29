@@ -1,3 +1,4 @@
+import { permanent } from "./rollover";
 import { folder, binderKey } from "./accounts";
 import { standards } from "./standards";
 import { identity } from "./quality";
@@ -22,6 +23,7 @@ export type Props = {
   append: Append;
   pick: (row: Row) => void;
   actor: string;
+  teamRole?: string;
 };
 const templates = [
   [
@@ -308,6 +310,10 @@ function PaperEditor(
     link(data?.evidence.map((l) => l.row) || []);
     search("");
   }
+  const managerOnly =
+    !!props.teamRole &&
+    props.teamRole !== "manager" &&
+    events.some((v) => v.target === target && permanent(v));
   const eligible = rows.filter((r) => state(r.id).decision);
   const linked = eligible.filter((r) => links.includes(r.id));
   if (!target)
@@ -526,6 +532,12 @@ function PaperEditor(
             defaultValue={folder(e)}
           />
         </label>
+        {managerOnly && (
+          <p role="status">
+            Only a manager may change this Permanent workpaper. Review and
+            comments remain available.
+          </p>
+        )}
         <label>
           Assigned to
           <input
@@ -691,9 +703,11 @@ function PaperEditor(
           Conclusion
           <textarea name="conclusion" defaultValue={p?.conclusion} />
         </label>
-        <button disabled={isFrozen(events) || stale}>Save draft</button>
+        <button disabled={isFrozen(events) || stale || managerOnly}>
+          Save draft
+        </button>
         <button
-          disabled={isFrozen(events) || stale}
+          disabled={isFrozen(events) || stale || managerOnly}
           id="submit"
           className="primary"
         >

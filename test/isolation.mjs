@@ -33,6 +33,22 @@ await assert.rejects(
   ),
   /row-level security/,
 );
+// The two stages of rollover never share an RLS scope. A failed second
+// insertion must roll back the first one as well.
+const manager = { ...user, role: "manager" };
+const visible = async () => (await read.all()).map((r) => r.id);
+await assert.rejects(
+  db.rollover("one", "two", manager, visible, async (source) => {
+    assert.deepEqual(source, ["only-one"]);
+    assert.deepEqual(await visible(), ["only-two"]);
+    await put.run("two", "uncommitted", "Test", "fixture");
+    await put.run("one", "wrong-period", "Test", "fixture");
+  }),
+  /row-level security/,
+);
+await db.transaction("two", manager, async () =>
+  assert.deepEqual(await visible(), ["only-two"]),
+);
 const firmPut = db.prepare(
   "insert into firm_records(firm,id,actor,entry) values(?,?,?,?)",
 );

@@ -1,8 +1,12 @@
-# OpenAudit 0.42.0 · Evidence Workbench
+# OpenAudit 0.43.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.43 · Binder and managed rollover
+
+[Create the next team period](WORKFLOWS.md#043--team-rollover) from selected reviewed procedures and adjusted comparative balances. Inspect the preview before creation. Search the binder, check the source revisions and restrict changes to Permanent workpapers to managers on the firm server. Update all replicas together and [review the access boundaries](deployment/HARDENING.md#managed-periods-and-permanent-instructions).
 
 ## 0.42 · Statement verification and financial workflows
 

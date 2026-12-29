@@ -1,8 +1,10 @@
 # OpenAudit pilot roadmap
 
-Version 0.42 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.43 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
+
+[0.43 team rollover](WORKFLOWS.md#043--team-rollover) adds a manager preview, atomic creation in a preassigned engagement, protected standing instructions, status filters and a comparative balance trail. Run test/rollover.py to reproduce the two-profile exercise. This release retains engagement-wide staff read access. Independent device, professional and production acceptance remains outstanding.
 
 [0.42 evaluation](WORKFLOWS.md) adds statement checks, Excel validation, disclosure review, group translation, local cycle replay, staffing limits, specialist testing and optional local suggestions. These exercises sample later stages. Independent acceptance and approval for live use remain open.
 

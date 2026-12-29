@@ -1,4 +1,11 @@
 import {
+  authorityKey,
+  instruction,
+  inventoryHash,
+  permanent,
+  preparePeriod,
+} from "./src/rollover.ts";
+import {
   hasWorkbenchLinks,
   validateWorkbenchLinks,
 } from "./src/workbench-links.ts";
@@ -45,7 +52,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.42.0");
+  console.log("OpenAudit 0.43.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./access.mjs";
@@ -115,6 +122,10 @@ const put = db.prepare(
 const merge = draftIndex(db, get, (e) =>
   put.run(e.eng, e.id, e.by, encrypt(JSON.stringify(e), e.eng + e.id + e.by)),
 );
+const firstChange = db.prepare(
+  "SELECT id FROM changes WHERE eng=? ORDER BY seq LIMIT 1",
+);
+const revisions = db.prepare("SELECT id FROM drafts WHERE eng=? AND target=?");
 const checkpoint = db.prepare("SELECT id FROM changes WHERE eng=? AND seq=?");
 const changes = db.prepare(
   "SELECT seq,id,actor,event FROM changes WHERE eng=? AND seq>? ORDER BY seq LIMIT 256",
@@ -152,6 +163,7 @@ createServer(async (req, res) => {
       ![
         "/api/firm",
         "/api/sync",
+        "/api/rollover",
         "/api/requests",
         "/api/profile",
         "/api/transfer",
@@ -235,6 +247,46 @@ createServer(async (req, res) => {
     }
     if (typeof body.eng !== "string" || !user.engagements.includes(body.eng))
       return reply(403, { denied: true });
+    if (req.url === "/api/rollover") {
+      if (
+        user.role !== "manager" ||
+        !user.engagements.includes(body.destination)
+      )
+        return reply(403);
+      const command = instruction.parse(body);
+      const result = await db.rollover(
+        command.eng,
+        command.destination,
+        user,
+        async () => {
+          const history = await historyFor(command.eng);
+          if (
+            !history.length ||
+            (await inventoryHash(history)) !== command.snapshot
+          )
+            return;
+          return preparePeriod(history, user.name, command);
+        },
+        async (next) => {
+          if (!next) return { status: 409, data: { stale: true } };
+          if (await firstChange.get(command.destination))
+            return { status: 409, data: { occupied: true } };
+          for (const e of next)
+            await put.run(
+              e.eng,
+              e.id,
+              user.name,
+              encrypt(JSON.stringify(e), e.eng + e.id + user.name),
+            );
+          await merge(command.destination, next.slice(1));
+          return {
+            status: 201,
+            data: { destination: command.destination, root: next[0].id },
+          };
+        },
+      );
+      return reply(result.status, result.data);
+    }
     const result = await db.transaction(body.eng, user, () =>
       dispatch(req.url, user, body),
     );
@@ -457,6 +509,25 @@ async function dispatch(url, user, body) {
     if (existing) {
       if (existing.event !== JSON.stringify(e)) return reply(409);
       continue;
+    }
+    // A firm-managed origin may only be created by the rollover transaction.
+    if (e.extensions?.[authorityKey] !== undefined) return reply(403);
+    if (p.kind === "eng") {
+      const first = await firstChange.get(eng);
+      if (
+        first &&
+        JSON.parse((await get(first.id, eng)).event).extensions?.[authorityKey]
+      )
+        return reply(409, { occupied: true });
+    }
+    if (user.role !== "manager" && versioned(p.kind)) {
+      if (permanent(e)) return reply(403, { permanent: true });
+      // A client cannot remove protection by omitting the folder or parent.
+      for (const row of await revisions.all(eng, e.target)) {
+        const old = await get(row.id, eng);
+        if (old && permanent(JSON.parse(old.event)))
+          return reply(403, { permanent: true });
+      }
     }
     if (p.kind === "filing") {
       if (events.length !== 1) return reply(400);

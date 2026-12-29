@@ -29,3 +29,23 @@ In Research, use only synthetic excerpts with a trusted, already loaded offline 
 ## Verification and limits
 
 Run `npm test`, then `npm run build`. With the built server on loopback port 4173 and Playwright plus Chrome or Chromium installed, run `python test/advanced.py` and `python test/practice.py`. Set OA42_OUTPUT to a new directory to retain the fictional outputs of advanced.py. The tests cover offline browser behaviour, synthetic balances, disclosure blocking, XML round trip, independent archive reads, job replay, translation and specialist results. They cannot demonstrate native Excel compatibility, assistive technology behaviour on physical devices, professional adequacy or production readiness.
+
+## 0.43 · Team rollover
+
+Use this exercise with an isolated synthetic server and matching client builds. Back up before upgrading. The manager needs access to the source and a fresh destination engagement UUID in the server account configuration. Assign only the intended team to that destination. The application does not change memberships.
+
+1. On the source engagement, label a standing instruction **Permanent** or **Permanent / Revenue** in the binder folder field. Complete and submit the workpaper. Have another authorised person review it. For adjusted comparative balances, complete the reconciliation, lead schedule and any applicable misstatement review.
+2. Confirm that every device has synchronised. Resolve conflicting versions. Reconnect as the manager, open the engagement selector in the sidebar and expand **Roll forward team engagement**. Enter the assigned destination UUID, the new reporting period and a short reason. The destination team will see the reason.
+3. Choose at least one reviewed instruction or a balanced, reconciled schedule. Select **Preview rollover**. Inspect the exact procedure text, references, destination ID and adjusted AUD amounts. Free text can contain prior-period information. Correct any such wording at source and have it reviewed again. Changing a selection clears the preview.
+4. Select **Create team period** while online. Confirm the new period in the sidebar. In **Workpapers → Binder → Prior period**, check the prior engagement ID, source revisions, reason and comparative balances. Check the opening reconciliation separately. Reassess the procedure, risk, owner and evidence for the new period.
+5. Use a second authorised profile to download the destination through **Sync**. Disconnect and reopen the file. Search by title, methodology reference, owner or folder. Filter by status or file type. A preparer can read the Permanent procedure and create separate current workpapers. Only a manager can modify the standing instruction.
+
+Each selected procedure becomes an unsubmitted draft. The new engagement contains the title, procedure text, methodology reference, folder, source references and selected comparative figures. Designed procedures carry the unrendered template body. Prior results, evidence files, risk links, adjustments, personnel assignments and approvals remain in the source. A later change to the source does not silently revise the new period.
+
+If the network fails after creation, reconnect through **Sync** using the same destination ID before attempting another rollover. An occupied destination cannot be replaced. If the source changed, sync and repeat the review. A manager must confirm that disconnected devices have no pending changes. The server can check only its own history and the requesting client's revision list.
+
+Standalone files retain their separate local workflow. Use **Choose reviewed templates and balances** to select reviewed items in that workflow. The legacy standalone draft-copy option is separate from firm rollover.
+
+### Reproduce the controls
+
+Run the Node suite with `npm test`. Run `python test/rollover.py` with the built app on loopback port 4173 and the same Python environment as advanced.py. The test creates a temporary firm server, seeds reviewed synthetic work, clears an edited preview and opens the new file in a separate offline preparer profile. Set OA43_OUTPUT to a new directory to keep the sample and screenshots. PostgreSQL integration uses the disposable instance in `bash test/postgres.sh --exercise`.

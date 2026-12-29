@@ -1,3 +1,4 @@
+import { permanent, instruction, type Instruction } from "./rollover";
 import { filingId } from "./filing-schema";
 import { verifyFiling } from "./filing";
 import { canRecordQuality } from "./quality";
@@ -192,6 +193,26 @@ export async function save(events: Event[], expected?: Event[]) {
               "Engagement changed. Reopen the draft against the latest records.",
             );
         }
+        if (
+          grants.has(eng) &&
+          grants.get(eng)?.role !== "manager" &&
+          extra.some((e) => e.payload.kind === "paper")
+        ) {
+          const previous = await db.events.where({ eng }).toArray();
+          const protectedIds = new Set(
+            (await Dexie.waitFor(Promise.all(previous.map(readEvent))))
+              .filter(permanent)
+              .map((e) => e.target),
+          );
+          if (
+            extra.some(
+              (e) =>
+                permanent(e) ||
+                (e.payload.kind === "paper" && protectedIds.has(e.target)),
+            )
+          )
+            throw Error("A manager must update Permanent workpapers.");
+        }
         if (filing) {
           if (grants.has(eng))
             throw Error("Shared files require a connected filing command.");
@@ -357,7 +378,40 @@ export async function sync(eng: string, c: Connection, command?: Event) {
     );
   return syncOne(eng, c, command);
 }
-async function syncOne(eng: string, c: Connection, command?: Event) {
+export async function openTeamPeriod(raw: Instruction, c: Connection) {
+  const request = instruction.parse(raw);
+  const { eng, destination } = request;
+  const create = async () => {
+    if (
+      (await db.events.where({ eng: destination }).count()) ||
+      (await db.grants.get(destination))
+    )
+      throw Error("Choose an unused team engagement ID.");
+    await syncOne(eng, c, undefined, request);
+  };
+  if (navigator.locks)
+    await navigator.locks.request("openaudit-sync-" + eng, create);
+  else await create();
+  const receive = () => syncOne(destination, c, undefined, "receive");
+  try {
+    if (navigator.locks)
+      await navigator.locks.request("openaudit-sync-" + destination, receive);
+    else await receive();
+    if (!(await db.events.where({ eng: destination }).count())) throw Error();
+  } catch {
+    throw Error(
+      "Period created. Reconnect using Sync and engagement ID " +
+        destination +
+        ".",
+    );
+  }
+}
+async function syncOne(
+  eng: string,
+  c: Connection,
+  command?: Event,
+  period?: Instruction | "receive",
+) {
   const url = new URL(c.url || location.origin);
   if (url.username || url.password || url.search || url.hash)
     throw Error(
@@ -401,6 +455,14 @@ async function syncOne(eng: string, c: Connection, command?: Event) {
     if (r.status === 428) throw Error(vaultMessage);
     if (r.status === 409) {
       const problem = await r.json();
+      if (problem.occupied)
+        throw Error(
+          "Destination already in use. Reconnect to that period or choose another ID.",
+        );
+      if (period && problem.stale)
+        throw Error(
+          "The prior file changed. Sync, then check the selected revisions again.",
+        );
       if (problem.historyMismatch)
         throw new RecoveryError(
           "Server history differs from this device. Sync stopped. Local edits retained. Contact your recovery administrator.",
@@ -411,11 +473,17 @@ async function syncOne(eng: string, c: Connection, command?: Event) {
           "File changed on the server. Sync and check the latest filing history.",
         );
     }
+    if (period && r.status === 400)
+      throw Error(
+        "Check the selected items, reporting period and unresolved conflicts.",
+      );
     if (!r.ok) {
       if (r.status === 403) {
         const problem = await r.json();
         if (previous && previous.name === c.name && problem.denied)
           await db.grants.update(eng, { expires: 0 });
+        if (problem.permanent)
+          throw Error("A manager must update Permanent workpapers.");
         if (problem.invalidReview)
           throw Error(
             "Review not accepted. Check the recorded author, review extent, device clock and source revision.",
@@ -469,6 +537,25 @@ async function syncOne(eng: string, c: Connection, command?: Event) {
     .where({ eng })
     .filter((e) => !e.held)
     .toArray();
+  if (period) {
+    if (await db.outbox.where({ eng }).count())
+      throw Error("Resolve pending or held work before rollover.");
+    if (period !== "receive") {
+      if (
+        !previous ||
+        expired(previous) ||
+        previous.name !== c.name ||
+        previous.role !== "manager"
+      )
+        throw Error("Reconnect as the assigned manager.");
+      const result = await post("rollover", period);
+      if (result.destination !== period.destination || !result.root)
+        throw Error(
+          "Check the destination on the firm server before retrying.",
+        );
+      return;
+    }
+  }
   if (
     command &&
     (!previous ||
