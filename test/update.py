@@ -15,8 +15,13 @@ with tempfile.TemporaryDirectory() as temp:
     (folder/'SHA256SUMS.txt').write_text(hashlib.sha256(data).hexdigest()+'  '+target+'\n')
     for f in list(folder.iterdir()):
         (folder/(f.name+'.sigstore.json')).write_bytes(b'fixture')
-    args=channel,root/'stage','0.33.0','0.36.0','linux'
+    trust=root/"trust.json"
+    trust.write_text("{}")
+    args=channel,root/'stage','0.33.0','0.36.0','linux',trust
     with patch.object(update.subprocess,'run') as call:
+        try: update.stage(*args[:-1],folder/'SHA256SUMS.txt')
+        except ValueError: pass
+        else: raise AssertionError('Package-controlled root accepted')
         call.side_effect=update.subprocess.CalledProcessError(1,'cosign')
         try: update.stage(*args)
         except update.subprocess.CalledProcessError: pass
@@ -29,9 +34,9 @@ with tempfile.TemporaryDirectory() as temp:
         assert not (root/'stage'/'0.36.0').exists()
         (folder/target).write_bytes(data)
         assert update.stage(*args).read_bytes()==data
-        assert call.call_count==5 and all(update.IDENTITY in c.args[0] and '--offline' in c.args[0] for c in call.call_args_list)
-        try: update.stage(channel,root/'other','0.37.0','0.36.0','linux')
+        assert call.call_count==5 and all(update.IDENTITY in c.args[0] and '--trusted-root' in c.args[0] and str(trust.resolve()) in c.args[0] for c in call.call_args_list)
+        try: update.stage(channel,root/'other','0.37.0','0.36.0','linux',trust)
         except ValueError: pass
         else: raise AssertionError()
-        assert update.stage(channel,root/'other','0.37.0','0.36.0','linux',True).is_file()
+        assert update.stage(channel,root/'other','0.37.0','0.36.0','linux',trust,True).is_file()
 print('Update staging, verification failures and explicit rollback passed')

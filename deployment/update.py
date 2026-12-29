@@ -16,14 +16,17 @@ def version(s):
         raise ValueError('Use a release number such as 0.36.0')
     return tuple(map(int,s.split('.')))
 
-def verify(path):
-    subprocess.run(['cosign','verify-blob','--offline','--bundle',str(path)+'.sigstore.json',
+def verify(path,root):
+    subprocess.run(['cosign','verify-blob','--trusted-root',str(root),'--bundle',str(path)+'.sigstore.json',
         '--certificate-identity',IDENTITY,'--certificate-oidc-issuer',
         'https://token.actions.githubusercontent.com',str(path)],check=True,timeout=90)
 
-def stage(channel,out,current,target,platform,rollback=False):
+def stage(channel,out,current,target,platform,root,rollback=False):
     if (version(target) >= version(current) if rollback else version(target) <= version(current)):
         raise ValueError('Wrong update direction or version already installed')
+    root=root.resolve(strict=True)
+    if not root.is_file() or root.is_relative_to(channel.resolve()) or root.is_relative_to(out.resolve()):
+        raise ValueError('Keep trust material separate from packages and staging')
     name='OpenAudit-'+target+'-'+SUFFIX[platform]
     folder=channel/target
     dest=out/target
@@ -37,7 +40,7 @@ def stage(channel,out,current,target,platform,rollback=False):
                 if source.is_symlink() or not source.is_file() or source.stat().st_size>cap:
                     raise ValueError('Missing or oversized release file')
                 shutil.copyfile(source,work/source.name)
-            verify(work/filename)
+            verify(work/filename,root)
         sums=(work/'SHA256SUMS.txt').read_text('ascii').splitlines()
         digest=hashlib.sha256((work/name).read_bytes()).hexdigest()
         if [line for line in sums if line.endswith('  '+name)] != [digest+'  '+name]:
@@ -50,6 +53,7 @@ def main():
     p.add_argument('--version',action='version',version='OpenAudit update 1')
     p.add_argument('channel',type=Path)
     p.add_argument('--current',required=True)
+    p.add_argument('--trusted-root',type=Path,required=True,help='independently provisioned Sigstore trusted_root.json')
     p.add_argument('--platform',choices=SUFFIX,required=True)
     p.add_argument('-o','--output',type=Path,required=True)
     g=p.add_mutually_exclusive_group(required=True)
@@ -67,7 +71,7 @@ def main():
                 print('No newer package');return
             target=max(versions,key=version)
         print('Verified package staged for administrator installation',stage(
-            a.channel,a.output,a.current,target,a.platform,bool(a.rollback)))
+            a.channel,a.output,a.current,target,a.platform,a.trusted_root,bool(a.rollback)))
     except (OSError,ValueError,subprocess.SubprocessError) as e:
         p.exit(1,f'Staging failed. Installed version unchanged. {e}\n')
 if __name__=='__main__': main()

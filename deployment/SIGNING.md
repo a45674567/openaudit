@@ -46,10 +46,10 @@ The stage workflow accepts a main push or manual main build for its own SHA. Rec
 
 ## Offline update staging
 
-Place the published installer, SHA256SUMS.txt and their two signature bundles in a firm-controlled folder named for the version, e.g. /media/channel/0.36.0/. Provision Cosign 3 with the trusted offline verification material before disconnecting. The destination must be a private administrator-owned directory. Run the command below manually or on the firm's schedule.
+Place the published installer, SHA256SUMS.txt and their two signature bundles in a firm-controlled folder named for the version, e.g. /media/channel/0.36.0/. Provision Cosign 3 with an independently authenticated Sigstore trusted_root.json before disconnecting. On a trusted connected machine, run cosign initialize and use its TUF-verified targets/trusted_root.json. Distribute it separately through administrator-controlled storage and update it on key rotation. Never accept a trust root from the package channel. The destination must be a private administrator-owned directory. Run the command below manually or on the firm's schedule.
 
 ```sh
-python3 deployment/update.py /media/channel --current 0.33.0 --latest --platform mac -o /private/pending
+python3 deployment/update.py /media/channel --current 0.33.0 --latest --platform mac --trusted-root /etc/openaudit/trusted_root.json -o /private/pending
 ```
 
 Use mac, windows or linux. Select a fixed version with --target in place of --latest. The tool checks the pinned GitHub workflow identity, OIDC issuer and exact package checksum before publishing a new local directory. It never executes the package, contacts a download service or overwrites an existing staging folder. A bad newest version stops the job. A compromised channel can withhold releases. Record the installed version independently.
