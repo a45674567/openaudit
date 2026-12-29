@@ -1,0 +1,12 @@
+<customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui">
+  <ribbon><tabs><tab id="oaTab" label="OpenAudit">
+    <group id="oaTrace" label="Trace evidence">
+      <button id="oaSource" label="Find evidence" onAction="OAEvidence"/>
+      <button id="oaRow" label="Back to transaction" onAction="OATransaction"/>
+    </group>
+    <group id="oaExchange" label="Workpapers">
+      <button id="oaDraft" label="Edit draft results" onAction="OADrafts"/>
+      <button id="oaValidate" label="Check formulas" onAction="OACheck"/>
+    </group>
+  </tab></tabs></ribbon>
+</customUI>

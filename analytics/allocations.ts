@@ -1,3 +1,4 @@
+import { allocationKey, portions } from "../src/settlement.ts";
 import { current, type Event } from "../src/core.ts";
 import { z } from "zod";
 
@@ -31,12 +32,15 @@ export function schedule(
   });
   if (!matched.length) throw Error("No matched transactions");
   const lines: Entry[] = [];
-  const expected = new Set<string>();
+  const expected = new Set<string>(),
+    explicit = new Set<string>();
   for (const row of matched) {
     const { decision, versions } = state(row.id);
     if (!decision?.links.length || row.currency !== "AUD" || !row.cents)
       throw Error("Require nonzero AUD transactions with linked evidence");
-    for (const { doc } of decision.links) {
+    const amounts = portions(versions[0], documents);
+    if (versions[0].extensions?.[allocationKey]) explicit.add(versions[0].id);
+    for (const { doc, cents } of amounts) {
       const d = documents.get(doc);
       if (!d || d.currency !== row.currency || !d.cents)
         throw Error("Missing evidence amount or incompatible currency");
@@ -44,7 +48,7 @@ export function schedule(
         transaction: row.id,
         decision: versions[0].id,
         document: doc,
-        cents: String(d.cents),
+        cents: String(cents),
       };
       if (expected.has(key(entry))) throw Error("Duplicate link");
       expected.add(key(entry));
@@ -57,6 +61,7 @@ export function schedule(
     return {
       sourceSHA256,
       lines: lines.map((l) =>
+        explicit.has(l.decision) ||
         uses.get(documents.get(l.document)!.hash) === 1
           ? l
           : { ...l, cents: "" },

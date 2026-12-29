@@ -118,7 +118,7 @@ export function Device({ eng }: { eng: string }) {
     <details className="device">
       <summary>Device and sync status</summary>
       <p>
-        OpenAudit 0.36.0 ·{" "}
+        OpenAudit 0.39.0 ·{" "}
         {"__TAURI_INTERNALS__" in window ? "Desktop" : "Browser"} ·{" "}
         {navigator.onLine ? "Online" : "Offline"} ·{" "}
         {isUnlocked() ? "Vault unlocked" : "Vault off"}

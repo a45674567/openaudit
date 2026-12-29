@@ -50,3 +50,60 @@ Public Function OpenAuditSource(ByVal RowID As String, Optional ByVal Item As Lo
 Missing:
     OpenAuditSource = CVErr(xlErrNA)
 End Function
+
+' Ribbon callbacks only. No automatic actions on workbook open or save.
+Public Sub OAEvidence(ByVal control As Object)
+    OpenAuditFindEvidence
+End Sub
+
+Public Sub OATransaction(ByVal control As Object)
+    On Error GoTo Missing
+    If TypeName(Selection) <> "Range" Then GoTo Missing
+    If ActiveSheet.Name <> "Evidence" Or ActiveCell.Row < 2 Then GoTo Missing
+    Dim ws As Worksheet, key As String, i As Long
+    key = CStr(ActiveSheet.Cells(ActiveCell.Row, 1).Value2)
+    If Len(key) <> 36 Then GoTo Missing
+    Set ws = ActiveWorkbook.Worksheets("Testing")
+    For i = 2 To ws.Cells(ws.Rows.Count, 1).End(xlUp).Row
+        If ws.Cells(i, 1).Value2 = key Then
+            Application.Goto ws.Cells(i, 2), True
+            Exit Sub
+        End If
+    Next
+Missing:
+    MsgBox "Select a linked row on Evidence.", vbInformation, "OpenAudit"
+End Sub
+
+Public Sub OADrafts(ByVal control As Object)
+    On Error GoTo Missing
+    Dim ws As Worksheet
+    Set ws = ActiveWorkbook.Worksheets("Updates")
+    If ws.Range("C1").Value2 <> "Revision" Then GoTo Missing
+    Application.Goto ws.Range("E2"), True
+    Exit Sub
+Missing:
+    MsgBox "Export a workbook with an unsubmitted draft.", vbInformation, "OpenAudit"
+End Sub
+
+Public Sub OACheck(ByVal control As Object)
+    On Error GoTo Missing
+    Dim ws As Worksheet, i As Long, last As Long, expected As String
+    Set ws = ActiveWorkbook.Worksheets("Updates")
+    If ws.Range("G1").Value2 <> "Check" Then GoTo Missing
+    last = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row
+    If last < 2 Then GoTo Missing
+    For i = 2 To last
+        expected = "=IF(COUNTA(E" & i & ":F" & i & ")=2,""Review"",""Incomplete"")"
+        If ws.Range("G" & i).Formula <> expected Then GoTo Invalid
+        If ws.Range("E" & i).HasFormula Or ws.Range("F" & i).HasFormula Then GoTo Invalid
+        If Len(ws.Range("A" & i).Value2) <> 36 Or Len(ws.Range("B" & i).Value2) <> 36 Or Len(ws.Range("C" & i).Value2) <> 36 Then GoTo Invalid
+    Next
+    MsgBox "Updates formulas checked. Save the XLSX and review changes in OpenAudit before importing.", vbInformation, "OpenAudit"
+    Exit Sub
+Invalid:
+    Application.Goto ws.Range("G" & i), True
+    MsgBox "Check IDs, formulas and text on Updates row " & i, vbExclamation, "OpenAudit"
+    Exit Sub
+Missing:
+    MsgBox "Cannot validate this Updates sheet. Re-export the workbook.", vbExclamation, "OpenAudit"
+End Sub

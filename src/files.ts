@@ -1,3 +1,6 @@
+import { addExchange } from "./exchange";
+import { details } from "./extraction";
+import { allocationKey, bankKey, portions, usage } from "./settlement";
 import { compareItem, lineIndex, needsSection } from "./other-information";
 import {
   serviceFields,
@@ -2692,9 +2695,124 @@ export async function workbook(events: Event[], exercise = false) {
       ]);
     }
   }
+  addExchange(book, events);
+  const allocations = events.some(
+    (e) => e.extensions?.[allocationKey] !== undefined,
+  )
+    ? tab("Allocations", [
+        "Transaction",
+        "Decision",
+        "Document",
+        "SHA-256",
+        "Applied AUD",
+        "Remaining AUD",
+        "Review",
+      ])
+    : undefined;
+  const ledger = usage(events);
+  let products: Excel.Worksheet | undefined, bank: Excel.Worksheet | undefined;
+  for (const e of events) {
+    if (e.payload.kind === "doc") {
+      const v = details(e);
+      if (!v) continue;
+      for (const l of v.lines) {
+        products ??= tab("Invoice items", [
+          "Source",
+          "Type",
+          "Page",
+          "Line",
+          "Description",
+          "Quantity",
+          "Unit price",
+          "Printed amount",
+          "SHA-256",
+          "Layout",
+          "Checks",
+        ]);
+        if (products.rowCount >= 1048576)
+          throw Error("Too many items for one sheet.");
+        products.addRow([
+          {
+            text: e.payload.value.name,
+            hyperlink: "evidence/" + e.target + ".pdf#page=" + l.page,
+          },
+          v.kind,
+          l.page,
+          l.line,
+          l.description,
+          l.quantity,
+          l.unit,
+          excel(BigInt(l.cents)),
+          e.payload.value.hash,
+          v.layout?.name,
+          v.warnings.join(" "),
+        ]);
+      }
+    }
+    const entry = e.extensions?.[bankKey];
+    if (
+      e.payload.kind === "paper" &&
+      !e.parents.length &&
+      entry &&
+      typeof entry === "object" &&
+      !Array.isArray(entry) &&
+      Array.isArray(entry.lines)
+    ) {
+      bank ??= tab("Bank reconciliation", [
+        "Original draft",
+        "Source SHA-256",
+        "Statement line",
+        "Date",
+        "Reference",
+        "Signed AUD",
+        "Transaction IDs",
+        "Listing sign",
+        "Opening",
+        "Closing",
+      ]);
+      for (const l of entry.lines) {
+        if (
+          !l ||
+          typeof l !== "object" ||
+          Array.isArray(l) ||
+          typeof l.cents !== "number" ||
+          !Number.isSafeInteger(l.cents) ||
+          !Array.isArray(l.rows)
+        )
+          throw Error("Invalid bank line");
+        bank.addRow([
+          e.id,
+          String(entry.hash),
+          String(l.line),
+          String(l.date),
+          String(l.reference),
+          excel(BigInt(l.cents)),
+          l.rows.join(", ") || "Outstanding",
+          String(entry.direction),
+          String(entry.opening),
+          String(entry.closing),
+        ]);
+      }
+    }
+  }
   for (const d of docs) zip.file("evidence/" + d.id + ".pdf", bytes(d.data));
   for (const r of rows) {
     const { status, decision } = state(r.id);
+    if (allocations && decision?.status === "Matched") {
+      const rev = state(r.id).versions[0];
+      for (const a of portions(rev, ledger.byId)) {
+        const source = ledger.byId.get(a.doc)!;
+        allocations.addRow([
+          r.id,
+          rev.id,
+          source.name,
+          source.hash,
+          excel(BigInt(a.cents)),
+          excel(BigInt(source.cents) - (ledger.used.get(source.hash) ?? 0n)),
+          ledger.problems.has(r.id) ? "Conflict" : "",
+        ]);
+      }
+    }
     const line = testing.addRow([
       r.id,
       r.supplier,

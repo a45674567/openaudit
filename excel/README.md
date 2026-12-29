@@ -1,9 +1,25 @@
-# Optional local Excel adapter
+# OpenAudit Excel add-in · 0.39
 
-The normal export stays macro-free. Extract the full ZIP before using Testing → Evidence links. The Evidence worksheet links the PDF, highlighted image and original SHA-256. Refresh by exporting a new workbook after changing an engagement. Packaged workpapers are offline snapshots.
+The regular Excel evidence pack is a macro-free XLSX with local PDF links. Extract the entire pack and keep its evidence folder beside the workbook. Excel for the web does not run VBA. The desktop OpenAudit application on Linux can exchange XLSX files without the add-in.
 
-For firms that already permit reviewed VBA add-ins, import OpenAudit.bas into a blank add-in project on a development machine. Review, compile, sign under the firm's own policy and distribute as an Excel add-in (.xlam). Never relax macro policy or trust an unsigned download. No Office.js CDN or running server is needed.
+## Optional native add-in
 
-With a synthetic workbook open, select a transaction on Testing and run OpenAuditFindEvidence. The command navigates to the first corresponding Evidence row. In a disposable copy on Testing, enter `=OpenAuditSource(A2,1)` to display a filename and digest. Use 2 for a second link. Missing references yield #N/A. The function reads the caller workbook only. A recalculation reflects local worksheet changes. It neither validates file bytes nor retrieves live client records.
+The separate Excel ZIP contains OpenAudit.xlam and reviewable source. It is an experimental unsigned VBA add-in for desktop Excel. Use synthetic data only. Verify the release and review the source with the administrator responsible for Office policy. If permitted, use Excel's add-in manager to browse to OpenAudit.xlam. On Windows this is under File → Options → Add-ins → Manage Excel Add-ins. On Mac use Tools → Excel Add-ins. Never weaken macro policy, remove a security block or add a trusted location for a download. Keep the workbook macro-free. Disable the add-in in the same manager when finished.
 
-Before distribution on each supported Excel platform, test no match, multiple documents, reordered rows, a deleted Evidence sheet, recalculation and disabled macros. There is no compiled or signed VBA artefact in this repository.
+- Select a Testing row and use **OpenAudit → Find evidence**. Use **Back to transaction** on Evidence. These commands look up the transaction ID and do not launch external links. The Evidence PDF and highlighted excerpt links remain available directly in the sheet.
+- In a disposable copy, `=OpenAuditSource(A2,1)` on Testing shows the first filename and digest for the selected transaction. Change the index for more links. A missing reference returns #N/A. This reads the caller's workbook and does not verify PDF bytes.
+- **Edit draft results** selects the first editable cell on Updates. **Check formulas** checks the expected formula and IDs and looks for formulas in the draft text columns. It does not certify workbook security or evaluate financial calculations.
+
+## Round trip with or without the add-in
+
+1. Save an unsubmitted workpaper in OpenAudit. Export **Excel evidence pack**. Extract the ZIP and open Working paper.xlsx.
+2. On **Updates**, edit only the blue Results and Conclusion cells as plain text. Blanks clear previous text. Keep all IDs, headings, check formulas and rows in place. Save as XLSX.
+3. Select **Import → Excel workpaper updates**. Inspect the before and after text, including deletions. Apply the changes once to create new draft revisions. Export a fresh pack to refresh links and draft revision IDs.
+
+The importer validates G against the generated COUNTA formula for each row, ignores cached formula answers, and checks the exact set of current editable revisions, engagement, titles and plain-text edits. It does not execute Excel formulas. It accepts no changes from other sheets. It does not grant review, alter evidence or establish authorship of an offline file. The local actor records the import. The original revision, imported workbook SHA-256 and sheet row support follow-up. Retain the original workbook separately. Only use trusted exports. Limits are 10 MB compressed, 64 MB declared expanded content and 2,500 ZIP entries.
+
+## Build and acceptance
+
+From the source checkout, use a fresh Python 3.12 virtual environment with `python -m pip install -r excel/requirements.txt` and `python excel/build.py -o Excel.zip`. The builder uses the MIT-licensed MS-OVBA tool and a literal block writer, checks the four ribbon bindings and reads back all embedded modules with Oletools. It fails if the VBA source differs. See NOTICE.md.
+
+Packaging and offline workbook tests do not establish desktop Excel compatibility. Before distribution within a firm, test the ribbon, VBA compilation, missing and multiple links, formula recalculation, a stale draft and disabled macros on the intended Windows and macOS Office builds.

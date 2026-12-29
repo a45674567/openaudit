@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p deliverable
-          cp LICENSE README.md PILOT.md ROADMAP.md STANDARDS.md ENGINEERING.md MILESTONES.md dist/third-party.txt deliverable/
+          cp LICENSE README.md PILOT.md EVIDENCE.md ROADMAP.md STANDARDS.md ENGINEERING.md MILESTONES.md dist/third-party.txt deliverable/
           mkdir -p deliverable/deployment
           cp deployment/{README,HARDENING,RECOVERY,SIGNING}.md deliverable/deployment/
           case "$RUNNER_OS" in
@@ -85,6 +85,13 @@ jobs:
             macOS) cp OpenAudit-macOS.zip deliverable/ ;;
           esac
           npm sbom --sbom-format cyclonedx > deliverable/npm.cdx.json
+      - name: Build and check optional native Excel add-in
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oa-excel"
+          source "$RUNNER_TEMP/oa-excel/bin/activate"
+          python -m pip install -r excel/requirements.txt
+          python excel/build.py -o deliverable/Excel.zip
       - uses: actions/upload-artifact@v4
         with:
           name: OpenAudit-${{ runner.os }}-${{ runner.arch }}
@@ -128,6 +135,7 @@ jobs:
           trap 'docker compose down' EXIT
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:4173/ -o /dev/null
           python test/desktop.py
+          python test/evidence_phase.py
           python test/pilot.py
           python test/review_tools.py
           python test/design.py "$RUNNER_TEMP/design"

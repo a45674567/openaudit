@@ -1,8 +1,10 @@
 # OpenAudit pilot roadmap
 
-Version 0.36 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.39 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
+
+[0.37–0.39](EVIDENCE.md) combine document extraction, allocation accounting, bank reconciliation and Excel draft exchange in one evidence workbench release.
 
 [0.34 training](TRAINING.md) and [0.35 document triage](CLASSIFIER.md) are specifications only. The [0.36 evaluation guide](PILOT.md) tracks shipped tools, previews and outstanding gates for the next phases.
 

@@ -1,3 +1,4 @@
+import { hasSettlement, validateSettlements } from "./src/settlement.ts";
 import { permitted, verifyFiling } from "./src/filing.ts";
 import { filingId } from "./src/filing-schema.ts";
 import { firmService } from "./firm.mjs";
@@ -40,7 +41,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.36.0");
+  console.log("OpenAudit 0.39.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./access.mjs";
@@ -374,13 +375,13 @@ async function checkQualityAction(e, user) {
 
 // Filing commands run inside the engagement's serialised transaction. Never
 // trust the caller's snapshot or report date without replaying the stored work.
-async function validateFilingCommand(e) {
+async function historyFor(eng) {
   const history = [];
   let cursor = 0;
   for (;;) {
     let count = 0;
-    for await (const row of changes.iterate(e.eng, cursor)) {
-      const v = JSON.parse(decrypt(row.event, e.eng + row.id + row.actor));
+    for await (const row of changes.iterate(eng, cursor)) {
+      const v = JSON.parse(decrypt(row.event, eng + row.id + row.actor));
       if (v.payload.kind === "ledger") v.payload.data = "";
       if (v.payload.kind === "doc") v.payload.value.data = "";
       history.push(v);
@@ -389,6 +390,10 @@ async function validateFilingCommand(e) {
     }
     if (count < 256) break;
   }
+  return history;
+}
+async function validateFilingCommand(e) {
+  const history = await historyFor(e.eng);
   await verifyFiling([...history, e]);
   if (
     hardened &&
@@ -585,6 +590,16 @@ async function dispatch(url, user, body) {
     ]);
   }
   if (pending.length) {
+    if (events.some(hasSettlement)) {
+      const staged = pending.map(([, id, actor, data]) =>
+        JSON.parse(decrypt(data, eng + id + actor)),
+      );
+      try {
+        validateSettlements([...(await historyFor(eng)), ...staged], staged);
+      } catch {
+        return reply(400);
+      }
+    }
     for (const row of pending) await put.run(...row);
     if (drafts.length) await merge(eng, drafts);
   }

@@ -29,7 +29,7 @@ with sync_playwright() as playwright, TemporaryDirectory() as folder:
         d.value.save_as(Path(folder)/path)
     with ZipFile(Path(folder)/'paper.zip') as archive:
         book=openpyxl.load_workbook(BytesIO(archive.read('Working paper.xlsx')))
-        assert len(book.sheetnames)==6 and book['Testing']['E2'].value==4850
+        assert {"Summary","Testing","Evidence","Review history","Exceptions","Reconciliation"} <= set(book.sheetnames) and book['Testing']['E2'].value==4850
         assert book['Testing']['F2'].value=='Matched'
         assert book['Evidence']['C2'].hyperlink.target in archive.namelist()
         assert book['Evidence']['F2'].hyperlink.target in archive.namelist()

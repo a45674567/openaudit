@@ -135,7 +135,18 @@ import {
   workbook,
   snapshot,
 } from "./files";
-import { extract } from "./pdf";
+import { inspectPdf } from "./pdf";
+import {
+  ExcelReview,
+  LayoutPicker,
+  Extracted,
+  Allocator,
+  Register as AllocationRegister,
+  Bank,
+} from "./evidence-ui";
+import { emptyLayout, extractionKey } from "./extraction";
+import { usage, allocationKey } from "./settlement";
+import "./evidence.css";
 import { Sampling } from "./sampling-ui";
 import { Papers, Completion, Materiality } from "./engagement";
 import { NotebookPen, ShieldCheck, ListChecks } from "lucide-react";
@@ -288,6 +299,10 @@ function App({ win }: { win?: WindowsUI }) {
     map: number[];
   }>();
   const [paperStart, setPaperStart] = useState<PaperStart>();
+  const [layout, selectLayout] = useState(emptyLayout);
+  useEffect(() => {
+    selectLayout(emptyLayout);
+  }, [eng, modal]);
   const setup = useRef(false);
   function select(key: string) {
     G(key);
@@ -783,6 +798,8 @@ function App({ win }: { win?: WindowsUI }) {
                         docs.length
                       }
                       {...{ row, docs, ev, append }}
+                      actor={context.actor}
+                      readOnly={!controls.state.canImport}
                       info={state(row.id)}
                       notes={() => M("Review")}
                     />
@@ -822,6 +839,11 @@ function App({ win }: { win?: WindowsUI }) {
                       <ArrowLeft />
                       Invoices
                     </button>
+                    <Extracted
+                      source={ev.find(
+                        (e) => e.payload.kind === "doc" && e.target === doc.id,
+                      )}
+                    />
                     <Compare key={doc.id} doc={doc} docs={docs} />
                     <p>
                       {doc.supplier} · {doc.date} · {doc.engine} · ABN{" "}
@@ -1000,6 +1022,14 @@ function App({ win }: { win?: WindowsUI }) {
               ) : view === "Analytics" ? (
                 <>
                   <Ledger key={eng} {...context} />
+                  <AllocationRegister events={ev} open={context.pick} />
+                  <Bank
+                    key={eng}
+                    events={ev}
+                    by={context.actor}
+                    disabled={!controls.state.canImport}
+                    commit={save}
+                  />
                   <Trends {...context} />
                   <TieOut {...context} />
                   <h2>Transaction tests</h2>
@@ -1221,6 +1251,16 @@ function App({ win }: { win?: WindowsUI }) {
           )}
           {modal === "Import" && (
             <>
+              <ExcelReview
+                events={ev}
+                by={context.actor}
+                commit={async (changes, expected) => {
+                  await save(changes, expected);
+                  M("");
+                  go("Workpapers");
+                }}
+              />
+              <LayoutPicker events={ev} layout={layout} select={selectLayout} />
               {[
                 "CSV or XLSX transactions",
                 "PDF invoices",
@@ -1265,7 +1305,10 @@ function App({ win }: { win?: WindowsUI }) {
                           const items: Event[] = [];
                           for (const file of files) {
                             B("Reading " + file.name);
-                            const value = await extract(file);
+                            const { value, info } = await inspectPdf(
+                              file,
+                              layout,
+                            );
                             if (
                               docs.some((d) => d.hash === value.hash) ||
                               items.some(
@@ -1275,7 +1318,10 @@ function App({ win }: { win?: WindowsUI }) {
                               )
                             )
                               throw Error("Duplicate PDF: " + file.name);
-                            items.push(event(eng, { kind: "doc", value }));
+                            items.push({
+                              ...event(eng, { kind: "doc", value }),
+                              extensions: { [extractionKey]: info },
+                            });
                           }
                           await save(items);
                           go("Documents");
@@ -1467,7 +1513,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.36.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.39.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
@@ -1672,7 +1718,11 @@ function Inspect({
   info,
   append,
   notes,
+  actor,
+  readOnly,
 }: {
+  actor: string;
+  readOnly: boolean;
   row: Row;
   docs: Doc[];
   ev: Event[];
@@ -1680,7 +1730,9 @@ function Inspect({
   append: (p: Event["payload"], target: string, parents: string[]) => unknown;
   notes: () => void;
 }) {
-  const frozen = isFrozen(ev);
+  const frozen = readOnly || isFrozen(ev);
+  const [allocating, show] = useState(false);
+  const allocations = useMemo(() => usage(ev), [ev]);
   const ranked = useMemo(
     () =>
       docs
@@ -1718,6 +1770,25 @@ function Inspect({
       ? "Multiple candidates"
       : "");
   function decide(status: Decision["status"]) {
+    if (
+      status === "Matched" &&
+      d &&
+      info.versions.length <= 1 &&
+      (info.versions[0]?.extensions?.[allocationKey] ||
+        combined?.difference ||
+        [...others, { doc: d.id }].some((l) => {
+          const source = allocations.byId.get(l.doc);
+          return (
+            source &&
+            [...(allocations.owners.get(source.hash) ?? [])].some(
+              (id) => id !== row.id,
+            )
+          );
+        }))
+    ) {
+      show(true);
+      return;
+    }
     append(
       {
         kind: "decision",
@@ -1735,11 +1806,44 @@ function Inspect({
     <>
       <div className="heading">
         <h2>Evidence</h2>
+        {d && (
+          <button
+            disabled={frozen || info.versions.length > 1}
+            onClick={() => show(true)}
+          >
+            Allocate
+          </button>
+        )}
         <button title="Review and comments" onClick={notes}>
           <MessageSquare />
           Review
         </button>
       </div>
+      {allocations.problems.has(row.id) && (
+        <p role="alert">
+          Check conflicting invoice allocations before clearance.
+        </p>
+      )}
+      {info.versions[0]?.extensions?.[allocationKey] !== undefined && (
+        <small>
+          Allocated payment · Open Allocate to check the saved split.
+        </small>
+      )}
+      {allocating && d && !frozen && (
+        <Modal title="Allocate payments" close={() => show(false)}>
+          <Allocator
+            events={ev}
+            row={row}
+            docs={docs}
+            start={[...others, { doc: d.id, region }]}
+            by={actor}
+            commit={async (changes, expected) => {
+              await save(changes, expected);
+              show(false);
+            }}
+          />
+        </Modal>
+      )}
       {candidate && d ? (
         <>
           <div className="choices">

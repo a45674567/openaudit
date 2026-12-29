@@ -42,6 +42,13 @@ def collect(artifacts, sha, version, downloads, output):
                 out = output / (prefix + suffix)
                 out.write_bytes(z.read(member))
                 files.append(out)
+                if name == "OpenAudit-Linux-X64":
+                    addin = output / (prefix + "Excel.zip")
+                    addin.write_bytes(z.read("Excel.zip"))
+                    with ZipFile(addin) as package:
+                        require("OpenAudit.xlam" in package.namelist() and package.testzip() is None,
+                                "Invalid Excel distribution")
+                    files.append(addin)
                 documents = ["LICENSE", "README.md", "ROADMAP.md"]
                 if "STANDARDS.md" in z.namelist():
                     documents.extend(["STANDARDS.md", "deployment/HARDENING.md", "deployment/README.md"])
@@ -50,7 +57,7 @@ def collect(artifacts, sha, version, downloads, output):
                 if "MILESTONES.md" in z.namelist():
                     documents.extend(["MILESTONES.md", "ENGINEERING.md"])
                 if "PILOT.md" in z.namelist():
-                    documents.append("PILOT.md")
+                    documents.extend(["PILOT.md","EVIDENCE.md"])
                 for doc in documents:
                     data = z.read(doc).replace(b"\r\n", b"\n")
                     if doc not in shared:

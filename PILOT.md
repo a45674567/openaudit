@@ -1,6 +1,6 @@
 # OpenAudit 0.36 · Synthetic evaluation guide
 
-This release combines desktop distribution tooling with early features from the later roadmap. The application is experimental. Keep it separate from firm production systems. Use generated documents, fictional identities and dummy engagements only.
+For current extraction, matching and workbook behaviour use [the 0.39 guide](EVIDENCE.md). This earlier release combines desktop distribution tooling with early features from the later roadmap. The application is experimental. Keep it separate from firm production systems. Use generated documents, fictional identities and dummy engagements only.
 
 ## Walkthrough
 
@@ -38,7 +38,7 @@ After installing `analytics/requirements.txt` in a virtual environment, run `pyt
 | --- | --- |
 | Distribution | Protected certificate run, fresh quarantined macOS download, trusted Windows installation, offline update trial, managed installer deployment and rollback rehearsal |
 | Storage and sync | Cross-device edit reservations and administration, device revocation exercises, operational PostgreSQL archive chain and point-in-time restoration, immutable off-site retention and large population performance trials |
-| Evidence and spreadsheets | Human-labelled OCR and table extraction benchmark, reusable document layouts, shared allocation reservations, signed Excel add-in certification, live refresh and desktop multi-monitor checks |
+| Evidence and spreadsheets | Human-labelled OCR and table extraction benchmark, shared allocation reservations, signed Excel add-in certification, live refresh and desktop multi-monitor checks |
 | Data and reporting | Native online vendor APIs only after credential review, full XBRL and disclosure checks, validated tax schedules, prior-year balances and permanent file policies |
 | Engagements | Firm-managed rollover, cross-engagement staffing and scheduling, controlled reminders, review authority and escalation policy, accessible keyboard and screen-reader trials |
 | Quality | Independent audit methodology and numerical validation, penetration test, privacy assessment, WCAG 2.2 AA assessment and restore exercise on firm infrastructure |

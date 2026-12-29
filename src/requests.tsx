@@ -2,7 +2,8 @@ import { isFrozen } from "./core";
 import { useEffect, useState } from "react";
 import { bytes, encode } from "./bytes";
 import { event, type Event } from "./core";
-import { extract } from "./pdf";
+import { extractionKey } from "./extraction";
+import { inspectPdf } from "./pdf";
 import { vaultMessage, vaultHeaders, save, type Connection } from "./store";
 type Request = {
   id: string;
@@ -262,7 +263,7 @@ export function Requests({
                       "download",
                       { id: r.id },
                     );
-                    const value = await extract(
+                    const { value, info } = await inspectPdf(
                       new File([bytes(payload.data)], payload.name),
                     );
                     if (
@@ -273,10 +274,13 @@ export function Requests({
                       )
                     )
                       await save([
-                        event(eng, {
-                          kind: "doc",
-                          value: { ...value, request: r.id },
-                        }),
+                        {
+                          ...event(eng, {
+                            kind: "doc",
+                            value: { ...value, request: r.id },
+                          }),
+                          extensions: { [extractionKey]: info },
+                        },
                       ]);
                     await send("accept", { id: r.id });
                   })

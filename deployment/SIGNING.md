@@ -55,3 +55,7 @@ python3 deployment/update.py /media/channel --current 0.33.0 --latest --platform
 Use mac, windows or linux. Select a fixed version with --target in place of --latest. The tool checks the pinned GitHub workflow identity, OIDC issuer and exact package checksum before publishing a new local directory. It never executes the package, contacts a download service or overwrites an existing staging folder. A bad newest version stops the job. A compromised channel can withhold releases. Record the installed version independently.
 
 Before installation, stop edits, synchronise permitted changes, preserve each offline profile, verify a fresh backup and complete a trial restore. Install using managed OS tools and validate the launch and local data. For rollback use --rollback with the previous explicit number and a fresh output folder. Restore the matching pre-upgrade profile to a separate location first. Never point an older client at a newer writable replica. Format 2.0 requires a compatible reader. The stage command performs no database conversion.
+
+## 0.39 distribution
+
+The extra OpenAudit-0.39.0-Excel.zip contains an optional unsigned Excel add-in with its source, build script and instructions. The public release job covers this ZIP with a detached Sigstore bundle and checksum. This does not establish a trusted Office publisher or native installer identity.

@@ -1,7 +1,8 @@
 import { hash, bytes, encode } from "./bytes";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { amount, date, money, type Box } from "./core";
+import { analysePages, type Layout } from "./extraction";
+import { money, type Box } from "./core";
 GlobalWorkerOptions.workerSrc = worker;
 export const openPdf = (data: string) =>
   getDocument({
@@ -25,24 +26,28 @@ export async function render(data: string, page: number, width = 1200) {
   }
 }
 export async function extract(file: File) {
+  return (await inspectPdf(file)).value;
+}
+export async function inspectPdf(file: File, layout?: Layout) {
   if (file.size > 20_000_000) throw Error("Maximum PDF size is 20 MB");
   const raw = new Uint8Array(await file.arrayBuffer()),
     data = encode(raw),
     pdf = await openPdf(data);
-  let text = "",
-    engine = "PDF.js",
-    region: Box | undefined;
+  const pages: { text: string; skipped: boolean }[] = [];
+  const count = pdf.numPages;
+  let engine = "PDF.js";
   const confidence: number[] = [];
   const spans: { s: string; b: Box }[] = [];
   try {
-    for (let page = 1; page <= Math.min(pdf.numPages, 10); page++) {
+    for (let page = 1; page <= Math.min(count, 50); page++) {
       const p = await pdf.getPage(page),
         v = p.getViewport({ scale: 1 }),
         items = (await p.getTextContent()).items;
       let line = "";
+      const rows: { y: number; x: number; s: string }[] = [];
+
       for (const i of items)
         if ("str" in i && i.str.trim()) {
-          line += i.str.trim() + " ";
           const [x, y] = v.convertToViewportPoint(
             i.transform[4],
             i.transform[5],
@@ -65,9 +70,23 @@ export async function extract(file: File) {
                 h: i.height / v.height,
               },
             });
-          if (i.hasEOL) line += "\n";
+          rows.push({ x, y, s: i.str.trim() });
         }
-      if (!line.trim() && page <= 3) {
+      const grouped: (typeof rows)[] = [];
+      for (const cell of rows.sort((a, b) => a.y - b.y)) {
+        const last = grouped.at(-1);
+        if (last && Math.abs(last[0].y - cell.y) < 2.5) last.push(cell);
+        else grouped.push([cell]);
+      }
+      line = grouped
+        .map((r) =>
+          r
+            .sort((a, b) => a.x - b.x)
+            .map((c) => c.s)
+            .join(" "),
+        )
+        .join("\n");
+      if (!line.trim() && confidence.length < 5) {
         const { createWorker } = await import("tesseract.js");
         const w = await createWorker("eng", 1, {
           workerPath: location.origin + "/worker.min.js",
@@ -88,45 +107,21 @@ export async function extract(file: File) {
           await w.terminate();
         }
       }
-      text += line + "\n";
+      pages.push({ text: line, skipped: !line.trim() });
     }
   } finally {
     await pdf.loadingTask.destroy();
   }
-  engine +=
-    " · " +
-    (/\bcredit (?:note|memo)\b/i.test(text)
-      ? "Possible credit note"
-      : /\binvoice\b/i.test(text)
-        ? "Possible invoice"
-        : "Unclassified");
-  const field = (re: RegExp) => text.match(re)?.[1]?.trim() || "";
-  const total = field(
-    /(?:\btotal(?:\s+(?:aud|due|incl\.? gst))?|amount due)\s*[:$ ]*([-\d,]+\.\d\d)/i,
-  );
-  const cents = total ? amount(total) : 0;
-  if (total) region = spans.findLast((i) => i.s.includes(total))?.b;
+  const { info, fields } = analysePages(pages, count, spans, layout);
   return {
-    data,
-    hash: await hash(raw),
-    name: file.name,
-    engine,
-    region,
-    cents,
-    currency: total
-      ? field(/\b(USD|EUR|GBP|NZD|CAD|AUD)\b/i).toUpperCase() || "AUD"
-      : "",
-    supplier:
-      field(/(?:supplier|from)\s*:\s*([^\n]+)/i) ||
-      text
-        .trim()
-        .split(/tax invoice|ABN|\n/i)[0]
-        .trim()
-        .slice(0, 100),
-    invoice: field(/invoice\s*(?:no\.?|number|#|:)\s*:?\s*([\w-]+)/i),
-    date: date(field(/date\s*:?\s*([\d./-]+)/i)),
-    abn: field(/ABN\s*:?\s*([\d ]{11,14})/i),
-    gst: field(/GST\s*[:$ ]*([\d,]+\.\d\d)/i),
+    info,
+    value: {
+      data,
+      hash: await hash(raw),
+      name: file.name,
+      engine: engine + " · " + info.kind,
+      ...fields,
+    },
   };
 }
 export async function demoPDF(

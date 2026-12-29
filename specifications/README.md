@@ -285,3 +285,14 @@ cargo run --locked --manifest-path specifications/rust/Cargo.toml -- preview.aud
 TypeScript callers can use snapshot(events, true) and restore(file) in src/archive.ts. Python callers can use read and write(..., v2=True). The standalone Rust library exposes read(path) and checks stored members, fingerprints, engagement consistency and inventory for the preview. It does not validate domain rules, grant access or approve filings. Use the full validator before import. Retain originals. Avoid downgrading a preview or distributing it to older clients.
 
 For a damaged stored member with a readable ZIP directory, use `python3 specifications/recover.py damaged.audit donor.audit --sha256 TRUSTED_ORIGINAL_DIGEST -o recovered.audit`. Only members that fail ZIP reading are candidates. The tool requires an independent pre-damage SHA-256 of the entire original file and a second copy with intact corresponding bytes. It verifies the complete reconstructed bytes and independent reader, then creates a fresh output exclusively. It never edits the source. Without trusted inventory or a matching donor use a verified backup. Check the output with the Node validator as well.
+
+## Evidence workbench extensions · 0.39
+
+The 1.x and opt-in 2.0 containers retain the existing event-level extension contract. Current readers preserve these values with the event and keep the original PDF unchanged. Update clients and servers together. Older tools can preserve a field without checking it.
+
+- `org.openaudit.extraction` on a document carries classification, pages, optional literal layout, warnings and candidate lines with one-based source pages.
+- `org.openaudit.allocations` on a matched decision is an array of {doc, cents} in exact link order. Each document target occurs once. Nonzero signed integer AUD cents must match the document sign, respect its amount and sum to the transaction. Across current matched revisions identical file digests share capacity. A missing extension uses the whole amount of each linked document.
+- `org.openaudit.bank` on a reconciliation workpaper carries source name, SHA-256, opening and closing AUD text, listing sign and statement lines with transaction target IDs. No original spreadsheet bytes are embedded.
+- `org.openaudit.excel` on an imported draft revision records the XLSX SHA-256 and one-based Updates row. The parent identifies the prior editable revision.
+
+Node replay checks settlement semantics. Use the full validator and completion checks in addition to independent inventory readers.

@@ -4,7 +4,8 @@ import { canRecordQuality } from "./quality";
 import { stage, receive, type Part, type Grant } from "./transfer";
 import Dexie, { type Table } from "dexie";
 import { event, eventSchema, uuid, type Event } from "./core";
-import { demoPDF, extract } from "./pdf";
+import { extractionKey } from "./extraction";
+import { demoPDF, inspectPdf } from "./pdf";
 import { salt, seal, unseal, derive } from "./protection";
 type Sealed = { eng: string; id: string; data: Uint8Array<ArrayBuffer> };
 type Config = {
@@ -161,7 +162,7 @@ async function checkVault() {
   if (!key && (await db.config.get("vault")))
     throw Error("Unlock the workspace before saving");
 }
-export async function save(events: Event[]) {
+export async function save(events: Event[], expected?: Event[]) {
   await db.transaction(
     "rw",
     db.events,
@@ -181,6 +182,16 @@ export async function save(events: Event[]) {
           )
         )
           throw Error("Reserved file identifier.");
+        if (expected) {
+          const keys = new Set(await db.events.where({ eng }).primaryKeys());
+          if (
+            expected.length !== keys.size ||
+            expected.some((v) => v.eng !== eng || !keys.has(v.id))
+          )
+            throw Error(
+              "Engagement changed. Reopen the draft against the latest records.",
+            );
+        }
         if (filing) {
           if (grants.has(eng))
             throw Error("Shared files require a connected filing command.");
@@ -285,7 +296,7 @@ export async function seed() {
     );
     if (i === 6) continue;
     const doc = uuid(),
-      value = await extract(
+      { value, info } = await inspectPdf(
         await demoPDF(
           supplier,
           invoice,
@@ -294,7 +305,10 @@ export async function seed() {
           descriptions[i],
         ),
       );
-    ev.push(event(eng, { kind: "doc", value }, doc));
+    ev.push({
+      ...event(eng, { kind: "doc", value }, doc),
+      extensions: { [extractionKey]: info },
+    });
     if ([1, 2, 4, 5, 8, 10].includes(i))
       ev.push(
         event(
@@ -489,34 +503,36 @@ async function syncOne(eng: string, c: Connection, command?: Event) {
     throw Error("Update the firm server before sending contract evidence.");
   // Send source records and risk assessments before dependent work, then reviews.
   const order = (e: Event) =>
-    (e.payload.kind === "claims" || e.payload.kind === "laws") &&
-    e.payload.contracts
-      ? 2.5
-      : e.payload.kind === "quality"
-        ? 5
-        : e.payload.kind === "review"
-          ? 4
-          : e.payload.kind === "report"
-            ? 3
-            : [
-                  "lead",
-                  "register",
-                  "confirmation",
-                  "closing",
-                  "estimate",
-                  "group",
-                  "related",
-                  "representations",
-                  "laws",
-                  "claims",
-                  "services",
-                  "procedures",
-                  "governance",
-                ].includes(e.payload.kind)
-              ? 2
-              : ["balance", "evaluation", "paper"].includes(e.payload.kind)
-                ? 1
-                : 0;
+    e.payload.kind === "decision" && e.extensions?.["org.openaudit.allocations"]
+      ? 0.5
+      : (e.payload.kind === "claims" || e.payload.kind === "laws") &&
+          e.payload.contracts
+        ? 2.5
+        : e.payload.kind === "quality"
+          ? 5
+          : e.payload.kind === "review"
+            ? 4
+            : e.payload.kind === "report"
+              ? 3
+              : [
+                    "lead",
+                    "register",
+                    "confirmation",
+                    "closing",
+                    "estimate",
+                    "group",
+                    "related",
+                    "representations",
+                    "laws",
+                    "claims",
+                    "services",
+                    "procedures",
+                    "governance",
+                  ].includes(e.payload.kind)
+                ? 2
+                : ["balance", "evaluation", "paper"].includes(e.payload.kind)
+                  ? 1
+                  : 0;
   queue.sort((a, b) => order(a) - order(b) || a.at.localeCompare(b.at));
   let more = true;
   while (queue.length || more) {

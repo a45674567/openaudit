@@ -1,3 +1,4 @@
+import { usage } from "./settlement.ts";
 import { assessmentState } from "./assessment.ts";
 import { representationState } from "./representations.ts";
 import { relatedState } from "./related.ts";
@@ -102,6 +103,8 @@ export function readiness(events: Event[]) {
         (state(r.id).decision?.status !== "Matched" && !addressed.has(r.id))),
   ).length;
   const issues: string[] = [];
+  if (usage(events).problems.size)
+    issues.push("Resolve conflicting invoice allocations in Analytics.");
   const closingGroup =
     groups.find((g) => g[0].payload.kind === "closing") ?? [];
   const closing = {

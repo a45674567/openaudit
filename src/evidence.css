@@ -1,0 +1,79 @@
+dialog:has(.oaEditor) {
+  width: min(94vw, 760px);
+  max-height: 88vh;
+  overflow: auto;
+}
+.oaEditor > button.primary,
+.group > button.primary {
+  margin-top: 16px;
+}
+.oaTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.oaTools > label {
+  flex: 1;
+  min-width: 125px;
+}
+.oaLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px auto;
+  gap: 6px 12px;
+  align-items: end;
+}
+.oaLine :is(label, input, select),
+.oaTools input,
+.oaEditor select,
+.group select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.oaLine small {
+  grid-column: 1/-1;
+  color: var(--dim);
+}
+.oaTable {
+  overflow: auto;
+  max-height: 36vh;
+  margin: 12px 0;
+}
+.oaTable table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.oaTable :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  padding: 7px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.oaTable th {
+  background: var(--side);
+  position: sticky;
+  top: 0;
+}
+.oaEditor,
+.oaTable {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.oaEditor .group {
+  margin: 10px 0;
+}
+@media (max-width: 600px) {
+  .oaLine {
+    grid-template-columns: 1fr auto;
+  }
+  .oaLine label:first-child {
+    grid-column: 1/-1;
+  }
+  .detailPane .heading {
+    flex-wrap: wrap;
+  }
+}

@@ -1,3 +1,4 @@
+import { validateSettlements } from "./settlement.ts";
 import { storedEntries } from "./archive-envelope.ts";
 import { validateProcedures } from "./procedures.ts";
 import { validateGovernance } from "./governance.ts";
@@ -199,6 +200,7 @@ export async function restore(file: File) {
       throw Error("Invalid event index");
   }
   const ledgers = events.filter((e) => e.payload.kind === "ledger").length;
+  validateSettlements(events);
   const byId = new Map(events.map((e) => [e.id, e]));
   const targets = new Map(events.map((e) => [e.id, e.target])),
     docs = new Set(
