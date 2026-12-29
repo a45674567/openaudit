@@ -1,3 +1,4 @@
+import { folder, binderKey } from "./accounts";
 import { standards } from "./standards";
 import { identity } from "./quality";
 import { isFrozen } from "./core";
@@ -487,6 +488,11 @@ function PaperEditor(
             data,
             target,
             group.map((v) => v.id),
+            undefined,
+            [],
+            read("folder") || e?.extensions
+              ? { ...e?.extensions, [binderKey]: read("folder") }
+              : undefined,
           );
         }}
       >
@@ -501,6 +507,15 @@ function PaperEditor(
                 ? selected.risk.area + " · " + selected.step.assertion
                 : templates[tpl][1])
             }
+          />
+        </label>
+        <label>
+          Binder folder
+          <input
+            name="folder"
+            maxLength={100}
+            placeholder="Inventory or Permanent"
+            defaultValue={folder(e)}
           />
         </label>
         <label>

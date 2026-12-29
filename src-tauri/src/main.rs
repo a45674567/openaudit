@@ -18,10 +18,29 @@ fn mac_shell(window: tauri::WebviewWindow, state: String) -> Result<(), String> 
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+async fn companion(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    if let Some(window) = app.get_webview_window("companion") {
+        return window.set_focus().map_err(|e| e.to_string());
+    }
+    tauri::WebviewWindowBuilder::new(
+        &app, "companion", tauri::WebviewUrl::App("index.html#companion".into()),
+    )
+    .title("OpenAudit · Second workspace")
+    .inner_size(1120.0, 800.0)
+    .min_inner_size(380.0, 580.0)
+    .build()
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
 fn main() {
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
-    let builder = builder.invoke_handler(tauri::generate_handler![mac_shell]);
+    let builder = builder.invoke_handler(tauri::generate_handler![mac_shell, companion]);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.invoke_handler(tauri::generate_handler![companion]);
     builder
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())

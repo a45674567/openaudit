@@ -23,3 +23,7 @@ The importer validates G against the generated COUNTA formula for each row, igno
 From the source checkout, use a fresh Python 3.12 virtual environment with `python -m pip install -r excel/requirements.txt` and `python excel/build.py -o Excel.zip`. The builder uses the MIT-licensed MS-OVBA tool and a literal block writer, checks the four ribbon bindings and reads back all embedded modules with Oletools. It fails if the VBA source differs. See NOTICE.md.
 
 Packaging and offline workbook tests do not establish desktop Excel compatibility. Before distribution within a firm, test the ribbon, VBA compilation, missing and multiple links, formula recalculation, a stale draft and disabled macros on the intended Windows and macOS Office builds.
+
+## Reviewed balances
+
+In Reporting → Balance trail, choose Refresh Excel balances for a new macro-free workbook. The **Linked balances** sheet includes signed AUD text, source and journal revision IDs, reviewer names and the trial hash. With the optional add-in installed, use `=OpenAuditBalance(B2,D2)` on that sheet or pass TRUE for the third argument for the comparative. Missing, ambiguous or formula-valued results return #N/A. This lookup reads cached text in the caller workbook. It cannot check server freshness. Re-export to refresh and use the draft exchange to check stale or edited rows. Desktop Excel and Word verification is outstanding.

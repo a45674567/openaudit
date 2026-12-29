@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en-AU">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'"
+  />
+  <title>OpenAudit · Cut-off practice</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font: 16px/1.55 system-ui;
+      --accent: light-dark(#164f91, #99cbff);
+    }
+    body {
+      max-width: 43rem;
+      padding: 1rem;
+      margin: 4vh auto;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--accent);
+      gap: 1rem;
+    }
+    h1 {
+      font-size: 1.7rem;
+      line-height: 1.25;
+    }
+    h2 {
+      font-size: 1.25rem;
+    }
+    button {
+      font: inherit;
+      color: CanvasText;
+      background: Canvas;
+      border: 1px solid GrayText;
+      border-radius: 0.65rem;
+      padding: 0.75rem 1rem;
+      text-align: left;
+      cursor: pointer;
+    }
+    button:hover {
+      background: color-mix(in srgb, var(--accent) 10%, Canvas);
+    }
+    button:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+    main button {
+      display: block;
+      margin-block: 0.7rem;
+      width: 100%;
+    }
+    aside {
+      padding: 1rem;
+      border-left: 4px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 7%, Canvas);
+    }
+    footer {
+      margin-top: 2rem;
+      color: var(--accent);
+    }
+  </style>
+  <header>
+    <b>OpenAudit · Training · synthetic case</b
+    ><button id="stop">Exit and erase</button>
+  </header>
+  <main aria-live="polite"></main>
+  <footer>
+    Practice only · No engagement access · Answers stay in memory until you
+    exit.
+  </footer>
+  <script>
+    "use strict";
+    const main = document.querySelector("main");
+    const questions = [
+      [
+        "Risk",
+        "ASA 315",
+        "The sales listing shows 12 June invoices. Two goods deliveries occurred in July.",
+        "Which assertion needs immediate attention?",
+        "Cut-off. The terms and date of transfer determine the period.",
+        "Valuation. A delay necessarily changes the sale price.",
+        "Start with the period in which control passed.",
+      ],
+      [
+        "Sampling",
+        "ASA 530",
+        "The sales listing starts at 108 and ends at 141 but includes only 12 records.",
+        "What comes before drawing a sample?",
+        "Reconcile the listing to the ledger and investigate exclusions.",
+        "Draw from the 12 invoices because the file appears complete.",
+        "A selection cannot repair omissions from the population.",
+      ],
+      [
+        "Evidence",
+        "ASA 500",
+        "The customer disputes delivery of invoice 123.",
+        "How would you investigate?",
+        "Compare independent delivery and acceptance records with the invoice.",
+        "Treat the internally generated invoice as conclusive.",
+        "Resolve contradictory evidence and assess reliability.",
+      ],
+      [
+        "Risk",
+        "ASA 330",
+        "Terms transfer control when the customer accepts goods. Billing was on 29 June.",
+        "Which record best tests this risk?",
+        "A dated customer acceptance record.",
+        "The sales team’s invoice approval alone.",
+        "Link the procedure to the transfer condition.",
+      ],
+      [
+        "Sampling",
+        "ASA 530",
+        "One selected sale has no dispatch slip.",
+        "What is the next step?",
+        "Try suitable alternatives and evaluate any unresolved exception.",
+        "Replace it with an easier sale and keep the original sample size.",
+        "Consider why documentation is missing and the effect on evaluation.",
+      ],
+      [
+        "Evidence",
+        "ASA 230",
+        "You identified a discrepancy and obtained a signed July receipt.",
+        "What should a reviewer see?",
+        "The item, work performed, receipt reference, discrepancy, resolution and judgement.",
+        "Only the final tick and a short conclusion.",
+        "Document the basis so another auditor can retrace the conclusion.",
+      ],
+      [
+        "Risk",
+        "ASA 315 / 330",
+        "Final exercise · Stock was invoiced before fulfilment and accepted after year end.",
+        "How should you respond?",
+        "Test both sides of year end against contract terms and acceptance evidence.",
+        "Test invoice numbering alone.",
+        "Assess the actual transfer date.",
+      ],
+      [
+        "Sampling",
+        "ASA 530",
+        "Final exercise · Several selected records lack reliable delivery evidence.",
+        "How do the exceptions affect the sample?",
+        "Evaluate their nature and effect, including whether additional work is needed.",
+        "Remove them from the denominator.",
+        "An unresolved item requires evaluation.",
+      ],
+      [
+        "Evidence",
+        "ASA 500 / 230",
+        "Final exercise · A revised schedule conflicts with an earlier confirmation.",
+        "What is necessary?",
+        "Investigate conflicting evidence and retain both sources with the resolution.",
+        "Overwrite the earlier version after checking the new total.",
+        "Trace changes and document the resolution.",
+      ],
+    ];
+    const levels = { Risk: 0, Sampling: 0, Evidence: 0 };
+    let queue = questions.map((_, id) => ({ id, attempt: 0 })),
+      turn = 0;
+    function add(tag, text) {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      main.append(el);
+      return el;
+    }
+    function show() {
+      main.replaceChildren();
+      if (!queue.length) {
+        add("h1", "Practice complete");
+        add(
+          "p",
+          Object.entries(levels)
+            .map(([k, v]) => k + " " + v + "/5")
+            .join(" · "),
+        );
+        add(
+          "p",
+          "Review any gaps with an instructor. This exercise does not assess professional competence.",
+        );
+        return;
+      }
+      const item = queue.shift(),
+        [skill, standard, exhibit, prompt, a, b, hint] = questions[item.id];
+      add(
+        "p",
+        skill +
+          " · " +
+          standard +
+          " · " +
+          (item.attempt
+            ? "Review"
+            : item.id >= 6
+              ? "Final exercise"
+              : "Practice"),
+      );
+      add("aside", exhibit);
+      const title = add("h1", prompt);
+      title.tabIndex = -1;
+      title.focus();
+      if (item.attempt >= 2) add("p", "Hint · " + hint);
+      const choices =
+        crypto.getRandomValues(new Uint8Array(1))[0] % 2 ? [a, b] : [b, a];
+      for (const choice of [...choices, "I’m unsure"]) {
+        add("button", choice).onclick = () => {
+          const correct = choice === a;
+          if (correct && !item.attempt)
+            levels[skill] = Math.min(5, levels[skill] + (item.id < 3 ? 1 : 2));
+          if (!correct && item.attempt < 2)
+            queue.splice(Math.min(queue.length, 2), 0, {
+              id: item.id,
+              attempt: item.attempt + 1,
+            });
+          main.replaceChildren();
+          add(
+            "h1",
+            correct ? "Supported by the evidence" : "Reconsider the reasoning",
+          );
+          add("p", hint);
+          if (item.attempt >= 2 || correct) add("p", a);
+          else
+            add(
+              "p",
+              "You’ll revisit this example after another question where possible.",
+            );
+          add("button", "Continue").onclick = show;
+          main.querySelector("button").focus();
+        };
+      }
+    }
+    document.querySelector("#stop").onclick = () => {
+      queue = [];
+      for (const k in levels) levels[k] = 0;
+      main.replaceChildren();
+      add("p", "Practice erased. Close this window.");
+      document.querySelector("#stop").remove();
+    };
+    if (
+      (location.protocol === "file:" && !location.hash && !location.search) ||
+      (location.href === "about:srcdoc" && self.origin === "null")
+    )
+      show();
+    else
+      add(
+        "p",
+        "Open the downloaded practice file locally without a link or parameters.",
+      );
+  </script>
+</html>

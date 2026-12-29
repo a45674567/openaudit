@@ -119,6 +119,7 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=high
       - run: python3 test/update.py
+      - run: python3 test/readiness.py
       - run: python3 test/snapshot.py
       - run: python3 test/projections.py
       - run: python3 test/discovery.py
@@ -137,6 +138,8 @@ jobs:
           python test/desktop.py
           python test/evidence_phase.py
           python test/analytics.py
+          python test/roadmap.py
+          python test/practice.py
           python test/pilot.py
           python test/review_tools.py
           python test/design.py "$RUNNER_TEMP/design"

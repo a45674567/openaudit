@@ -34,6 +34,7 @@ import "./firm.css";
 
 const tabs = [
   "Overview",
+  "Staffing",
   "Quality risks",
   "Independence",
   "Monitoring",
@@ -498,7 +499,20 @@ export function FirmDesk({ localName }: { localName: string }) {
                     </button>
                   ))}
                 </nav>
-                {tab === "Overview" ? (
+                {tab === "Staffing" ? (
+                  <>
+                    <div className="firmRow">
+                      <h3>Capacity and budget</h3>
+                      {add("Assignment", "Schedule staff")}
+                    </div>
+                    <p>
+                      Use synthetic job references only. Overlaps use inclusive
+                      dates. Fees use recorded hours and the entered hourly
+                      rate. Review independence separately.
+                    </p>
+                    <Staffing entries={entries} group={group} />
+                  </>
+                ) : tab === "Overview" ? (
                   overview
                 ) : tab === "Quality risks" ? (
                   <>
@@ -681,5 +695,51 @@ export function FirmDesk({ localName }: { localName: string }) {
         </>
       )}
     </div>
+  );
+}
+
+import { capacity } from "./capacity";
+import { decimal, money } from "./core";
+function Staffing({
+  entries,
+  group,
+}: {
+  entries: Entry[];
+  group: (e: Entry) => React.ReactNode;
+}) {
+  const { jobs, rows } = capacity(entries);
+  return (
+    <>
+      <div className="ledger">
+        <table aria-label="Job comparison">
+          <thead>
+            <tr>
+              <th>Reference</th>
+              <th>Budget</th>
+              <th>Actual</th>
+              <th>Hours left</th>
+              <th>Indicative fees</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...jobs].map(([id, v]) => (
+              <tr key={id}>
+                <td>{id}</td>
+                <td>{decimal(v.budget)}</td>
+                <td>{decimal(v.hours)}</td>
+                <td>{decimal(v.budget - v.hours)}</td>
+                <td>{money(v.fees)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {rows.map(({ e, overlap }) => (
+        <section key={e.id}>
+          {overlap && <p role="status">Schedule overlap · {e.data.person}</p>}
+          {group(e)}
+        </section>
+      ))}
+    </>
   );
 }

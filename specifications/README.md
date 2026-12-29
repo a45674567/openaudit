@@ -296,3 +296,7 @@ The 1.x and opt-in 2.0 containers retain the existing event-level extension cont
 - `org.openaudit.excel` on an imported draft revision records the XLSX SHA-256 and one-based Updates row. The parent identifies the prior editable revision.
 
 Node replay checks settlement semantics. Use the full validator and completion checks in addition to independent inventory readers.
+
+## 2.0 migration check
+
+Run `python3 specifications/migrate.py old.audit --output new.audit` with Node 24 and project dependencies. The destination must be new. Both readers check the original and the new copy. The Python reader compares events, revision IDs, extensions and attachment bytes. Keep the original. Python checks the envelope independently of the application. The application also checks workpaper financial revision links, trial import details and statement document, hash and page references. The `org.openaudit` extensions for trial, opening, binder, financial-source, design, tailoring, cycle and statement-checks travel with their events. Preserve unknown extensions.

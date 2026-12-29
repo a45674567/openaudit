@@ -1,3 +1,4 @@
+import { changedBasis } from "./verification.ts";
 import { usage } from "./settlement.ts";
 import { assessmentState } from "./assessment.ts";
 import { representationState } from "./representations.ts";
@@ -24,6 +25,7 @@ export type Append = (
   parents?: string[],
   saved?: () => void,
   attachments?: Event[],
+  extensions?: Event["extensions"],
 ) => Promise<void>;
 export function materialityBand(a: bigint, threshold?: Event) {
   const t = threshold?.payload;
@@ -49,12 +51,14 @@ export function readiness(events: Event[]) {
   let exposure = 0n,
     net = 0n,
     reviewed = 0;
+  const byId = new Map(events.map((e) => [e.id, e]));
   for (const group of papers) {
     const e = group[0],
       p = e.payload;
     if (p.kind !== "paper") continue;
     if (
       group.length > 1 ||
+      changedBasis(e, heads, byId) ||
       (p.response &&
         (state(p.response.risk).versions.length !== 1 ||
           !matchesRisk(p, state(p.response.risk).versions[0]))) ||
@@ -74,7 +78,6 @@ export function readiness(events: Event[]) {
       for (const l of p.evidence) addressed.add(l.row);
     }
   }
-  const byId = new Map(events.map((e) => [e.id, e]));
   const evaluations = groups
     .filter((g) => g[0].payload.kind === "evaluation")
     .map((group) => ({

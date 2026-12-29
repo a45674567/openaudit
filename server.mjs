@@ -1,3 +1,7 @@
+import {
+  hasWorkbenchLinks,
+  validateWorkbenchLinks,
+} from "./src/workbench-links.ts";
 import { hasSettlement, validateSettlements } from "./src/settlement.ts";
 import { permitted, verifyFiling } from "./src/filing.ts";
 import { filingId } from "./src/filing-schema.ts";
@@ -41,7 +45,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.40.0");
+  console.log("OpenAudit 0.41.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./access.mjs";
@@ -195,6 +199,7 @@ createServer(async (req, res) => {
       return reply(200, {
         name: user.name,
         role: user.role,
+        device: user.device,
         engagements: user.engagements,
         contracts: true,
         hardened,
@@ -590,12 +595,14 @@ async function dispatch(url, user, body) {
     ]);
   }
   if (pending.length) {
-    if (events.some(hasSettlement)) {
+    if (events.some(hasSettlement) || events.some(hasWorkbenchLinks)) {
       const staged = pending.map(([, id, actor, data]) =>
         JSON.parse(decrypt(data, eng + id + actor)),
       );
       try {
-        validateSettlements([...(await historyFor(eng)), ...staged], staged);
+        const history = [...(await historyFor(eng)), ...staged];
+        validateSettlements(history, staged);
+        validateWorkbenchLinks(history, staged);
       } catch {
         return reply(400);
       }
@@ -631,6 +638,7 @@ async function dispatch(url, user, body) {
     blobs,
     grant: {
       role: user.role,
+      device: user.device,
       name: user.name,
       seconds: Math.floor(offlineHours * 3600),
     },

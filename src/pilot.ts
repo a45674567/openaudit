@@ -162,7 +162,16 @@ export function rollover(events: Event[], period: string, actor: string) {
     const [v] = versions,
       p = v.payload;
     if (p.kind !== "paper") continue;
-    const draft = make(paper(p.title, p.procedure, p.standard));
+    // Keep rendered balances, document hashes and prior-period edits out of the new file.
+    const ext = v.extensions;
+    if (ext?.["org.openaudit.statement-checks"] || ext?.["org.openaudit.bank"])
+      continue;
+    const design = ext?.["org.openaudit.design"] as
+      { body?: unknown } | undefined;
+    if (ext?.["org.openaudit.financial-source"] && !design) continue;
+    const procedure =
+      typeof design?.body === "string" ? design.body : p.procedure;
+    const draft = make(paper(p.title, procedure, p.standard));
     draft.extensions = {
       "org.openaudit.rollover": { engagement: src.eng, revision: v.id },
     };

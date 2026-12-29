@@ -1,6 +1,6 @@
 # Junior auditor training · 0.34 specification
 
-**Design only.** No training action, model, scoring or persistence ships in the workbench. Teaching content requires qualified auditor review against the applicable [AUASB pronouncements](https://standards.auasb.gov.au/) for the exercise period. These are curriculum pointers. A score never grants audit privileges, determines competence or satisfies an audit requirement.
+**0.41 exercise.** Settings offers a nine-question synthetic cut-off case in an isolated frame or a downloadable local HTML file. Incorrect answers return later in the session. Exit and erase clears the in-memory exercise. No learner history persists. The wider catalogue, progression and validation below remain design goals. Teaching content requires qualified auditor review against the applicable [AUASB pronouncements](https://standards.auasb.gov.au/) for the exercise period. These are curriculum pointers. A score never grants audit privileges, determines competence or satisfies an audit requirement.
 
 ## Boundary
 

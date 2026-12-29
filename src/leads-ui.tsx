@@ -1,3 +1,4 @@
+import { trialSource, opening } from "./accounts";
 import { useState } from "react";
 import { ArrowLeft, FileSpreadsheet, ListChecks } from "lucide-react";
 import { decimal, money, type Event } from "./core";
@@ -653,7 +654,13 @@ export function Leads(props: Screen) {
       )}
       {sources.map(({ ledger, name, trial, balance, conflict, schedules }) => {
         function start(previous?: Lead) {
-          const prior = new Map(previous?.lines.map((l) => [l.account, l]));
+          const prior = new Map(
+            (
+              previous?.lines ??
+              trialSource(balance)?.prior ??
+              opening(events)
+            ).map((l) => [l.account, l]),
+          );
           edit({
             target: ledger.target,
             parents: schedules?.group.map((e) => e.id) ?? [],

@@ -1,3 +1,4 @@
+import { linkRows } from "./financial.ts";
 import Excel from "exceljs";
 import { current, event, isFrozen, type Event } from "./core.ts";
 import { hash } from "./bytes.ts";
@@ -29,6 +30,7 @@ function editable(events: Event[]) {
   });
 }
 export function addExchange(book: Excel.Workbook, events: Event[]) {
+  addBalances(book, events);
   const papers = editable(events);
   if (!papers.length) return;
   const ws = book.addWorksheet("Updates", {
@@ -129,6 +131,7 @@ export function changes(
   by: string,
   digest: string,
 ) {
+  validateLinks(book, events);
   const candidates = editable(events);
   const known = new Map(candidates.map((c) => [c.v.target, c]));
   const ws = book.getWorksheet("Updates");
@@ -203,4 +206,61 @@ export async function importExchange(file: File, events: Event[], by: string) {
   const book = new Excel.Workbook();
   await book.xlsx.load(raw);
   return changes(book, events, by, await hash(new Uint8Array(raw)));
+}
+
+// A macro-free refresh builds a new file from reviewed sources. Never patch user-supplied formulas.
+const balanceHeaders = [
+  "Engagement",
+  "Lead revision",
+  "SHA-256",
+  "Account",
+  "Caption",
+  "Unadjusted",
+  "Journal",
+  "Adjusted",
+  "Comparative",
+  "Entries",
+  "Sources",
+  "Reviewed by",
+];
+function addBalances(book: Excel.Workbook, events: Event[]) {
+  const rows = linkRows(events);
+  if (!rows.length) return;
+  const ws = book.addWorksheet("Linked balances", {
+    views: [{ state: "frozen", ySplit: 1 }],
+  });
+  ws.columns = balanceHeaders.map((header) => ({ header, width: 22 }));
+  ws.getRow(1).font = { bold: true };
+  for (const row of rows) ws.addRow(row);
+}
+export function validateLinks(book: Excel.Workbook, events: Event[]) {
+  const ws = book.getWorksheet("Linked balances"),
+    rows = linkRows(events);
+  if (!ws && !rows.length) return;
+  const expected = [balanceHeaders, ...rows];
+  if (
+    !ws ||
+    !rows.length ||
+    ws.rowCount !== expected.length ||
+    ws.columnCount !== balanceHeaders.length ||
+    ws.state !== "visible" ||
+    ws.hasMerges ||
+    expected.some(
+      (row, i) =>
+        ws.getRow(i + 1).hidden ||
+        row.some(
+          (value, j) => (ws.getCell(i + 1, j + 1).value ?? "") !== value,
+        ),
+    )
+  )
+    throw Error(
+      "Missing, edited or stale linked balances. Refresh from reviewed sources.",
+    );
+}
+export async function refreshOffice(events: Event[]) {
+  const book = new Excel.Workbook();
+  addExchange(book, events);
+  if (!book.worksheets.length)
+    throw Error("Add a reviewed schedule or draft first.");
+  return new Uint8Array(await book.xlsx.writeBuffer());
 }

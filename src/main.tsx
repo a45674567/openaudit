@@ -1,3 +1,7 @@
+import { Specialist } from "./specialist";
+import practice from "../training/practice.html?raw";
+import { Currency, AccountsPack } from "./pack-ui";
+import { CycleDesk } from "./cycles-ui";
 import { TieOut } from "./tieout";
 import { bridge, splitInvoices, rollover, preset, mappings } from "./pilot";
 import {
@@ -53,6 +57,10 @@ import { FileSpreadsheet } from "lucide-react";
 import { Risks } from "./risk-ui";
 import type { PaperStart } from "./risk";
 import { Research } from "./research";
+import { Designer, Programme } from "./methods-ui";
+import { Verification, Trace } from "./verification-ui";
+import { Binder, RolloverChoice } from "./binder";
+import { carry } from "./financial";
 import { PaymentReview } from "./advanced-ui";
 import { Ledger } from "./ledger-ui";
 import { useState, useEffect, useRef, useMemo } from "react";
@@ -372,6 +380,30 @@ function App({ win }: { win?: WindowsUI }) {
   }, [eng, version]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (e.key === "F6" && !modal && !busy) {
+        const targets = [
+          ...document.querySelectorAll<HTMLElement>(
+            ".app > aside button, .app > nav button, main > header button, main .content, .workSplit > *",
+          ),
+        ].filter((v) => v.getClientRects().length && !v.matches(":disabled"));
+        const panes = targets.filter(
+          (v, i) =>
+            targets.findIndex((t) => t.parentElement === v.parentElement) ===
+              i || v.parentElement?.classList.contains("workSplit"),
+        );
+        if (!panes.length) return;
+        const i = panes.findIndex((v) =>
+          v.parentElement?.matches("aside,nav,header")
+            ? v.parentElement.contains(document.activeElement)
+            : v.contains(document.activeElement),
+        );
+        const next =
+          panes[(i + (e.shiftKey ? -1 : 1) + panes.length) % panes.length];
+        e.preventDefault();
+        if (!next.matches("button")) next.tabIndex = -1;
+        next.focus();
+        return;
+      }
       if (
         (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === (localStorage.getItem("finderKey") || "k") &&
@@ -461,9 +493,12 @@ function App({ win }: { win?: WindowsUI }) {
     parents?: string[],
     saved?: () => void,
     attachments: Event[] = [],
+    extensions?: Event["extensions"],
   ) {
     return run(async () => {
-      await save([...attachments, event(eng, payload, target, parents)]);
+      const revision = event(eng, payload, target, parents);
+      if (extensions) revision.extensions = extensions;
+      await save([...attachments, revision]);
       saved?.();
       M("");
     });
@@ -606,7 +641,10 @@ function App({ win }: { win?: WindowsUI }) {
           </aside>
         )
       )}
-      <main>
+      <main aria-label={s.title}>
+        <div role="status" className="oaAnnounce">
+          {s.title} · {s.engagement} · {s.period}
+        </div>
         {native ? null : win ? (
           <win.CommandBar {...controls} />
         ) : (
@@ -884,11 +922,18 @@ function App({ win }: { win?: WindowsUI }) {
               ) : view === "Sampling" ? (
                 <Sampling key={eng} {...context} />
               ) : view === "Workpapers" ? (
-                <Papers
-                  key={eng + ":" + (paperStart?.target ?? "")}
-                  {...context}
-                  start={paperStart}
-                />
+                <>
+                  <Binder
+                    key={"binder-" + eng}
+                    events={ev}
+                    open={(target) => setPaperStart({ target })}
+                  />
+                  <Papers
+                    key={eng + ":" + (paperStart?.target ?? "")}
+                    {...context}
+                    start={paperStart}
+                  />
+                </>
               ) : view === "Risks" ? (
                 <Risks
                   key={eng}
@@ -956,13 +1001,16 @@ function App({ win }: { win?: WindowsUI }) {
                   open={go}
                 />
               ) : view === "Group audit" ? (
-                <GroupDesk
-                  key={eng}
-                  {...context}
-                  canReview={grant?.role !== "preparer"}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  open={go}
-                />
+                <>
+                  <Currency key={"currency-" + eng} />
+                  <GroupDesk
+                    key={eng}
+                    {...context}
+                    canReview={grant?.role !== "preparer"}
+                    canPrepare={!frozen && grant?.role !== "reviewer"}
+                    open={go}
+                  />
+                </>
               ) : view === "Estimates" ? (
                 <Estimates
                   key={eng}
@@ -995,11 +1043,26 @@ function App({ win }: { win?: WindowsUI }) {
                   }}
                 />
               ) : view === "Reporting" ? (
-                <Reporting
-                  key={eng}
-                  {...context}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                />
+                <>
+                  <AccountsPack
+                    key={"accounts-" + eng}
+                    events={ev}
+                    actor={context.actor}
+                    disabled={!controls.state.canImport}
+                  />
+                  <Trace events={ev} />
+                  <Verification
+                    key={"check-" + eng}
+                    events={ev}
+                    actor={context.actor}
+                    disabled={!controls.state.canImport}
+                  />
+                  <Reporting
+                    key={eng}
+                    {...context}
+                    canPrepare={!frozen && grant?.role !== "reviewer"}
+                  />
+                </>
               ) : view === "Quality" ? (
                 <QualityDesk
                   key={eng}
@@ -1031,6 +1094,11 @@ function App({ win }: { win?: WindowsUI }) {
                     key={"similar-" + eng}
                     rows={rows}
                     pick={context.pick}
+                  />
+                  <CycleDesk
+                    key={"cycle-" + eng}
+                    {...context}
+                    disabled={!controls.state.canImport}
                   />
                   <AllocationRegister events={ev} open={context.pick} />
                   <Bank
@@ -1080,6 +1148,21 @@ function App({ win }: { win?: WindowsUI }) {
               ) : view === "Planning" ? (
                 <>
                   {" "}
+                  <Programme
+                    key={"programme-" + eng}
+                    {...context}
+                    disabled={!controls.state.canImport}
+                  />
+                  <Specialist
+                    key={"specialist-" + eng}
+                    append={append}
+                    disabled={!controls.state.canImport}
+                  />
+                  <Designer
+                    key={"design-" + eng}
+                    {...context}
+                    disabled={!controls.state.canImport}
+                  />
                   <Materiality key={eng} {...context} />
                   <form
                     key={plans.map((e) => e.id).join()}
@@ -1242,7 +1325,18 @@ function App({ win }: { win?: WindowsUI }) {
                         new FormData(e.currentTarget).get("next"),
                       );
                       run(async () => {
-                        const next = rollover(ev, period, context.actor);
+                        const fields = new FormData(
+                          e.target as HTMLFormElement,
+                        );
+                        const next = fields.has("managed")
+                          ? carry(
+                              ev,
+                              period,
+                              context.actor,
+                              fields.getAll("template").map(String),
+                              String(fields.get("schedule") || ""),
+                            )
+                          : rollover(ev, period, context.actor);
                         await save(next);
                         select(next[0].eng);
                         go("Workpapers");
@@ -1253,6 +1347,7 @@ function App({ win }: { win?: WindowsUI }) {
                       New reporting period
                       <input required name="next" />
                     </label>
+                    <RolloverChoice key={eng} events={ev} />
                     <button>Create next period</button>
                   </form>
                 </details>
@@ -1523,7 +1618,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.40.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.41.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
@@ -1537,6 +1632,48 @@ function App({ win }: { win?: WindowsUI }) {
                     Search this engagement
                   </button>
                   <Device eng={eng} />
+                  <Practice />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      download(
+                        "OpenAudit-training.html",
+                        new TextEncoder().encode(practice),
+                      )
+                    }
+                  >
+                    Download offline training
+                  </button>
+                  <p>
+                    F6 moves between panes. Shift + F6 moves back. Open a second
+                    workspace to compare records on another display. Save edits
+                    before switching.
+                  </p>
+                  {location.hash !== "#companion" && (
+                    <button
+                      type="button"
+                      disabled={locked}
+                      onClick={() =>
+                        run(async () => {
+                          if ("__TAURI_INTERNALS__" in window)
+                            await (
+                              await import("@tauri-apps/api/core")
+                            ).invoke("companion");
+                          else
+                            window.open(
+                              location.origin +
+                                location.pathname +
+                                "#companion",
+                              "_blank",
+                              "noopener,noreferrer",
+                            );
+                          M("");
+                        })
+                      }
+                    >
+                      Open second workspace
+                    </button>
+                  )}
                   <label>
                     Search shortcut
                     <select
@@ -2053,3 +2190,27 @@ function render(win?: WindowsUI) {
 }
 if (windows) import("./windows").then(render, () => render());
 else render();
+
+function Practice() {
+  const [active, start] = useState(false);
+  return (
+    <section>
+      <button
+        type="button"
+        aria-expanded={active}
+        onClick={() => start(!active)}
+      >
+        {active ? "Close and erase practice" : "Start synthetic training"}
+      </button>
+      {active && (
+        <iframe
+          title="Synthetic audit training"
+          sandbox="allow-scripts"
+          referrerPolicy="no-referrer"
+          style={{ width: "100%", height: "65vh", border: "none" }}
+          srcDoc={practice}
+        />
+      )}
+    </section>
+  );
+}

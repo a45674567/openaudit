@@ -118,11 +118,12 @@ export function Device({ eng }: { eng: string }) {
     <details className="device">
       <summary>Device and sync status</summary>
       <p>
-        OpenAudit 0.40.0 ·{" "}
+        OpenAudit 0.41.0 ·{" "}
         {"__TAURI_INTERNALS__" in window ? "Desktop" : "Browser"} ·{" "}
         {navigator.onLine ? "Online" : "Offline"} ·{" "}
         {isUnlocked() ? "Vault unlocked" : "Vault off"}
       </p>
+      {grant?.device && <p>Registered device · {grant.device}</p>}
       {storage?.usage !== undefined && (
         <p>Local storage used · {Math.ceil(storage.usage / 1048576)} MiB</p>
       )}

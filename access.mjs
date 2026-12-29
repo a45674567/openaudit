@@ -10,15 +10,26 @@ export function makeAuthorizer(
   resolveKeys = createRemoteJWKSet,
 ) {
   const keys = jwks ? resolveKeys(new URL(jwks)) : null;
-  const tokens = keys ? [] : users.map((u) => digest(u.token));
+  const tokens = keys
+    ? []
+    : users.flatMap((user) =>
+        user.devices
+          ? user.devices
+              .filter((d) => d.revoked === false)
+              .map((d) => ({
+                user: { ...user, device: d.label },
+                known: digest(d.token),
+              }))
+          : [{ user, known: digest(user.token) }],
+      );
   return async function authenticate(header = "") {
     if (!header.startsWith("Bearer ")) return;
     const token = header.slice(7);
     if (!keys) {
       const presented = digest(token);
       let match;
-      for (const [i, known] of tokens.entries())
-        if (timingSafeEqual(known, presented)) match = users[i];
+      for (const { user, known } of tokens)
+        if (timingSafeEqual(known, presented)) match = user;
       return match;
     }
     try {

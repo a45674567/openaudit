@@ -1,3 +1,11 @@
+import {
+  profiles,
+  parseAccounts,
+  sourceKey,
+  trialSource,
+  opening,
+  type Receipt,
+} from "./accounts";
 import { isFrozen } from "./core";
 import { useMemo, useState } from "react";
 import { CheckCircle2, FileSpreadsheet, CircleAlert } from "lucide-react";
@@ -8,7 +16,9 @@ import { hash } from "./bytes";
 import type { Append, Item } from "./audit";
 import { Sign } from "./engagement";
 
-type Import = Pick<Item<"balance">, "source" | "sourceHash" | "trial">;
+type Import = Pick<Item<"balance">, "source" | "sourceHash" | "trial"> & {
+  receipt?: Receipt;
+};
 function Report({ trial, movements }: Inputs) {
   const result = useMemo(
     () => compare({ trial, movements }),
@@ -152,6 +162,9 @@ function Editor({
   actor,
   group,
 }: Props & { group: Event[] }) {
+  const [profile, choose] = useState<keyof typeof profiles | "Standard">(
+    "Standard",
+  );
   const [input, set] = useState<Import>(),
     [error, fail] = useState(""),
     [busy, working] = useState(false);
@@ -168,6 +181,7 @@ function Editor({
     if (
       !conclusion ||
       ((compare({ ...input, movements: controls }).exceptions ||
+        input.receipt?.rejected.length ||
         blocked ||
         conflict) &&
         !investigation)
@@ -190,6 +204,9 @@ function Editor({
         },
         ledger.id,
         group.map((v) => v.id),
+        undefined,
+        [],
+        input.receipt ? { [sourceKey]: input.receipt } : undefined,
       );
     } finally {
       working(false);
@@ -237,6 +254,7 @@ function Editor({
                 before submitting a new comparison.
               </p>
             )}
+            <ReceiptView data={trialSource(e)} />
             <Report trial={p.trial} movements={p.movements} />
             <details>
               <summary>Source fingerprints</summary>
@@ -256,6 +274,7 @@ function Editor({
                   source: p.source,
                   sourceHash: p.sourceHash,
                   trial: p.trial,
+                  receipt: trialSource(e),
                 });
               }}
             >
@@ -266,6 +285,28 @@ function Editor({
       })}
       {typeof controls !== "string" && (
         <>
+          <label>
+            Balance export format
+            <select
+              disabled={busy}
+              value={profile}
+              onChange={(e) => {
+                choose(e.target.value as typeof profile);
+                set(undefined);
+                fail("");
+              }}
+            >
+              {["Standard", ...Object.keys(profiles)].map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+          {profile !== "Standard" && (
+            <p>
+              Expected headings · {profiles[profile].join(", ")}. Use closing
+              debit and credit balances, signed opening and prior-year balances.
+            </p>
+          )}
           <label>
             <span className="balanceLine">
               <FileSpreadsheet />
@@ -283,13 +324,18 @@ function Editor({
                 set(undefined);
                 working(true);
                 try {
-                  const trial = parseTrial(await sheet(file));
+                  const records = await sheet(file);
+                  const { trial, receipt } =
+                    profile === "Standard"
+                      ? { trial: parseTrial(records), receipt: undefined }
+                      : parseAccounts(profile, records);
                   set({
                     source: file.name,
                     sourceHash: await hash(
                       new Uint8Array(await file.arrayBuffer()),
                     ),
                     trial,
+                    receipt,
                   });
                 } catch (err) {
                   fail(String(err));
@@ -302,6 +348,10 @@ function Editor({
           {input && (
             <div key={input.sourceHash}>
               <h3>Preview · {input.source}</h3>
+              <ReceiptView data={input.receipt} />
+              {opening(events).length > 0 && (
+                <Opening events={events} trial={input.trial} />
+              )}
               <Report trial={input.trial} movements={controls} />
               <form onSubmit={save}>
                 <label>
@@ -311,6 +361,7 @@ function Editor({
                     maxLength={10000}
                     required={
                       !!compare({ ...input, movements: controls }).exceptions ||
+                      !!input.receipt?.rejected.length ||
                       blocked ||
                       conflict
                     }
@@ -340,5 +391,68 @@ function Editor({
       )}
       {error && <p role="alert">{error}</p>}
     </section>
+  );
+}
+
+function ReceiptView({ data }: { data?: Receipt }) {
+  if (!data) return null;
+  return (
+    <details>
+      <summary>
+        {data.profile} · {data.prior.length} prior balances ·{" "}
+        {data.rejected.length} rejected
+      </summary>
+      <p>
+        Explain all rejected lines before submitting. Correct the source where
+        appropriate.
+      </p>
+      {data.rejected.map((v) => (
+        <p key={v.line}>
+          Line {v.line} · {v.reason} · {v.cells.join(" / ")}
+        </p>
+      ))}
+      <div className="ledger">
+        <table>
+          <thead>
+            <tr>
+              <th>Account</th>
+              <th>Prior closing</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.prior.map((r) => (
+              <tr key={r.account}>
+                <td>{r.account}</td>
+                <td>{money(BigInt(r.prior))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+function Opening({
+  trial,
+  events,
+}: {
+  trial: Inputs["trial"];
+  events: Event[];
+}) {
+  const prior = opening(events),
+    now = new Map(trial.map((r) => [r.account, r.opening]));
+  const changed = prior.filter((r) => now.get(r.account) !== r.prior);
+  return (
+    <details>
+      <summary>
+        Opening comparison · {changed.length} changed or missing prior accounts
+      </summary>
+      {changed.map((r) => (
+        <p key={r.account}>
+          {r.account} · prior {money(BigInt(r.prior))} · opening{" "}
+          {now.has(r.account) ? money(BigInt(now.get(r.account)!)) : "missing"}
+        </p>
+      ))}
+    </details>
   );
 }

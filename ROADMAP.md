@@ -1,14 +1,16 @@
 # OpenAudit pilot roadmap
 
-Version 0.40 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.41 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
+
+[0.41 development and the proposed 0.42–1.0 sequence](PRACTICE.md) tracks available workflows, limits and outstanding acceptance work. Later numbers describe planned scope and have no release status.
 
 [0.40](ANALYTICS.md) adds configurable journal indicators, account pairs, Benford first digits and similar payment testing. Run `test/analytics.py` against the built app to replay the synthetic analysis offline.
 
 [0.37–0.39](EVIDENCE.md) combine document extraction, allocation accounting, bank reconciliation and Excel draft exchange in one evidence workbench release.
 
-[0.34 training](TRAINING.md) and [0.35 document triage](CLASSIFIER.md) are specifications only. The [0.36 evaluation guide](PILOT.md) tracks shipped tools, previews and outstanding gates for the next phases.
+[0.34 training](TRAINING.md) and [0.35 document triage](CLASSIFIER.md) describe the original design goals. The [0.36 evaluation guide](PILOT.md) tracks shipped tools, previews and outstanding gates for the next phases.
 
 See the [milestone log](MILESTONES.md) for upstream sources, licences, decisions and checks. The 0.27 safeguards and 0.28 contract review feed the existing evidence and portable workflows. Versions 0.29–0.31 introduce optional [synthetic drills](deployment/HARDENING.md#synthetic-tripwire-drills). The 0.32 design pass preserves existing controls. The [0.33 Astryx experiment](experiments/astryx/README.md) is isolated from all application builds. The documentation criteria remain at 0.25.0. No new AUASB compliance claim follows from these changes.
 

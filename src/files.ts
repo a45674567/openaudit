@@ -136,6 +136,7 @@ export function listing(
   return events;
 }
 export { snapshot, restore } from "./archive";
+import { checkRecord } from "./verification";
 export async function workbook(events: Event[], exercise = false) {
   const { docs, rows, state } = current(events),
     book = new Excel.Workbook(),
@@ -2791,6 +2792,44 @@ export async function workbook(events: Event[], exercise = false) {
           String(entry.direction),
           String(entry.opening),
           String(entry.closing),
+        ]);
+      }
+    }
+  }
+  const checks = events.filter((e) => e.extensions && checkRecord(e));
+  if (checks.length) {
+    const log = tab("Statement checks", [
+      "Workpaper revision",
+      "Source PDF",
+      "SHA-256",
+      "Tolerance (cents)",
+      "Rows",
+      "Finding",
+      "Check",
+      "Observed",
+      "Expected",
+      "Response",
+      "No longer detected",
+    ]);
+    for (const e of checks) {
+      const r = checkRecord(e)!;
+      for (const f of r.findings.length ? r.findings : [undefined]) {
+        const page = f?.page ?? 1;
+        log.addRow([
+          e.id,
+          {
+            text: "Page " + page,
+            hyperlink: "evidence/" + r.doc + ".pdf#page=" + page,
+          },
+          r.hash,
+          r.tolerance,
+          r.count,
+          f?.label ?? "No findings",
+          f?.issue,
+          f?.observed,
+          f?.expected,
+          f?.resolution,
+          r.cleared.length,
         ]);
       }
     }

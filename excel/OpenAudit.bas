@@ -107,3 +107,25 @@ Invalid:
 Missing:
     MsgBox "Cannot validate this Updates sheet. Re-export the workbook.", vbExclamation, "OpenAudit"
 End Sub
+
+' Read only from the caller workbook. Refresh the data in OpenAudit first.
+Public Function OpenAuditBalance(ByVal Revision As String, ByVal Account As String, Optional ByVal Prior As Boolean = False) As Variant
+    On Error GoTo Missing
+    Application.Volatile
+    Dim ws As Worksheet, r As Long, last As Long, col As Integer, found As Boolean
+    Set ws = Application.Caller.Worksheet.Parent.Worksheets("Linked balances")
+    If ws.Range("B1").Value2 <> "Lead revision" Or ws.Range("H1").Value2 <> "Adjusted" Then GoTo Missing
+    If Len(Revision) <> 36 Or Len(Account) = 0 Then GoTo Missing
+    col = IIf(Prior, 9, 8)
+    last = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row
+    For r = 2 To last
+        If CStr(ws.Cells(r, 2).Value2) = Revision And CStr(ws.Cells(r, 4).Value2) = Account Then
+            If found Or ws.Cells(r, col).HasFormula Or Len(ws.Cells(r, col).Value2) = 0 Then GoTo Missing
+            OpenAuditBalance = CStr(ws.Cells(r, col).Value2)
+            found = True
+        End If
+    Next
+    If found Then Exit Function
+Missing:
+    OpenAuditBalance = CVErr(xlErrNA)
+End Function

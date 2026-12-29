@@ -7,6 +7,7 @@ export type Grant = {
   eng: string;
   origin: string;
   expires: number;
+  device?: string;
   name: string;
   role: string;
 };

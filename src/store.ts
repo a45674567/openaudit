@@ -456,7 +456,7 @@ async function syncOne(eng: string, c: Connection, command?: Event) {
       contracts: true,
     })) as {
       frozen?: boolean;
-      grant: { name: string; seconds: number; role: string };
+      grant: { name: string; seconds: number; role: string; device?: string };
       blobs: Record<string, number>;
       actors?: Record<string, string>;
       events: Event[];
@@ -595,6 +595,7 @@ async function syncOne(eng: string, c: Connection, command?: Event) {
           eng,
           origin: url.origin,
           role: res.grant.role,
+          device: res.grant.device,
           name: res.grant.name,
           expires: Date.now() + 1000 * res.grant.seconds,
         });

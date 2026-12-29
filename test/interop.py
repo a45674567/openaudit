@@ -73,4 +73,27 @@ with TemporaryDirectory() as directory:
     assert not repair.exists()
     assert recover(broken,preview,sha256(original).hexdigest(),repair)==list(blobs)
     assert repair.read_bytes()==original and broken.read_bytes()!=original
+    # Exercise each supported envelope with real revisions, an extension and binary evidence.
+    first=dict(events[0],id=str(uuid4()),target=str(uuid4()),extensions={"org.openaudit.binder":"Permanent"},
+               payload=dict(kind="paper",title="Inventory",owner="",risk="",assertion="",procedure="Inspect",standard="",assessment="Moderate",result="",conclusion="",evidence=[],adjustment=0,corrected=False,ready=False))
+    events.extend([first,dict(first,id=str(uuid4()),parents=[first['id']],payload=dict(first['payload'],result="Retest"))])
+    source=Path(directory)/"matrix.audit"
+    write(source,events,blobs)
+    with ZipFile(source) as z:
+        body={name:z.read(name) for name in z.namelist() if name!='manifest.json'}
+        manifest=json.loads(z.read('manifest.json'))
+    for version in ['0.1','0.2']+['1.'+str(i) for i in range(22)]:
+        files={k:v for k,v in body.items() if version.startswith('1.') or not k.endswith('.json')}
+        with ZipFile(legacy,'w') as z:
+            for name,value in files.items(): z.writestr(name,value)
+            z.writestr('manifest.json',json.dumps(dict(manifest,version=version,files={k:sha256(v).hexdigest() for k,v in files.items()})))
+        assert read(legacy)==(events,blobs)
+        run(['node','--input-type=module','-e',"""
+          import {snapshot,restore} from './src/archive.ts';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const data=await restore(new File([readFileSync(process.argv[1])],"test.audit"));
+          writeFileSync(process.argv[2],await snapshot(data,true))
+        """,str(legacy),str(output)],check=True)
+        assert read(output)==(events,blobs),version
+    print("24 historical envelope migrations verified with independent Python reader")
     print('2.0 preview and exact recovery passed')

@@ -16,6 +16,7 @@ import { uuid } from "./core";
 import { identity } from "./quality";
 import { ZodError } from "zod";
 export const titles: Record<Kind, string> = {
+  Assignment: "Staff assignment",
   System: "Quality system",
   Risk: "Quality risk",
   Confirmation: "Independence confirmation",
@@ -24,6 +25,14 @@ export const titles: Record<Kind, string> = {
   Evaluation: "System evaluation",
 };
 const labels: Record<string, string> = {
+  start: "Start date",
+  end: "End date",
+  budget: "Budget hours",
+  actual: "Hours recorded",
+  rate: "Rate per hour (AUD)",
+  competence: "Skills and supervision",
+  conflictCheck: "Independence, conflicts and rotation checks",
+  decision: "Staffing decision",
   firm: "Firm name",
   accountable: "Ultimate responsibility and accountability",
   operations: "Operational responsibility",
@@ -87,6 +96,8 @@ const labels: Record<string, string> = {
 export function describe(e: Entry) {
   const d = e.data;
   switch (d.kind) {
+    case "Assignment":
+      return d.reference + " · " + d.person + " · " + d.start + " to " + d.end;
     case "System":
       return d.firm;
     case "Risk":
@@ -332,6 +343,25 @@ export function FirmForm({
           {input("cycle", "number", defaults.cycle ?? "3")}
           {notes("selection")}
           {input("firstDue", "date")}
+        </>
+      )}
+      {k === "Assignment" && (
+        <>
+          {input("reference")}
+          {choice(
+            "person",
+            leader?.personnel
+              .split("\n")
+              .map((s) => s.trim())
+              .filter(Boolean) ?? [],
+          )}
+          {input("start", "date")}
+          {input("end", "date")}
+          {input("budget")}
+          {input("actual")}
+          {input("rate")}
+          {notes("competence", "conflictCheck")}
+          {choice("decision", ["Pending", "Proceed", "Decline"])}
         </>
       )}
       {k === "Risk" && (

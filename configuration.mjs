@@ -51,7 +51,9 @@ export function configuration(env) {
     throw Error("Configure HTTPS issuer, JWKS URL and audience together");
   const passkeyAcr = env.AUDIT_PASSKEY_ACR || undefined;
   if (passkeyAcr && (!jwks || !/^[!-~]{1,200}$/.test(passkeyAcr)))
-    throw Error("Passkey assurance requires an exact ACR value and OIDC configuration");
+    throw Error(
+      "Passkey assurance requires an exact ACR value and OIDC configuration",
+    );
   const offlineHours = Number(env.AUDIT_OFFLINE_HOURS || (hardened ? 24 : 168));
   const limit = hardened ? 24 : 8760;
   if (
@@ -92,7 +94,32 @@ export function configuration(env) {
       !["manager", "preparer", "reviewer", "client"].includes(u.role)
     )
       throw Error("Incomplete account or invalid name");
-    const credential = jwks ? u.sub : u.token;
+    if (u.devices !== undefined) {
+      if (
+        jwks ||
+        u.token !== undefined ||
+        u.sub !== undefined ||
+        !Array.isArray(u.devices) ||
+        u.devices.length === 0 ||
+        u.devices.length > 100
+      )
+        throw Error("Use device credentials instead of a shared token.");
+      const labels = new Set();
+      for (const d of u.devices) {
+        if (
+          !validName(d?.label) ||
+          labels.has(identity(d.label)) ||
+          !/^[A-Za-z0-9._~+\/-]{32,}={0,2}$/.test(d.token) ||
+          typeof d.token !== "string" ||
+          credentials.has(d.token) ||
+          typeof d.revoked !== "boolean"
+        )
+          throw Error("Invalid or duplicate device credential.");
+        credentials.add(d.token);
+        labels.add(identity(d.label));
+      }
+    }
+    const credential = jwks ? u.sub : u.devices ? u.devices[0].token : u.token;
     if (
       typeof credential !== "string" ||
       !credential.trim() ||
@@ -119,7 +146,10 @@ export function configuration(env) {
         !/^[A-Za-z0-9_-]{1,80}$/.test(u.qualityFirm))
     )
       throw Error("Invalid firm quality assignment");
-    if (names.has(identity(u.name)) || credentials.has(credential))
+    if (
+      names.has(identity(u.name)) ||
+      (!u.devices && credentials.has(credential))
+    )
       throw Error("Duplicate account or ambiguous name");
     names.add(identity(u.name));
     credentials.add(credential);

@@ -70,7 +70,9 @@ export type Shell = {
 export type Controls = { state: Shell; send: (action: string) => void };
 export const windows = /Windows NT/.test(navigator.userAgent);
 const mac =
-  "__TAURI_INTERNALS__" in window && /Macintosh/.test(navigator.userAgent);
+  location.hash !== "#companion" &&
+  "__TAURI_INTERNALS__" in window &&
+  /Macintosh/.test(navigator.userAgent);
 
 // Send only visible shell metadata to Swift. The web view keeps the engagement
 // data and authorises every action, even if a native control is out of date.

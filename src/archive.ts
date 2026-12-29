@@ -1,3 +1,4 @@
+import { validateWorkbenchLinks } from "./workbench-links.ts";
 import { validateSettlements } from "./settlement.ts";
 import { storedEntries } from "./archive-envelope.ts";
 import { validateProcedures } from "./procedures.ts";
@@ -201,6 +202,7 @@ export async function restore(file: File) {
   }
   const ledgers = events.filter((e) => e.payload.kind === "ledger").length;
   validateSettlements(events);
+  validateWorkbenchLinks(events);
   const byId = new Map(events.map((e) => [e.id, e]));
   const targets = new Map(events.map((e) => [e.id, e.target])),
     docs = new Set(

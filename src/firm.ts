@@ -141,6 +141,24 @@ const evaluation = z.strictObject({
   communication: text,
   action: text,
 });
+const assignment = z
+  .strictObject({
+    kind: z.literal("Assignment"),
+    reference: name,
+    person: name,
+    start: date,
+    end: date,
+    budget: z.string().regex(/^\d{1,5}(?:\.\d{1,2})?$/),
+    actual: z.string().regex(/^\d{1,5}(?:\.\d{1,2})?$/),
+    rate: z.string().regex(/^\d{1,5}(?:\.\d{1,2})?$/),
+    conflictCheck: text,
+    competence: text,
+    decision: z.enum(["Pending", "Proceed", "Decline"]),
+  })
+  .refine(
+    (d) => d.end >= d.start && Number(d.budget) > 0,
+    "Check dates and budget hours.",
+  );
 const data = z.discriminatedUnion("kind", [
   system,
   risk,
@@ -148,6 +166,7 @@ const data = z.discriminatedUnion("kind", [
   monitoring,
   follow,
   evaluation,
+  assignment,
 ]);
 export const firmEntry = z.strictObject({
   id: z.uuid(),
@@ -255,6 +274,11 @@ function validate(e: Entry, seen: Map<string, Entry>) {
   requireThat(e.system, "Set up the quality system first.");
   const s = get(e.system).data;
   requireThat(s.kind === "System", "Invalid system reference.");
+  if (d.kind === "Assignment")
+    requireThat(
+      people(s.personnel).some((n) => identity(n) === identity(d.person)),
+      "Use an existing staff member.",
+    );
   if (d.kind === "Confirmation" && parents.length < 2)
     requireThat(
       people(s.personnel).some((n) => identity(n) === identity(d.person)),

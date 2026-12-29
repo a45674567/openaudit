@@ -12,6 +12,9 @@ type Request = {
   due: string;
   name?: string;
   status: string;
+  submission?: string;
+  reminders?: { by: string; at: string }[];
+  rejections?: { reason: string; by: string; at: string; name: string }[];
 };
 type Identity = {
   hardened?: boolean;
@@ -209,6 +212,11 @@ export function Requests({
                   .toISOString()
                   .slice(0, 10) && <strong> · Overdue</strong>}
           </p>
+          {r.rejections?.map((v, i) => (
+            <p key={i}>
+              Returned · {v.name} · {v.by} · {v.at.slice(0, 10)} · {v.reason}
+            </p>
+          ))}
           {!client && r.status === "Requested" && (
             <details>
               <summary>Prepare reminder</summary>
@@ -227,24 +235,62 @@ export function Requests({
                   }
                 />
               </label>
+              {r.reminders?.map((v) => (
+                <p key={v.at}>
+                  Logged by {v.by} · {v.at}
+                </p>
+              ))}
+              {!isFrozen(events) && c.role !== "reviewer" && (
+                <button
+                  disabled={
+                    pending ||
+                    r.reminders?.some(
+                      (v) =>
+                        v.at.slice(0, 10) ===
+                        new Date().toISOString().slice(0, 10),
+                    )
+                  }
+                  onClick={() =>
+                    run(async () => {
+                      await send("remind", { id: r.id });
+                    })
+                  }
+                >
+                  Log manual reminder
+                </button>
+              )}
             </details>
           )}
           {client && r.status === "Requested" && (
             <label>
-              Upload one PDF, up to 20 MB
+              Upload 1–10 PDFs, up to 20 MB combined
               <input
                 disabled={pending}
                 type="file"
                 accept=".pdf"
+                multiple
                 onChange={(f) => {
-                  const file = f.target.files?.[0];
-                  if (!file) return;
+                  const files = Array.from(f.target.files || []);
+                  f.target.value = "";
+                  if (!files.length) return;
                   run(async () => {
-                    if (file.size > 20000000) throw Error("PDF exceeds 20 MB");
+                    if (
+                      files.length > 10 ||
+                      files.reduce((n, f) => n + f.size, 0) > 20000000
+                    )
+                      throw Error(
+                        "Limit submissions to 10 PDFs and 20 MB combined.",
+                      );
                     await send("submit", {
                       id: r.id,
-                      name: file.name,
-                      data: encode(new Uint8Array(await file.arrayBuffer())),
+                      files: await Promise.all(
+                        files.map(async (file) => ({
+                          name: file.name,
+                          data: encode(
+                            new Uint8Array(await file.arrayBuffer()),
+                          ),
+                        })),
+                      ),
                     });
                   });
                 }}
@@ -255,39 +301,76 @@ export function Requests({
             !isFrozen(events) &&
             c.role !== "reviewer" &&
             r.status === "Submitted" && (
-              <button
-                disabled={pending}
-                onClick={() =>
-                  run(async () => {
-                    const payload = await send<{ name: string; data: string }>(
-                      "download",
-                      { id: r.id },
-                    );
-                    const { value, info } = await inspectPdf(
-                      new File([bytes(payload.data)], payload.name),
-                    );
-                    if (
-                      !events.some(
-                        (e) =>
-                          e.payload.kind === "doc" &&
-                          e.payload.value.hash === value.hash,
-                      )
-                    )
-                      await save([
-                        {
-                          ...event(eng, {
+              <>
+                <button
+                  disabled={pending}
+                  onClick={() =>
+                    run(async () => {
+                      type Upload = { name: string; data: string };
+                      const response = await send<
+                        { files?: Upload[]; submission?: string } & Upload
+                      >("download", { id: r.id });
+                      if (response.submission !== r.submission)
+                        throw Error("Submission changed. Refresh first.");
+                      const batch: Event[] = [];
+                      for (const file of response.files ?? [response]) {
+                        const { value, info } = await inspectPdf(
+                          new File([bytes(file.data)], file.name),
+                        );
+                        if (
+                          !events.some(
+                            (e) =>
+                              e.payload.kind === "doc" &&
+                              e.payload.value.hash === value.hash,
+                          )
+                        ) {
+                          const v = event(eng, {
                             kind: "doc",
                             value: { ...value, request: r.id },
-                          }),
-                          extensions: { [extractionKey]: info },
-                        },
-                      ]);
-                    await send("accept", { id: r.id });
-                  })
-                }
-              >
-                Import into evidence
-              </button>
+                          });
+                          v.extensions = { [extractionKey]: info };
+                          batch.push(v);
+                        }
+                      }
+                      if (batch.length) await save(batch, events);
+                      await send("accept", {
+                        id: r.id,
+                        submission: r.submission,
+                      });
+                    })
+                  }
+                >
+                  Import into evidence
+                </button>
+                <details>
+                  <summary>Return submission</summary>
+                  <form
+                    onSubmit={(f) => {
+                      f.preventDefault();
+                      const reason = new FormData(f.currentTarget).get(
+                        "reason",
+                      );
+                      run(async () => {
+                        await send("reject", {
+                          reason,
+                          id: r.id,
+                          submission: r.submission,
+                        });
+                      });
+                    }}
+                  >
+                    <label>
+                      Reason for resubmission
+                      <textarea name="reason" required maxLength={500} />
+                    </label>
+                    <p>
+                      The portal keeps the file names and rejection history.
+                      Returning removes these uploads from the portal.
+                    </p>
+                    <button disabled={pending}>Request replacement</button>
+                  </form>
+                </details>
+              </>
             )}
         </div>
       ))}

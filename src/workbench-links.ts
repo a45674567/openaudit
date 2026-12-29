@@ -1,0 +1,71 @@
+import type { Event } from "./core.ts";
+import { comparative, openingKey, sourceKey, trialSource } from "./accounts.ts";
+import { basisSchema, sourcesKey, checksKey, record } from "./verification.ts";
+
+export function hasWorkbenchLinks(e: Event) {
+  return [openingKey, sourceKey, sourcesKey, checksKey].some(
+    (key) => e.extensions?.[key] !== undefined,
+  );
+}
+
+// Validate original revisions, including superseded work. Currentness is
+// a separate readiness check so a legitimate historic file still opens.
+export function validateWorkbenchLinks(history: Event[], batch = history) {
+  if (!batch.some(hasWorkbenchLinks)) return;
+  const byId = new Map(history.map((e) => [e.id, e]));
+  const documents = new Map(
+    history.filter((e) => e.payload.kind === "doc").map((e) => [e.target, e]),
+  );
+  for (const e of batch) {
+    const { extensions: info, payload: p } = e;
+    if (!info) continue;
+    if (info[openingKey] !== undefined) {
+      const rows = comparative.parse(info[openingKey]);
+      if (
+        p.kind !== "eng" ||
+        new Set(rows.map((r) => r.account)).size !== rows.length
+      )
+        throw Error("Invalid carried balances.");
+    }
+    if (info[sourceKey] !== undefined) {
+      const source = trialSource(e);
+      if (
+        p.kind !== "balance" ||
+        !source ||
+        source.prior.length !== p.trial.length ||
+        source.prior.some((r, i) => r.account !== p.trial[i].account) ||
+        (source.rejected.length && !p.investigation.trim())
+      )
+        throw Error("Check trial balance import and investigation.");
+    }
+    if (info[sourcesKey] !== undefined) {
+      const ids = basisSchema.parse(info[sourcesKey]);
+      const [balance, lead, register] = ids.map((id) => byId.get(id));
+      if (
+        p.kind !== "paper" ||
+        balance?.payload.kind !== "balance" ||
+        lead?.payload.kind !== "lead" ||
+        lead.payload.balance !== balance.id ||
+        lead.eng !== e.eng ||
+        balance.eng !== e.eng ||
+        (ids.length === 3 &&
+          (register?.payload.kind !== "register" || register.eng !== e.eng))
+      )
+        throw Error("Invalid workpaper financial source.");
+    }
+    if (info[checksKey] !== undefined) {
+      const checks = record.parse(info[checksKey]);
+      const doc = documents.get(checks.doc);
+      const pdf = doc?.payload.kind === "doc" && doc.payload.value;
+      if (
+        p.kind !== "paper" ||
+        !pdf ||
+        doc?.eng !== e.eng ||
+        pdf.hash !== checks.hash ||
+        !pdf.annualPages ||
+        checks.findings.some((f) => f.page > pdf.annualPages!)
+      )
+        throw Error("Check statement document, hash and page links.");
+    }
+  }
+}

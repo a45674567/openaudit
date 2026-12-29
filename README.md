@@ -1,8 +1,12 @@
-# OpenAudit 0.40.0 · Evidence Workbench
+# OpenAudit 0.41.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.41 · Financial workflows in development
+
+[Run the synthetic inventory case and check the roadmap](PRACTICE.md). Trace a sampled PDF through a correction, comparative lead, statement note and Excel. Try statement retesting, the binder, tailored programmes, client resubmissions, cycle checks and isolated training. Keep all replicas on the same build. Later roadmap features are prototypes.
 
 ## 0.40 · Financial analytics
 
