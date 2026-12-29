@@ -1789,3 +1789,15 @@ button.primary:focus-visible {
 .credential {padding: 12px 0; border-top: 1px solid var(--line); margin-top: 10px;}
 .credential > strong {display: block; margin-bottom: 8px;}
 .credential > form {display: grid; gap: 8px;}
+
+.request-card {
+  overflow-wrap: anywhere;
+}
+.request-card blockquote {
+  margin-inline: 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 3px solid currentColor;
+}
+.request-card blockquote p {
+  white-space: pre-wrap;
+}

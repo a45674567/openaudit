@@ -46,7 +46,9 @@ import { createReadStream, statSync } from "node:fs";
 import { openDatabase } from "./database.mjs";
 import { resolve, extname } from "node:path";
 import { createHash } from "node:crypto";
-import { eventSchema, versioned } from "./src/core.ts";
+import { receiptKey, checkReceipt } from "./src/intake.ts";
+import { details as extraction, extractionKey } from "./src/extraction.ts";
+import { event, eventSchema, versioned } from "./src/core.ts";
 if (process.argv.includes("--help")) {
   console.log(
     "Usage: node server.mjs [--help] [--version] [--check-config] [--require-existing]\nServe OpenAudit. Configure HOST, PORT, AUDIT_DB, AUDIT_USERS and AUDIT_ORIGINS in the environment.",
@@ -54,7 +56,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.44.0");
+  console.log("OpenAudit 0.45.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./access.mjs";
@@ -107,7 +109,7 @@ db.exec(
 );
 const protection = await storage(db),
   { encrypt, decrypt } = protection,
-  portal = clientService(db, protection);
+  portal = clientService(db, protection, { users: settings.users, intake });
 const existingRow = db.prepare(
   "SELECT actor,event FROM changes WHERE id=? AND eng=?",
 );
@@ -220,6 +222,7 @@ createServer(async (req, res) => {
         device: user.device,
         ...(user.deviceAdmin === true ? { deviceAdmin: true } : {}),
         reservations: true,
+        atomicIntake: true,
         engagements: user.engagements,
         contracts: true,
         hardened,
@@ -468,6 +471,91 @@ async function historyFor(eng) {
   }
   return history;
 }
+// Called under the same engagement lock and transaction as the request update.
+// Only extraction fields come from the workstation. The original upload supplies
+// the bytes and the server supplies the actor, time, origin and file manifest.
+async function intake(eng, receipt, files, documents) {
+  const history = await historyFor(eng);
+  if (
+    history.some(
+      (e) =>
+        e.payload.kind === "doc" &&
+        receipt.files.some((f) => f.hash === e.payload.value.hash),
+    )
+  )
+    return true;
+  const batch = documents.map(({ value, info }, i) => {
+    const {
+      supplier,
+      invoice,
+      date,
+      cents,
+      currency,
+      abn,
+      gst,
+      hash,
+      name,
+      engine,
+      region,
+    } = value;
+    if (hash !== receipt.files[i].hash || name !== files[i].name)
+      throw Error("Upload changed");
+    const e = event(
+      eng,
+      {
+        kind: "doc",
+        value: {
+          supplier,
+          invoice,
+          date,
+          cents,
+          currency,
+          abn,
+          gst,
+          hash,
+          name,
+          engine,
+          region,
+          data: files[i].data,
+          request: receipt.request,
+        },
+      },
+      undefined,
+      [],
+      receipt.receivedBy,
+    );
+    e.extensions = { [receiptKey]: receipt, [extractionKey]: info };
+    checkReceipt(e);
+    const parsed = extraction(e);
+    if (!parsed) throw Error("Invalid extraction");
+    e.extensions[extractionKey] = parsed;
+    return eventSchema.parse(e);
+  });
+  for (const e of batch)
+    await put.run(
+      eng,
+      e.id,
+      e.by,
+      encrypt(JSON.stringify(e), eng + e.id + e.by),
+    );
+  return false;
+}
+// Client PostgreSQL sessions deliberately cannot see the filing event.
+async function lockRequests(eng) {
+  const open = await db
+    .prepare(
+      "SELECT id,recipient,detail FROM requests WHERE eng=? ORDER BY rowid DESC",
+    )
+    .all(eng);
+  for (const { id, detail } of open) {
+    const context = eng + id,
+      value = JSON.parse(decrypt(detail, context));
+    if (value.status !== "Received" && !value.locked)
+      await db
+        .prepare("UPDATE requests SET detail=? WHERE id=?")
+        .run(encrypt(JSON.stringify({ ...value, locked: true }), context), id);
+  }
+}
 async function validateFilingCommand(e) {
   const history = await historyFor(e.eng);
   await verifyFiling([...history, e]);
@@ -490,7 +578,15 @@ async function dispatch(url, user, body) {
       get,
       await get(filingId(body.eng), body.eng),
     );
-  if (url === "/api/requests") return portal(user, body, reply);
+  if (url === "/api/requests") {
+    if (
+      !["list", "download"].includes(body.action) &&
+      user.role !== "client" &&
+      (await get(filingId(body.eng), body.eng))
+    )
+      return reply(409, { frozen: true });
+    return portal(user, body, reply);
+  }
   // Check before staging any file or inserting events. An old snapshot may
   // have advanced again and reused the same sequence for a different event.
   let last = null;
@@ -546,7 +642,11 @@ async function dispatch(url, user, body) {
     )
       return reply(400, { resolutionRequired: true });
     // A firm-managed origin may only be created by the rollover transaction.
-    if (e.extensions?.[authorityKey] !== undefined) return reply(403);
+    if (
+      e.extensions?.[authorityKey] !== undefined ||
+      e.extensions?.[receiptKey] !== undefined
+    )
+      return reply(403);
     if (p.kind === "eng") {
       const first = await firstChange.get(eng);
       if (
@@ -713,6 +813,8 @@ async function dispatch(url, user, body) {
         return reply(400);
       }
     }
+    if (events.some((e) => e.payload.kind === "filing"))
+      await lockRequests(eng);
     for (const row of pending) await put.run(...row);
     if (drafts.length) await merge(eng, drafts);
   }

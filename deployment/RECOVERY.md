@@ -77,3 +77,7 @@ This exercises PostgreSQL storage recovery using synthetic placeholder payloads.
 ## Device withdrawals after restore
 
 The 0.44 SQLite backup check validates the stored device withdrawal records. Include the settings table in PostgreSQL backups. A database snapshot can establish only the withdrawals present at its capture time. Before allowing clients to reconnect, compare the restored device list against the current account configuration and independent incident register. Disable every withdrawn credential in configuration, including those revoked after the restore point. Restart and test denial with a synthetic revoked credential and continued access with an unaffected one. Record the outcome. In-memory edit reservations expire on restart. Review competing revisions before resuming work.
+
+## Client portal recovery
+
+With 0.45 the SQLite backup check also recomputes request PDF hashes, checks manifest order and verifies required acknowledgements against the recipient. After a restore, review account assignments before reopening access. In isolation, compare request statuses, message and return history, timestamps and PDF hashes with a separately retained synthetic receipt. Check each newly accepted document against the same submission ID in the portable archive. Verify a second client sees no request, an acknowledged replacement works and a logged reminder cannot be repeated that UTC day. Repeat these checks against a restored PostgreSQL dump. A portable engagement alone cannot restore the client portal, its discussions or pending uploads.

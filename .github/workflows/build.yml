@@ -151,6 +151,7 @@ jobs:
           # The separate client portal server must serve the same compiled app.
           docker compose cp workbench:/app/dist ./dist
           python test/portal.py
+          python test/intake.py
           python test/transfers.py
           python test/hardened.py
           python test/recovery.py

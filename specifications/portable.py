@@ -244,7 +244,37 @@ def has_representations(events):
                for p in (e['payload'] for e in events))
 
 
+def check_receipts(events):
+    """Check the membership of an accepted response independently of ZIP integrity."""
+    groups = {}
+    key = "org.openaudit.request-receipt"
+    for event in events:
+        if key not in event.get("extensions", {}):
+            continue
+        receipt = event["extensions"][key]
+        payload = event["payload"]
+        if (payload["kind"] != "doc" or payload["value"].get("request") != receipt["request"]
+                or receipt["receivedBy"] != event["by"]):
+            raise ValueError("Client receipt origin mismatch")
+        if "acknowledgement" in receipt and receipt["acknowledgement"] != {
+            "by": receipt["recipient"],
+            "declaration": "I confirm these synthetic files are my response to this request."
+        }:
+            raise ValueError("Client acknowledgement mismatch")
+        original, actual = groups.setdefault(receipt["submission"], (receipt, {}))
+        doc = payload["value"]
+        if original != receipt or doc["hash"] in actual:
+            raise ValueError("Conflicting client receipts")
+        actual[doc["hash"]] = doc["name"]
+    for receipt, actual in groups.values():
+        files = receipt["files"]
+        if (not 1 <= len(files) <= 10 or len(files) != len(actual)
+                or actual != {f["hash"]: f["name"] for f in files}):
+            raise ValueError("Client attachments do not match the receipt")
+
+
 def check(engagement, events, blobs):
+    check_receipts(events)
     if not events or len({e['id'] for e in events}) != len(events):
         raise ValueError('Empty or duplicate events')
     required = {}

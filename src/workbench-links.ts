@@ -1,3 +1,4 @@
+import { receiptKey, checkReceiptGroups } from "./intake.ts";
 import { z } from "zod";
 import { details, inspectSchedule, specialistKey } from "./specialist-tests.ts";
 import { disclosure, disclosureKey } from "./disclosures.ts";
@@ -19,6 +20,7 @@ const resolution = z.strictObject({
 });
 export function hasWorkbenchLinks(e: Event) {
   return [
+    receiptKey,
     resolutionKey,
     openingKey,
     sourceKey,
@@ -33,6 +35,8 @@ export function hasWorkbenchLinks(e: Event) {
 // a separate readiness check so a legitimate historic file still opens.
 export function validateWorkbenchLinks(history: Event[], batch = history) {
   if (!batch.some(hasWorkbenchLinks)) return;
+  if (batch.some((e) => e.extensions?.[receiptKey] !== undefined))
+    checkReceiptGroups(history);
   const byId = new Map(history.map((e) => [e.id, e]));
   const documents = new Map(
     history.filter((e) => e.payload.kind === "doc").map((e) => [e.target, e]),
@@ -40,6 +44,7 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
   for (const e of batch) {
     const { extensions: info, payload: p } = e;
     if (!info) continue;
+
     if (info[resolutionKey] !== undefined) {
       const detail = resolution.parse(info[resolutionKey]);
       if (

@@ -24,7 +24,7 @@ try {
     console.log(
       "Usage: node analytics/cycle.mjs -j JOB.json -i LISTING.csv -o NEW.json [--due]\n--job, --input, --output select local files. --due waits until the saved UTC date. No files are replaced.",
     );
-  else if (values.version) console.log("openaudit-cycle 0.44.0");
+  else if (values.version) console.log("openaudit-cycle 0.45.0");
   else {
     const job = jobSchema.parse(
       JSON.parse(read(values.job, 32000).toString("utf8")),

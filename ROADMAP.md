@@ -1,8 +1,10 @@
 # OpenAudit pilot roadmap
 
-Version 0.44 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.45 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
+
+[0.45 client portal](WORKFLOWS.md#045--client-portal) exercises assigned accounts, reusable request lists, shared discussion, manual reminders, returns, fresh acknowledgements and atomic intake. Run test/intake.test.ts, test/portal.py and test/intake.py. The next format milestone compares independent readers and migration outcomes across historical fixtures. External delivery, legally validated signatures and independent security acceptance remain open.
 
 [0.44 collaboration](WORKFLOWS.md#044--devices-and-collaboration) adds live withdrawal of named staff credentials, local access locks, advisory workpaper reservations and recorded reconciliations. Test with test/devices.py, test/transfers.py and test/replicas.py. Hardware binding, remote wipe, multi-server reservation coordination and independent firm-scale validation remain outside the pilot.
 

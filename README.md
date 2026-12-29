@@ -1,8 +1,12 @@
-# OpenAudit 0.44.0 · Evidence Workbench
+# OpenAudit 0.45.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.45 · Client portal
+
+[Run the inventory request exercise](WORKFLOWS.md#045--client-portal). Reuse title lists, discuss requests with the assigned client and require a typed acknowledgement for each submission. Inspect file hashes before accepting the entire set into evidence. Upgrade the server and all replicas together. [Review security and recovery boundaries](deployment/HARDENING.md#client-requests).
 
 ## 0.44 · Devices and collaboration
 
@@ -485,7 +489,7 @@ Update the server before connecting updated clients. Once connected, the server 
 
 ## Client requests and access controls
 
-With sync connected, preparers and managers can create a PDF request using the exact name of a configured client account. Configure a separate account with role `client` and only the relevant engagement IDs. The client uses `https://your-server/#client` and their own token. Share credentials through a secure channel. Client accounts may read their own requests and submit a single PDF for each. Use Refresh on the staff side and import the document. The Received marker indicates local intake, not reviewer acceptance or completed sync. Treat uploads as untrusted input and run in isolation.
+With sync connected, preparers and managers can create a PDF request using the exact name of a configured client account. Configure a separate account with role `client` and only the relevant engagement IDs. The client uses `https://your-server/#client` and their own token. Share credentials through a secure channel. Client accounts can discuss their own open requests and upload 1–10 PDFs per response, up to 20 MB combined. Use Refresh on the staff side and inspect the files. For new imports, Received means that the firm server stored the PDFs and receipt in evidence. Sync to load them locally. Evidence evaluation and independent review remain separate. Treat uploads as untrusted input and run in isolation.
 
 For identity provider access tokens set AUDIT_ISSUER and AUDIT_JWKS to HTTPS URLs and AUDIT_AUDIENCE to the API audience. Supply the subject in each account's `sub` field instead of a token. This mode verifies bearer JWT signatures, issuer, audience and expiry with JOSE. Use your existing identity provider to obtain access tokens. The app has no browser login redirect or automatic token refresh. The server records the authenticated uploader separately from the author. Hardened mode requires them to match for submitted events.
 

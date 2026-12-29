@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { pipeline } from "node:stream/promises";
 import { parseArgs } from "node:util";
+import { readSubmission } from "./portal.mjs";
 import { protection } from "./protection.mjs";
 
 const usage = `Usage: node backup.mjs COMMAND INPUT [-o FILE | --output FILE]
@@ -102,7 +103,12 @@ function inspect(path) {
         (detail.status === "Requested") === (r.body === null),
         "Incomplete request",
       );
-      if (r.body !== null) decrypt(r.body, r.eng + r.id + "pdf");
+      if (r.body !== null)
+        readSubmission(
+          detail,
+          decrypt(r.body, r.eng + r.id + "pdf"),
+          r.recipient,
+        );
     });
     scan("transfer_parts", (r) => decrypt(r.payload, r.bucket + ":" + r.part));
     scan("firm_records", (r) => {
@@ -261,7 +267,7 @@ try {
   });
   const [command, input] = positionals;
   if (values.help) console.log(usage);
-  else if (values.version) console.log("openaudit-backup 0.44.0");
+  else if (values.version) console.log("openaudit-backup 0.45.0");
   else if (
     positionals.length !== 2 ||
     !["create", "verify", "restore", "pack-postgres"].includes(command) ||

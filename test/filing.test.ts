@@ -207,6 +207,7 @@ test(
       ["Supervisor", "reviewer"],
       ["Pat", "manager"],
       ["Quinn", "reviewer"],
+      ["Portal", "client"],
     ].map(([name, role]) => ({
       name,
       role,
@@ -224,6 +225,20 @@ test(
     });
     try {
       const port = await readyPort(proc);
+      const request = (i: number, data: object) =>
+        fetch("http://127.0.0.1:" + port + "/api/requests", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + users[i].token },
+          body: JSON.stringify({ eng, ...data }),
+        });
+      const create = {
+        action: "request",
+        recipient: "Portal",
+        title: "Count sheet",
+        due: "2027-01-01",
+      };
+      const { id } = await (await request(0, create)).json();
+      assert.ok(id);
       const send = (i: number, ...events: Event[]) =>
         fetch("http://127.0.0.1:" + port + "/api/sync", {
           method: "POST",
@@ -252,6 +267,16 @@ test(
       assert.equal((await send(2, start, edit)).status, 400);
       assert.equal((await send(2, start)).status, 200);
       assert.equal((await send(2, start)).status, 200);
+      assert.equal((await request(0, create)).status, 409);
+      assert.equal(
+        (await request(4, { action: "message", id, text: "After filing" }))
+          .status,
+        409,
+      );
+      assert.equal(
+        (await (await request(4, { action: "list" })).json())[0].locked,
+        true,
+      );
       assert.equal((await send(0, edit)).status, 409);
       assert.equal((await send(2, edit)).status, 409);
       const other = await makeFiling(open, "Pat", "2026-09-15", assembly);

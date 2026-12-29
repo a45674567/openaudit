@@ -300,3 +300,7 @@ Node replay checks settlement semantics. Use the full validator and completion c
 ## 2.0 migration check
 
 Run `python3 specifications/migrate.py old.audit --output new.audit` with Node 24 and project dependencies. The destination must be new. Both readers check the original and the new copy. The Python reader compares events, revision IDs, extensions and attachment bytes. Keep the original. Python checks the envelope independently of the application. The application also checks workpaper financial revision links, trial import details and statement document, hash and page references. The `org.openaudit` extensions for trial, opening, binder, financial-source, design, tailoring, cycle and statement-checks travel with their events. Preserve unknown extensions.
+
+## Client evidence receipts · 0.45
+
+For new portal intake, each document has a `payload.value.request` UUID and an identical `org.openaudit.request-receipt` extension across the response. The extension includes the request and submission UUIDs, title, recipient, submission and acceptance timestamps, accepting staff account, optional typed acknowledgement and ordered list of PDF names and SHA-256 hashes. See [the schema](../src/intake.ts). The Node and Python readers compare the manifest against the entire group of document events. The matching bytes must still pass ordinary archive fingerprint checks. Older documents can carry a request ID alone. This extension does not authenticate an author or transport portal messages, rejected PDFs, reminder logs or tokens.
