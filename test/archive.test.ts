@@ -118,3 +118,43 @@ test("portable import enforces stored ZIP entries before parsing content", async
   await assert.rejects(load(sameName), /stored ZIP/);
   assert.deepEqual(await load(original), [source]);
 });
+
+test("legacy manifests preserve original identity and extensions on re-export", async () => {
+  const eng = uuid();
+  const record = {
+    ...event(
+      eng,
+      { kind: "eng", name: "Synthetic", period: "FY26" },
+      eng,
+      [],
+      "Casey",
+    ),
+    extensions: { "org.example.test": { sequence: 12 } },
+  };
+  const raw = await snapshot([record]);
+  for (const version of [
+    "0.1",
+    "0.2",
+    ...Array.from({ length: 21 }, (_, i) => "1." + i),
+  ]) {
+    const zip = await JSZip.loadAsync(raw);
+    const m = JSON.parse(await zip.file("manifest.json")!.async("string"));
+    m.version = version;
+    if (version.startsWith("0."))
+      for (const path of Object.keys(m.files))
+        if (path.endsWith(".json")) {
+          delete m.files[path];
+          zip.remove(path);
+        }
+    zip.file("manifest.json", JSON.stringify(m));
+    const read = await restore(
+      new File([await zip.generateAsync({ type: "uint8array" })], "old.audit"),
+    );
+    assert.deepEqual(read, [record]);
+    const out = await JSZip.loadAsync(await snapshot(read));
+    assert.equal(
+      JSON.parse(await out.file("manifest.json")!.async("string")).version,
+      "1.0",
+    );
+  }
+});

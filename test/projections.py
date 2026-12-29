@@ -7,7 +7,7 @@ cases = subprocess.check_output(["node", "--input-type=module", "-e", """
 import {draw,project} from './src/sampling.ts';
 const cases=[];
 for(const method of ['Random','Systematic','Stratified','Monetary unit']){
-  for(let k=1;k<=32;k++){
+  for(let k=1;k<=39;k++){
     const rows=Array.from({length:40},(_,i)=>({
       id:String(i),currency:'AUD',
       cents: (method!=='Monetary unit' && i%5===0?-1:1) *
@@ -46,7 +46,7 @@ for case in json.loads(cases):
                 -sum(x for x in projected if x<0),sum(diffs.values()),sum(map(abs,diffs.values()))]
     assert case['actual']==list(map(nearest,expected)),case
     assert case['limit']==(gross>=575),case
-print('128 projections agree with Python Fraction across all four sample designs.')
+print('156 projections agree with Python Fraction across all four sample designs.')
 
 # Evaluate each year independently of the backwards recurrence in the app.
 dcf = subprocess.check_output(["node","--input-type=module","-e","""

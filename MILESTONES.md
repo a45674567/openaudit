@@ -1,0 +1,20 @@
+# Synthetic pilot engineering log
+
+All reference READMEs and repository licence files were reviewed at the pinned revisions below. Follow the licence link before reuse. No source, prompts, illustrations or training data were incorporated from the reference repositories. The separate Astryx evaluation uses published packages. Any future copying requires a new review of the actual material and preservation of its required notices.
+
+| Reference and reviewed revision | Terms | Decision |
+| --- | --- | --- |
+| [open-legal-products/mike](https://github.com/open-legal-products/mike/tree/5d22cf22ef069e5bbfd191bf1aac927fd0aa91a4) | [MIT](https://github.com/open-legal-products/mike/blob/5d22cf22ef069e5bbfd191bf1aac927fd0aa91a4/LICENSE) | Workflow only |
+| [thinkst/canarytokens](https://github.com/thinkst/canarytokens/tree/9204804111c0b7455a086956fbf61c99a6538270) | [GPLv3 with project terms](https://github.com/thinkst/canarytokens/blob/9204804111c0b7455a086956fbf61c99a6538270/LICENSE) | Independent implementation only |
+| [thinkst/opencanary](https://github.com/thinkst/opencanary/tree/dedc8e37305d0bc412edbdd9e2bcbd79788a080f) | [BSD-3-Clause](https://github.com/thinkst/opencanary/blob/dedc8e37305d0bc412edbdd9e2bcbd79788a080f/LICENSE) | Isolation pattern only |
+| [Tcotl/AgentCapture](https://github.com/Tcotl/AgentCapture/tree/6af7fa8319b541a6af9b1a20700bd8e225f244b0) | [AGPL-3.0](https://github.com/Tcotl/AgentCapture/blob/6af7fa8319b541a6af9b1a20700bd8e225f244b0/LICENSE) | Concept only, no code |
+| [Nutlope/hallmark](https://github.com/Nutlope/hallmark/tree/04977e15f3dfd6ee4b74c887dac3eb52665d6c92) | [MIT](https://github.com/Nutlope/hallmark/blob/04977e15f3dfd6ee4b74c887dac3eb52665d6c92/LICENSE) | Design audit only, no photo assets |
+| [heydamir/unslop](https://github.com/heydamir/unslop/tree/86c7e48a902b3ebab404a79489efdf16ae068773) | [CC BY 4.0](https://github.com/heydamir/unslop/blob/86c7e48a902b3ebab404a79489efdf16ae068773/LICENSE) | Design principles only, Damir Sokolovsky |
+| [meta/astryx](https://github.com/meta/astryx/tree/87a584727a31fb89f60b886c1b47734ddbc4fafd) | [MIT](https://github.com/meta/astryx/blob/87a584727a31fb89f60b886c1b47734ddbc4fafd/LICENSE) | Experimental package only |
+| [mattpocock/skills](https://github.com/mattpocock/skills/tree/558baad362af1352fb24c7998d758ba15ed8d581) | [MIT](https://github.com/mattpocock/skills/blob/558baad362af1352fb24c7998d758ba15ed8d581/LICENSE) | Process only |
+| [janestreet/agent_skills](https://github.com/janestreet/agent_skills/tree/45a7e47ad18b692e0df94df5619bc38b482f3d51) | [MIT](https://github.com/janestreet/agent_skills/blob/45a7e47ad18b692e0df94df5619bc38b482f3d51/LICENSE.md) | Specification only |
+| [Gradiated/grad](https://github.com/Gradiated/grad/tree/8f20cf189fbbb81f42f59bbbbaba4279c9ac608b) | [MIT](https://github.com/Gradiated/grad/blob/8f20cf189fbbb81f42f59bbbbaba4279c9ac608b/LICENSE) | Specification only |
+
+## 0.27 · Matt Pocock
+
+Reviewed grill-me, to-spec and tdd. [Engineering](ENGINEERING.md) records the review interview and test-first specification process. Migration fixtures now exercise both legacy and every 1.0–1.20 manifest with an extension-bearing record. Full feature histories have separate domain tests. Removed premature 1.20 version selection. Sampling now rejects duplicate population identifiers and tests order independence across all designs, with 156 independent projection comparisons. The two macOS architecture check failures were already fixed at 125096c. No formal AUASB coverage was changed. Independent professional review remains outstanding.

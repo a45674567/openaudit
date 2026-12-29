@@ -291,3 +291,30 @@ test("Replay rejects changed selections, population, unsupported scope, bad evid
     /Invalid sample evaluation review/,
   );
 });
+
+test("draw rejects duplicate population identifiers, invalid weights and sizes", async () => {
+  const [r] = population([1]);
+  await assert.rejects(draw([r, { ...r }], "Random", 2, "demo"), /duplicate/i);
+  for (const n of [0, -1, 1.5, 3])
+    await assert.rejects(draw(population([1, 2]), "Random", n, "demo"));
+  for (const n of [-1, 0])
+    await assert.rejects(draw(population([n, 1]), "Monetary unit", 1, "demo"));
+});
+test("all designs replay a fixed draw across input order at exact boundaries", async () => {
+  const rows = population([1, 99999, 100000, 100001, Number.MAX_SAFE_INTEGER]);
+  for (const method of [
+    "Random",
+    "Systematic",
+    "Stratified",
+    "Monetary unit",
+  ] as const) {
+    const first = await draw(rows, method, 4, "boundary");
+    assert.deepEqual(
+      await draw([...rows].reverse(), method, 4, "boundary"),
+      first,
+    );
+    assert.equal(first.selected.length, 4);
+    if (method !== "Monetary unit")
+      assert.equal(new Set(first.selected).size, 4);
+  }
+});

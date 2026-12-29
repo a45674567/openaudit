@@ -50,13 +50,13 @@ function archiveVersion(events: Event[]) {
   for (const { payload: p } of events) {
     minor = Math.max(minor, introduced[p.kind] ?? 0);
     if (p.kind === "report") {
-      if (p.services || p.procedures) return "1.20";
+      if (p.services || p.procedures) minor = Math.max(minor, 20);
       if (p.otherInformation) minor = Math.max(minor, 19);
       if (p.kam) minor = Math.max(minor, 18);
       if (p.estimates) minor = Math.max(minor, 9);
     }
     if (p.kind === "doc") {
-      if (p.value.servicePages) return "1.20";
+      if (p.value.servicePages) minor = Math.max(minor, 20);
       if (p.value.annualPages) minor = Math.max(minor, 19);
       if (p.value.communicationPages) minor = Math.max(minor, 17);
       if (p.value.claimPages) minor = Math.max(minor, 16);

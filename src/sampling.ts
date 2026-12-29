@@ -11,6 +11,8 @@ export async function draw(
     a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
   );
   const n = ordered.length;
+  if (new Set(ordered.map((r) => r.id)).size !== n)
+    throw Error("Duplicate population identifier.");
   if (!Number.isSafeInteger(size) || size < 1 || size > n)
     throw Error("Choose a size within the population.");
   const encode = (s: string) => new TextEncoder().encode(s);
