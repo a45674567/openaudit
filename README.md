@@ -1,8 +1,12 @@
-# OpenAudit 0.39.0 · Evidence Workbench
+# OpenAudit 0.40.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.40 · Financial analytics
+
+[Walk through a synthetic ledger](ANALYTICS.md). Configure journal tests, compare first digits with Benford expectations and inspect rarely used account pairs. Export the rules for replay or create a draft workpaper. Check payment pairs with similar supplier and invoice references against the original transaction lines.
 
 ## 0.39 · Evidence workbench
 

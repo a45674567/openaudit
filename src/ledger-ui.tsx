@@ -1,4 +1,6 @@
-import { isFrozen } from "./core";
+import { JournalReview } from "./advanced-ui";
+import type { JournalRules } from "./advanced";
+
 import { useState } from "react";
 import type { Result } from "./ledger";
 import { Reconciliation } from "./balance-ui";
@@ -6,10 +8,12 @@ import { current, type Event } from "./core";
 import { download } from "./files";
 import type { Item, Append } from "./audit";
 export function Ledger({
+  disabled,
   actor,
   events,
   append,
 }: {
+  disabled: boolean;
   actor: string;
   events: Event[];
   append: Append;
@@ -22,6 +26,7 @@ export function Ledger({
   const prior = events.flatMap((e) =>
     e.payload.kind === "ledger" ? [{ id: e.id, p: e.payload }] : [],
   );
+  const [revision, setRevision] = useState(0);
   const [selected, select] = useState("");
   const saved = events.find(
     (e) =>
@@ -39,18 +44,24 @@ export function Ledger({
         ? " · Reconciliation reviewed"
         : " · Reconciliation awaiting review";
   }
-  async function run(source: File | Item<"ledger">, id = "") {
+  async function run(
+    source: File | Item<"ledger">,
+    id = "",
+    rules?: JournalRules,
+  ) {
     try {
       B(true);
       E("");
-      R(undefined);
+      if (!rules) R(undefined);
       select(id);
-      const res = await (await import("./ledger")).analyseLedger(source);
+      const res = await (await import("./ledger")).analyseLedger(source, rules);
       if (
         source instanceof File &&
         !prior.some(({ p }) => p.sourceHash === res.payload.sourceHash)
       )
         await append(res.payload);
+      T(rules ? "journal_findings" : "trial_balance");
+      setRevision((n) => n + 1);
       R(res);
     } catch (e) {
       E(String(e));
@@ -75,7 +86,7 @@ export function Ledger({
         <input
           type="file"
           accept=".csv"
-          disabled={isFrozen(events) || busy}
+          disabled={disabled || busy}
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
@@ -110,11 +121,25 @@ export function Ledger({
             Debits {result.payload.debit} · Credits {result.payload.credit}
             <br />
             {result.payload.flagged} flagged rows · {result.payload.imbalances}{" "}
-            unbalanced journals · {result.payload.rejected} rejections
+            unbalanced journals · {result.payload.rejected} rejected
           </p>
+          <JournalReview
+            key={revision}
+            {...{ append, busy, result }}
+            disabled={disabled || !saved}
+            run={(rules) => run(result.payload, saved?.id, rules)}
+            show={(table) => {
+              T(table);
+              document.getElementById("ledgerPreview")?.focus();
+            }}
+          />
           <label>
             Preview up to 100 rows
-            <select value={table} onChange={(e) => T(e.target.value)}>
+            <select
+              id="ledgerPreview"
+              value={table}
+              onChange={(e) => T(e.target.value)}
+            >
               {Object.keys(result.tables).map((k) => (
                 <option key={k} value={k}>
                   {k.replaceAll("_", " ")}

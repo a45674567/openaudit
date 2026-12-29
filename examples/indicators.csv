@@ -1,0 +1,10 @@
+journal,account,posting_date,debit,credit,entered_by,entry_type
+J1,6100,2026-06-28,10000.01,0,Test A,manual
+J1,1000,2026-06-28,0,10000.01,test a,MANUAL
+J2,6100,2026-06-27,0.09,0,Test B,manual
+J2,6100,2026-06-27,0.04,0,Test B,manual
+J2,1000,2026-06-27,0,0.13,Test B,manual
+J3,2200,2026-06-30,10000,0,Test B,system
+J3,1000,2026-06-30,0,10000,Test B,system
+J4,1100,2026-06-30,0,0,,manual
+J5,1200,2026-06-31,987.12,0,,manual

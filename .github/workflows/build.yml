@@ -136,6 +136,7 @@ jobs:
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:4173/ -o /dev/null
           python test/desktop.py
           python test/evidence_phase.py
+          python test/analytics.py
           python test/pilot.py
           python test/review_tools.py
           python test/design.py "$RUNNER_TEMP/design"

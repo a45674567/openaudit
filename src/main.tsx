@@ -53,6 +53,7 @@ import { FileSpreadsheet } from "lucide-react";
 import { Risks } from "./risk-ui";
 import type { PaperStart } from "./risk";
 import { Research } from "./research";
+import { PaymentReview } from "./advanced-ui";
 import { Ledger } from "./ledger-ui";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { createRoot } from "react-dom/client";
@@ -1021,7 +1022,16 @@ function App({ win }: { win?: WindowsUI }) {
                 </>
               ) : view === "Analytics" ? (
                 <>
-                  <Ledger key={eng} {...context} />
+                  <Ledger
+                    key={eng}
+                    {...context}
+                    disabled={!controls.state.canImport}
+                  />
+                  <PaymentReview
+                    key={"similar-" + eng}
+                    rows={rows}
+                    pick={context.pick}
+                  />
                   <AllocationRegister events={ev} open={context.pick} />
                   <Bank
                     key={"bank-" + eng}
@@ -1513,7 +1523,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.39.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.40.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

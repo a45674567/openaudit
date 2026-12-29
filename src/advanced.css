@@ -1,0 +1,55 @@
+.oaAnalysis {
+  font-variant-numeric: tabular-nums;
+}
+.oaRuleFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+  gap: 14px;
+  align-items: end;
+}
+.oaRuleFields :is(input, select, label) {
+  min-width: 0;
+  width: 100%;
+}
+.oaAnalysis button {
+  white-space: normal;
+}
+.oaAnalysis .oaStats {
+  border-inline-start: 3px solid var(--accent);
+  padding: 10px 14px;
+  background: var(--sub);
+  line-height: 1.75;
+}
+.oaAnalysis details {
+  padding-inline: 0;
+  margin-bottom: 14px;
+}
+.oaAnalysis summary {
+  font-weight: 600;
+  color: var(--accent);
+}
+.oaDigit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.oaDigit span {
+  background: var(--line);
+  position: relative;
+  width: clamp(55px, 12vw, 180px);
+  height: 8px;
+}
+.oaDigit i {
+  display: block;
+  background: var(--accent);
+  height: 100%;
+}
+.oaDigit b {
+  position: absolute;
+  width: 2px;
+  height: 14px;
+  background: var(--ink);
+  top: -3px;
+  box-shadow: 0 0 0 1px var(--base);
+}

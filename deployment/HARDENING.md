@@ -93,3 +93,9 @@ Use synthetic files only. All extraction and matching run locally. Named layouts
 Install matching client and server builds. The server validates explicit allocations against original transaction and document values and checks bank assignments. Concurrent offline decisions can exceed a document balance. Preserve both histories, review allocation conflicts before clearance and sync all devices before filing. Cross-device reservations are unavailable.
 
 The separate Excel add-in is optional VBA code. Do not relax Office policy. Use reviewed source or a verified release only under the firm's controls. Use ordinary macro-free XLSX files for the exchange. OpenAudit checks the Updates sheet and never evaluates formulas. This is not a general spreadsheet security scanner. Never open untrusted workbooks or follow unfamiliar links. Validate the original file and author independently. Re-export after each exchange to avoid stale updates.
+
+## Financial analytics · 0.40
+
+The optional analysis runs against the local ledger. Replaying a JSON report reads only its recognised method and strictly typed rule fields. Users cannot supply SQL, paths or connection settings. Treat a report as untrusted input. Independently compare the ledger fingerprints, exclusions, rule thresholds and software version. A syntactically valid report can specify entirely inappropriate thresholds.
+
+Treat the Parquet ZIP, extracted report, payment JSON and downloaded examples as plaintext. Payment findings contain both source transactions. Control access to downloads and temporary files and remove them under the applicable retention policy. Saved workpaper drafts include fingerprints, parameters and aggregate results. They follow ordinary engagement permissions and sync. Previews and exported findings do not automatically become reviewed evidence. Keep using synthetic records only.

@@ -9,14 +9,18 @@ import { hash, encode, bytes } from "./bytes";
 import type { Item } from "./audit";
 import JSZip from "jszip";
 
+import { journalTests } from "./journal";
+import type { JournalRules } from "./advanced";
 export type Result = {
   payload: Item<"ledger">;
   tables: Record<string, Record<string, string>[]>;
   pack: Uint8Array;
+  advanced?: Awaited<ReturnType<typeof journalTests>>;
   controls: Inputs["movements"] | string;
 };
 export async function analyseLedger(
   source: File | Item<"ledger">,
+  rules?: JournalRules,
 ): Promise<Result> {
   if (source instanceof File && source.size > 150_000_000)
     throw Error("Use a CSV under 150 MB or the standalone DuckDB tool.");
@@ -149,9 +153,11 @@ export async function analyseLedger(
         data: encode(population),
         ...summary,
       };
+      const advanced = rules ? await journalTests(conn, rules) : undefined;
       const tables: Result["tables"] = {},
         zip = new JSZip();
       for (const name of [
+        ...(advanced ? ["journal_findings", "account_pairs"] : []),
         "trial_balance",
         "journal_review",
         "monthly",
@@ -185,6 +191,7 @@ export async function analyseLedger(
             ...payload,
             data: undefined,
             rules: "journal-review-1",
+            advanced,
             supplied: optional.filter((k) => columns.has(k)),
             parameters: {
               opening: "07:00",
@@ -199,6 +206,7 @@ export async function analyseLedger(
       return {
         payload,
         tables,
+        advanced,
         controls,
         pack: await zip.generateAsync({ type: "uint8array" }),
       };
