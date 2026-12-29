@@ -4,6 +4,10 @@ An experimental local-first audit workbench for Australian external auditors. Th
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
 
+## Design specifications
+
+[0.34 · Junior auditor training](TRAINING.md) is a design for a future standalone practice environment. It adds no training action to an engagement.
+
 ## 0.33 · Browser component experiment
 
 Read the [isolated Astryx evaluation](experiments/astryx/README.md) and [milestone log](MILESTONES.md). The production packages continue to use the existing components. For upgrades from 0.26, back up the server and preserve offline replicas. Upgrade server and devices together before recording new contract evidence. Older readers cannot open 1.21 files.

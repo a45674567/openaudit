@@ -46,3 +46,7 @@ Run `python test/design.py OUTPUT [BASELINE]` against the built app before and a
 ## 0.33 · Astryx
 
 Reviewed the repository and published core README, neutral theme setup and button API. [The separate browser experiment](experiments/astryx/README.md) uses pinned MIT packages. A clean install, package audit and offline keyboard and filter test covered the prototype and control. The extra 162941 gzip bytes for this example and the beta dependency weigh against a broader migration. No application dependencies changed.
+
+## 0.34 · Jane Street
+
+Reviewed the agent skills README and Socratic tutor skill. The [training specification](TRAINING.md) describes an isolated synthetic exercise, diagnostics, one prompt per turn, an independent 0–5 skill map, delayed review, a rubric and negative acceptance cases. No runtime code or automated professional assessment. A qualified auditor must approve the curriculum before a pilot.
