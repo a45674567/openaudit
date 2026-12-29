@@ -57,6 +57,24 @@ function inspect(path) {
         decrypt(marker.value, context) === "OpenAudit",
       "Check the database key and mode",
     );
+    // Preserve and authenticate live device withdrawals with the store.
+    for (const row of db
+      .prepare(
+        "SELECT name,value FROM settings WHERE name LIKE 'device-denial/%'",
+      )
+      .iterate()) {
+      const record = JSON.parse(decrypt(row.value, row.name));
+      requireValid(
+        /^device-denial\/[0-9a-f]{64}$/.test(row.name) &&
+          typeof record.by === "string" &&
+          !!record.by &&
+          typeof record.at === "string" &&
+          Number.isFinite(Date.parse(record.at)) &&
+          typeof record.reason === "string" &&
+          !!record.reason,
+        "Invalid device withdrawal",
+      );
+    }
     const counts = {};
     function scan(table, check) {
       counts[table] = 0;
@@ -243,7 +261,7 @@ try {
   });
   const [command, input] = positionals;
   if (values.help) console.log(usage);
-  else if (values.version) console.log("openaudit-backup 0.43.0");
+  else if (values.version) console.log("openaudit-backup 0.44.0");
   else if (
     positionals.length !== 2 ||
     !["create", "verify", "restore", "pack-postgres"].includes(command) ||

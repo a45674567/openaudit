@@ -119,6 +119,7 @@ import {
   seed,
   sync,
   RecoveryError,
+  AccessEnded,
   type Connection,
 } from "./store";
 import {
@@ -361,6 +362,12 @@ function App({ win }: { win?: WindowsUI }) {
         await sync(eng, c!);
         if (live) U("Synced");
       } catch (e) {
+        if (live && e instanceof AccessEnded) {
+          sessionStorage.removeItem("sync" + eng);
+          U("Access denied");
+          E(e.message);
+          return;
+        }
         if (live && e instanceof RecoveryError) {
           sessionStorage.removeItem("sync" + eng);
           U("Check recovery");
@@ -517,6 +524,7 @@ function App({ win }: { win?: WindowsUI }) {
   }
   const context = {
     teamRole: grant?.role,
+    teamConnection: connect(eng),
     events: ev,
     actor: grant?.name || connect(eng)?.name || profile(),
     append,
@@ -695,7 +703,13 @@ function App({ win }: { win?: WindowsUI }) {
         {firm && <FirmDesk localName={profile()} />}
         {!firm && locked && grants && (
           <div className="gate group">
-            <h2>Firm access expired</h2>
+            <h2>
+              {grant?.blocked === "denied"
+                ? "Firm access withdrawn"
+                : grant?.blocked === "local"
+                  ? "Engagement locked"
+                  : "Firm access expired"}
+            </h2>
             <p>
               Reconnect to verify your access. Your pending changes remain on
               this device.
@@ -1648,7 +1662,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.43.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.44.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
@@ -1661,7 +1675,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <button onClick={() => M("Find and navigate")}>
                     Search this engagement
                   </button>
-                  <Device eng={eng} />
+                  <Device eng={eng} connection={connect(eng)} />
                   <Practice />
                   <button
                     type="button"
@@ -1741,11 +1755,15 @@ function App({ win }: { win?: WindowsUI }) {
                   )
                     throw Error("No staff access to this engagement");
                   Object.assign(c, {
+                    session: uuid(),
+                    device: account.device,
+                    deviceAdmin: account.deviceAdmin,
+                    reservations: account.reservations,
                     name: account.name,
                     role: account.role,
                     hardened: account.hardened,
                   });
-                  await sync(id, c);
+                  await sync(id, c, undefined, true);
                   if (!(await db.events.where({ eng: id }).count()))
                     throw Error("Engagement not found");
                   sessionStorage.setItem("sync" + id, JSON.stringify(c));

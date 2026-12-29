@@ -67,7 +67,12 @@ export async function writeFirm(
   });
 }
 export function expired(grant?: Grant) {
-  return !!grant && grant.expires <= Date.now();
+  return (
+    !!grant &&
+    (!!grant.blocked ||
+      grant.expires <= Date.now() ||
+      (grant.renewed ?? 0) > Date.now() + 60000)
+  );
 }
 export function allowed(grant: Grant | undefined, kind: string) {
   if (!grant) return true;
@@ -362,6 +367,10 @@ export async function seed() {
   return eng;
 }
 export type Connection = {
+  session?: string;
+  device?: string;
+  deviceAdmin?: boolean;
+  reservations?: boolean;
   hardened?: boolean;
   url: string;
   token: string;
@@ -370,13 +379,52 @@ export type Connection = {
 };
 export class RecoveryError extends Error {}
 
-export async function sync(eng: string, c: Connection, command?: Event) {
+export class AccessEnded extends Error {}
+export async function endGrant(
+  eng: string,
+  c?: Connection,
+  credential = false,
+) {
+  await db.transaction("rw", db.grants, async () => {
+    const grant = await db.grants.get(eng);
+    if (
+      !grant ||
+      (c &&
+        (grant.session !== c.session ||
+          grant.origin !== new URL(c.url).origin ||
+          grant.name !== c.name))
+    )
+      return;
+    const grants =
+      credential && grant.device ? await db.grants.toArray() : [grant];
+    for (const g of grants) {
+      if (
+        g.origin !== grant.origin ||
+        g.name !== grant.name ||
+        g.device !== grant.device
+      )
+        continue;
+      await db.grants.update(g.eng, {
+        expires: 0,
+        blocked: c ? "denied" : "local",
+        session: uuid(),
+      });
+      sessionStorage.removeItem("sync" + g.eng);
+    }
+  });
+}
+export async function sync(
+  eng: string,
+  c: Connection,
+  command?: Event,
+  login = false,
+) {
   // Serialise writes to the cursor across tabs without preventing offline editing.
   if (navigator.locks)
     return navigator.locks.request("openaudit-sync-" + eng, () =>
-      syncOne(eng, c, command),
+      syncOne(eng, c, command, undefined, login),
     );
-  return syncOne(eng, c, command);
+  return syncOne(eng, c, command, undefined, login);
 }
 export async function openTeamPeriod(raw: Instruction, c: Connection) {
   const request = instruction.parse(raw);
@@ -411,6 +459,7 @@ async function syncOne(
   c: Connection,
   command?: Event,
   period?: Instruction | "receive",
+  login = false,
 ) {
   const url = new URL(c.url || location.origin);
   if (url.username || url.password || url.search || url.hash)
@@ -427,6 +476,13 @@ async function syncOne(
     throw Error("Use HTTPS for firm sync");
   if (c.hardened && !key) throw Error(vaultMessage);
   const previous = await db.grants.get(eng);
+  let expectedSession = previous?.session;
+  if (
+    !login &&
+    previous &&
+    (previous.blocked || previous.session !== c.session)
+  )
+    throw new AccessEnded("Session ended. Reconnect to verify access.");
   if (previous && previous.origin !== url.origin)
     throw Error("This engagement belongs to a different firm server.");
   if (
@@ -480,8 +536,12 @@ async function syncOne(
     if (!r.ok) {
       if (r.status === 403) {
         const problem = await r.json();
-        if (previous && previous.name === c.name && problem.denied)
-          await db.grants.update(eng, { expires: 0 });
+        if (problem.denied) {
+          await endGrant(eng, c, problem.credential === true);
+          throw new AccessEnded(
+            "Access denied. Local changes retained. Reconnect with a permitted credential.",
+          );
+        }
         if (problem.permanent)
           throw Error("A manager must update Permanent workpapers.");
         if (problem.invalidReview)
@@ -658,7 +718,11 @@ async function syncOne(
     if (
       !res.grant ||
       res.grant.name !== c.name ||
-      !Number.isFinite(res.grant.seconds)
+      !Number.isSafeInteger(res.grant.seconds) ||
+      res.grant.seconds <= 0 ||
+      res.grant.seconds > (c.hardened ? 24 : 8760) * 3600 ||
+      !["preparer", "reviewer", "manager"].includes(res.grant.role) ||
+      (c.session && c.device !== res.grant.device)
     )
       throw Error("Update your server and reconnect.");
     if (
@@ -682,8 +746,16 @@ async function syncOne(
       "rw",
       [db.events, db.outbox, db.config, db.receipts, db.parts, db.grants],
       async () => {
+        // A late response must never reopen a lock or replace a newer login.
+        const latest = await db.grants.get(eng);
+        if (latest?.session !== expectedSession)
+          throw new AccessEnded(
+            "Access changed during sync. Reconnect before retrying.",
+          );
         await db.grants.put({
           eng,
+          renewed: Date.now(),
+          session: c.session,
           origin: url.origin,
           role: res.grant.role,
           device: res.grant.device,
@@ -713,6 +785,7 @@ async function syncOne(
         }
       },
     );
+    expectedSession = c.session;
     position = { cursor: res.cursor, last: res.last };
     localStorage.setItem(cursorKey, JSON.stringify(position));
     more = res.more;

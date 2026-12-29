@@ -1,3 +1,6 @@
+import { resolutionKey } from "./workbench-links";
+import { Reservation } from "./collaboration";
+import type { Connection } from "./store";
 import { permanent } from "./rollover";
 import { folder, binderKey } from "./accounts";
 import { standards } from "./standards";
@@ -24,6 +27,7 @@ export type Props = {
   pick: (row: Row) => void;
   actor: string;
   teamRole?: string;
+  teamConnection?: Connection | null;
 };
 const templates = [
   [
@@ -196,6 +200,21 @@ export function Sign({
       )}
     </section>
   );
+}
+function workpaperMetadata(
+  e: Event | undefined,
+  group: Event[],
+  label: string,
+  reason: string,
+) {
+  if (!label && !e?.extensions && group.length < 2) return undefined;
+  const result: NonNullable<Event["extensions"]> = {
+    ...e?.extensions,
+    [binderKey]: label,
+  };
+  delete result[resolutionKey];
+  if (group.length > 1 && e) result[resolutionKey] = { start: e.id, reason };
+  return result;
 }
 export function Papers(props: Props & { start?: PaperStart }) {
   const [targets, setTargets] = useState<Record<number, string>>({
@@ -392,6 +411,47 @@ function PaperEditor(
         Workpapers
       </button>
       <h2>{p?.title || "New workpaper"}</h2>
+      {p &&
+        e &&
+        props.teamConnection?.reservations &&
+        props.teamRole !== "reviewer" &&
+        !managerOnly &&
+        !isFrozen(events) && (
+          <Reservation
+            key={target}
+            entry={e}
+            connection={props.teamConnection}
+          />
+        )}
+      {events
+        .filter(
+          (v) =>
+            v.target === target &&
+            v.payload.kind === "paper" &&
+            v.parents.length > 1 &&
+            v.extensions?.[resolutionKey],
+        )
+        .map((v) => {
+          const record = v.extensions![resolutionKey];
+          return (
+            record &&
+            typeof record === "object" &&
+            !Array.isArray(record) &&
+            typeof record.reason === "string" && (
+              <details key={v.id}>
+                <summary>
+                  Reconciliation · {v.by} · {v.at.slice(0, 10)}
+                </summary>
+                <p>{record.reason}</p>
+                <p>
+                  Starting version ·{" "}
+                  {typeof record.start === "string" ? record.start : "Unknown"}
+                </p>
+                <p>Revisions · {v.parents.join(", ")}</p>
+              </details>
+            )
+          );
+        })}
       {group.length > 1 && (
         <div className="conflict">
           Concurrent workpapers. Choose a starting revision, reconcile the
@@ -452,6 +512,8 @@ function PaperEditor(
             return alert(
               "Select a current programme procedure or explicitly detach the workpaper.",
             );
+          if (group.length > 1 && !read("reconciliation"))
+            return alert("Explain how the competing versions were reconciled.");
           const data: Item<"paper"> = {
             kind: "paper",
             response,
@@ -504,9 +566,7 @@ function PaperEditor(
             group.map((v) => v.id),
             undefined,
             [],
-            read("folder") || e?.extensions
-              ? { ...e?.extensions, [binderKey]: read("folder") }
-              : undefined,
+            workpaperMetadata(e, group, read("folder"), read("reconciliation")),
           );
         }}
       >
@@ -703,6 +763,12 @@ function PaperEditor(
           Conclusion
           <textarea name="conclusion" defaultValue={p?.conclusion} />
         </label>
+        {group.length > 1 && (
+          <label>
+            How were the competing versions reconciled?
+            <textarea name="reconciliation" required maxLength={1500} />
+          </label>
+        )}
         <button disabled={isFrozen(events) || stale || managerOnly}>
           Save draft
         </button>

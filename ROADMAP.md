@@ -1,8 +1,10 @@
 # OpenAudit pilot roadmap
 
-Version 0.43 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.44 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
+
+[0.44 collaboration](WORKFLOWS.md#044--devices-and-collaboration) adds live withdrawal of named staff credentials, local access locks, advisory workpaper reservations and recorded reconciliations. Test with test/devices.py, test/transfers.py and test/replicas.py. Hardware binding, remote wipe, multi-server reservation coordination and independent firm-scale validation remain outside the pilot.
 
 [0.43 team rollover](WORKFLOWS.md#043--team-rollover) adds a manager preview, atomic creation in a preassigned engagement, protected standing instructions, status filters and a comparative balance trail. Run test/rollover.py to reproduce the two-profile exercise. This release retains engagement-wide staff read access. Independent device, professional and production acceptance remains outstanding.
 

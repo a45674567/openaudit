@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { details, inspectSchedule, specialistKey } from "./specialist-tests.ts";
 import { disclosure, disclosureKey } from "./disclosures.ts";
 import type { Event } from "./core.ts";
@@ -11,8 +12,14 @@ import {
   record,
 } from "./verification.ts";
 
+export const resolutionKey = "org.openaudit.paper-resolution";
+const resolution = z.strictObject({
+  start: z.uuid(),
+  reason: z.string().trim().min(1).max(1500),
+});
 export function hasWorkbenchLinks(e: Event) {
   return [
+    resolutionKey,
     openingKey,
     sourceKey,
     sourcesKey,
@@ -33,6 +40,28 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
   for (const e of batch) {
     const { extensions: info, payload: p } = e;
     if (!info) continue;
+    if (info[resolutionKey] !== undefined) {
+      const detail = resolution.parse(info[resolutionKey]);
+      if (
+        p.kind !== "paper" ||
+        e.parents.length < 2 ||
+        !e.parents.includes(detail.start) ||
+        new Set(e.parents).size !== e.parents.length ||
+        e.parents.some((id) => {
+          const v = byId.get(id);
+          return (
+            !v ||
+            id === e.id ||
+            v.eng !== e.eng ||
+            v.target !== e.target ||
+            v.payload.kind !== "paper"
+          );
+        })
+      )
+        throw Error(
+          "Reconciliation must identify competing versions of this workpaper.",
+        );
+    }
     if (info[specialistKey] !== undefined) {
       const d = details.parse(info[specialistKey]);
       if (p.kind !== "paper") throw Error("Expected a specialist workpaper.");

@@ -17,12 +17,19 @@ type Request = {
   rejections?: { reason: string; by: string; at: string; name: string }[];
 };
 type Identity = {
+  device?: string;
+  deviceAdmin?: boolean;
+  reservations?: boolean;
   hardened?: boolean;
   name: string;
   role: string;
   engagements: string[];
 };
-async function api<T>(c: Connection, route: string, body: object): Promise<T> {
+export async function api<T>(
+  c: Connection,
+  route: string,
+  body: object,
+): Promise<T> {
   const server = new URL(c.url);
   if (
     server.protocol !== "https:" &&

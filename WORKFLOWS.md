@@ -49,3 +49,22 @@ Standalone files retain their separate local workflow. Use **Choose reviewed tem
 ### Reproduce the controls
 
 Run the Node suite with `npm test`. Run `python test/rollover.py` with the built app on loopback port 4173 and the same Python environment as advanced.py. The test creates a temporary firm server, seeds reviewed synthetic work, clears an edited preview and opens the new file in a separate offline preparer profile. Set OA43_OUTPUT to a new directory to keep the sample and screenshots. PostgreSQL integration uses the disposable instance in `bash test/postgres.sh --exercise`.
+
+## 0.44 · Devices and collaboration
+
+Use two separate browser profiles and a disposable server with synthetic records. Back up unsynchronised work and upgrade the server and all replicas together. The [device administration guide](deployment/HARDENING.md#live-device-withdrawal) explains credential provisioning and the limits of a withdrawal.
+
+### Coordinate a workpaper
+
+1. Connect as a preparer and save a draft workpaper. Wait for sync. Open it and choose **Reserve for editing**. A second connected preparer or manager can see the reservation. One account using two separately named device credentials can also see competing reservations.
+2. Use **Check reservation** for a fresh status. The editor checks every 15 seconds while open. Renew or release the reservation when appropriate. A manager can release another user's reservation. The server clock determines the 15-minute window. The reservation is advisory, held in memory on one server process and cleared on restart.
+3. Disconnect one profile and save a different result on each device. On reconnect, concurrent results require reconciliation. Compare the versions, choose a starting point, record the combined result and explain how you reconciled the differences. Save the draft and check the reconciliation entry on the second profile. It identifies the starting revision, both parents, the author and the explanation. Prior revisions remain in history. Independent review applies to the resulting revision.
+4. Export a portable 2.0 preview and verify it with the Node and Python readers. The reconciliation travels with the workpaper. Device credentials, the server's revocation register and temporary reservations stay outside the engagement.
+
+### Withdraw a device
+
+In a separate, connected administrator profile, open **Settings → Device and sync status → Refresh registered devices**. Select the synthetic laptop, choose **Exercise** and confirm. The next denied sync locks the affected copy and keeps the pending changes. In the isolated exercise, use **Reconnect** on that same local profile with a different permitted device token for the original author. Synchronise before drawing conclusions about outstanding work. Do not share another person's token.
+
+For a local lock, use **Lock this engagement on this profile**. Reconnect explicitly to resume. Disconnecting a tab instead leaves its existing offline grant available until expiry. Neither operation erases local storage. For an actual lost device, follow the firm's incident response procedure. A server cannot retrieve edits that never left a missing computer.
+
+Run `npm test` and build the app. With the built server on loopback port 4173, run `python test/devices.py`, `python test/transfers.py` and `python test/replicas.py`. Set OA44_OUTPUT to a new directory to keep the fictional example, screenshots and Reconciled.audit.

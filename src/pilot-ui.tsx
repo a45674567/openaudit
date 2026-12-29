@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, isUnlocked } from "./store";
+import { DeviceAdmin } from "./collaboration";
+import { db, isUnlocked, endGrant, type Connection } from "./store";
 import {
   amount,
   current,
@@ -99,7 +100,13 @@ export function Finder({
     </>
   );
 }
-export function Device({ eng }: { eng: string }) {
+export function Device({
+  eng,
+  connection,
+}: {
+  eng: string;
+  connection: Connection | null;
+}) {
   const info = useLiveQuery(async () => {
     const [outbox, grant, parts, storage] = await Promise.all([
       db.outbox.where({ eng }).toArray(),
@@ -118,12 +125,29 @@ export function Device({ eng }: { eng: string }) {
     <details className="device">
       <summary>Device and sync status</summary>
       <p>
-        OpenAudit 0.43.0 ·{" "}
+        OpenAudit 0.44.0 ·{" "}
         {"__TAURI_INTERNALS__" in window ? "Desktop" : "Browser"} ·{" "}
         {navigator.onLine ? "Online" : "Offline"} ·{" "}
         {isUnlocked() ? "Vault unlocked" : "Vault off"}
       </p>
       {grant?.device && <p>Registered device · {grant.device}</p>}
+      {grant?.renewed && (
+        <p>Last verified · {new Date(grant.renewed).toLocaleString()}</p>
+      )}
+      {grant && (
+        <button
+          type="button"
+          onClick={async () => {
+            await endGrant(eng);
+            location.reload();
+          }}
+        >
+          Lock this engagement on this profile
+        </button>
+      )}
+      {connection?.deviceAdmin && grant?.session === connection.session && (
+        <DeviceAdmin connection={connection} eng={eng} />
+      )}
       {storage?.usage !== undefined && (
         <p>Local storage used · {Math.ceil(storage.usage / 1048576)} MiB</p>
       )}

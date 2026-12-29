@@ -94,6 +94,14 @@ export function configuration(env) {
       !["manager", "preparer", "reviewer", "client"].includes(u.role)
     )
       throw Error("Incomplete account or invalid name");
+    if (
+      u.deviceAdmin !== undefined &&
+      (typeof u.deviceAdmin !== "boolean" ||
+        (u.deviceAdmin && u.role !== "manager"))
+    )
+      throw Error(
+        "Only a manager may be explicitly assigned device administration.",
+      );
     if (u.devices !== undefined) {
       if (
         jwks ||

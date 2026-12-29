@@ -1778,3 +1778,14 @@ button.primary:focus-visible {
 .teamPeriod .check input { flex: none; }
 .teamPeriod small { color: var(--dim); }
 .teamPeriod .ledger { max-height: 240px; }
+.reservation, .deviceAdmin {
+  margin: 14px 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--sub);
+  overflow-wrap: anywhere;
+}
+.reservation p, .deviceAdmin p {color: var(--dim); line-height: 1.5;}
+.credential {padding: 12px 0; border-top: 1px solid var(--line); margin-top: 10px;}
+.credential > strong {display: block; margin-bottom: 8px;}
+.credential > form {display: grid; gap: 8px;}

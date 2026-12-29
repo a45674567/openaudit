@@ -144,6 +144,7 @@ jobs:
           python test/practice.py
           python test/advanced.py
           python test/rollover.py
+          python test/devices.py
           python test/pilot.py
           python test/review_tools.py
           python test/design.py "$RUNNER_TEMP/design"

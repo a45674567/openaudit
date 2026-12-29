@@ -7,6 +7,7 @@ import {
 } from "./src/rollover.ts";
 import {
   hasWorkbenchLinks,
+  resolutionKey,
   validateWorkbenchLinks,
 } from "./src/workbench-links.ts";
 import { hasSettlement, validateSettlements } from "./src/settlement.ts";
@@ -39,6 +40,7 @@ import { matchesRisk } from "./src/risk.ts";
 import { validateEvaluation } from "./src/sampling.ts";
 import { matchesLedger } from "./src/balance.ts";
 import { draftIndex } from "./merge.mjs";
+import { collaboration } from "./devices.mjs";
 import { createServer } from "node:http";
 import { createReadStream, statSync } from "node:fs";
 import { openDatabase } from "./database.mjs";
@@ -52,7 +54,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.43.0");
+  console.log("OpenAudit 0.44.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./access.mjs";
@@ -126,6 +128,7 @@ const firstChange = db.prepare(
   "SELECT id FROM changes WHERE eng=? ORDER BY seq LIMIT 1",
 );
 const revisions = db.prepare("SELECT id FROM drafts WHERE eng=? AND target=?");
+const devices = collaboration(db, protection, settings.users);
 const checkpoint = db.prepare("SELECT id FROM changes WHERE eng=? AND seq=?");
 const changes = db.prepare(
   "SELECT seq,id,actor,event FROM changes WHERE eng=? AND seq>? ORDER BY seq LIMIT 256",
@@ -161,6 +164,8 @@ createServer(async (req, res) => {
   try {
     if (
       ![
+        "/api/devices",
+        "/api/reservations",
         "/api/firm",
         "/api/sync",
         "/api/rollover",
@@ -206,12 +211,15 @@ createServer(async (req, res) => {
     if (req.headersDistinct.authorization?.length !== 1)
       return reply(403, { denied: true });
     const user = await authorize(req.headers.authorization);
-    if (!user || req.method !== "POST") return reply(403, { denied: true });
+    if (!user || req.method !== "POST" || (await devices.blocked(user)))
+      return reply(403, { denied: true, credential: true });
     if (req.url === "/api/profile")
       return reply(200, {
         name: user.name,
         role: user.role,
         device: user.device,
+        ...(user.deviceAdmin === true ? { deviceAdmin: true } : {}),
+        reservations: true,
         engagements: user.engagements,
         contracts: true,
         hardened,
@@ -241,7 +249,17 @@ createServer(async (req, res) => {
     const body = JSON.parse(
       new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(parts)),
     );
+    if (req.url === "/api/devices") {
+      const result = await devices.administer(
+        user,
+        body,
+        (status, data = {}) => ({ status, data }),
+      );
+      return reply(result.status, result.data);
+    }
     if (req.url === "/api/firm") {
+      if (await devices.blocked(user))
+        return reply(403, { denied: true, credential: true });
       const result = await firmSync(user, body);
       return reply(result.status, result.data);
     }
@@ -259,6 +277,7 @@ createServer(async (req, res) => {
         command.destination,
         user,
         async () => {
+          if (await devices.blocked(user)) throw Error("Access withdrawn");
           const history = await historyFor(command.eng);
           if (
             !history.length ||
@@ -461,6 +480,16 @@ async function validateFilingCommand(e) {
 }
 async function dispatch(url, user, body) {
   const reply = (status, data = {}) => ({ status, data });
+  if (await devices.blocked(user))
+    return reply(403, { denied: true, credential: true });
+  if (url === "/api/reservations")
+    return devices.reserve(
+      user,
+      body,
+      reply,
+      get,
+      await get(filingId(body.eng), body.eng),
+    );
   if (url === "/api/requests") return portal(user, body, reply);
   // Check before staging any file or inserting events. An old snapshot may
   // have advanced again and reused the same sequence for a different event.
@@ -510,6 +539,12 @@ async function dispatch(url, user, body) {
       if (existing.event !== JSON.stringify(e)) return reply(409);
       continue;
     }
+    if (
+      p.kind === "paper" &&
+      e.parents.length > 1 &&
+      !e.extensions?.[resolutionKey]
+    )
+      return reply(400, { resolutionRequired: true });
     // A firm-managed origin may only be created by the rollover transaction.
     if (e.extensions?.[authorityKey] !== undefined) return reply(403);
     if (p.kind === "eng") {
