@@ -8,6 +8,8 @@ See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, 
 
 See the [new walkthrough and acceptance checklist](PILOT.md). Try Ctrl or ⌘ K, the Completion dashboard, draft rollover, multiple workpaper tabs, invoice comparison, ledger review, the finite population planner and optional 2.0 export. Operator tools cover signed update staging, scheduled SQLite recovery rehearsals and exact archive recovery. The standard desktop prerelease still lacks publisher trust.
 
+Source checkout tools include a [partial payment and credit checker](analytics/ALLOCATIONS.md) and an isolated [PostgreSQL transaction replay drill](deployment/RECOVERY.md#postgresql-transaction-replay-rehearsal).
+
 ## Design specifications
 
 [0.34 · Junior auditor training](TRAINING.md) is a design for a future standalone practice environment. It adds no training action to an engagement.
