@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from zipfile import ZipFile
 import openpyxl
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 from reportlab.pdfgen import canvas
 
 with TemporaryDirectory() as folder, sync_playwright() as pw:
@@ -50,7 +50,8 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
             page.locator(".contractReview input[type=file]").set_input_files(doc)
         page.get_by_text("Inspect manually",exact=False).wait_for()
         page.locator(".contractReview mark").wait_for()
-        assert "1, 3" in page.locator(".contractReview [role=status]").inner_text()
+        assert "1, 3" in page.locator(".contractReview > [role=status]").inner_text()
+        expect(page.locator(".contractReview .tools [role=status] .oaAnnounce")).to_have_text("Page 2 of 3")
         assert page.get_by_label("Audit topic").input_value()=="Debt covenants"
         page.get_by_label("Audit relevance").fill("Check compliance before renewal")
         click("Confirm finding")
