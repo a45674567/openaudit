@@ -1,0 +1,121 @@
+.accountsEditor,
+.accountsEditor label {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.accountsEditor {
+  gap: 16px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.accountsEditor :is(input, select, textarea) {
+  max-width: 100%;
+}
+.accountsEditor button {
+  white-space: normal;
+}
+.statementNote {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  background: var(--sub);
+  padding: 16px;
+  border-radius: 12px;
+}
+.statementTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.statementTitle label {
+  flex: 1 1 300px;
+}
+.statementTitle small {
+  padding-bottom: 9px;
+  color: var(--dim);
+}
+.accountsEditor :is(p, h3) {
+  margin: 0;
+}
+.accountsEditor details p {
+  margin-block: 10px;
+}
+.statementTable {
+  max-height: 345px;
+  overflow: auto;
+  background: var(--base);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.statementTable:focus-visible {
+  outline: 3px solid var(--accent);
+}
+.statementTable table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.statementTable :is(td, th) {
+  text-align: right;
+  white-space: nowrap;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.statementTable th:first-child {
+  text-align: left;
+  white-space: normal;
+  min-width: 115px;
+}
+.statementTable thead th {
+  position: sticky;
+  top: 0;
+  background: var(--side);
+  color: var(--dim);
+  font-weight: 600;
+}
+.statementTable tbody th {
+  font-weight: 450;
+}
+.statementTable td button {
+  display: inline-flex;
+  min-height: 30px;
+  min-width: 34px;
+  color: var(--accent);
+  padding: 4px;
+}
+.statementTable .subtotal :is(td, th) {
+  background: var(--sub);
+  font-weight: 650;
+}
+.statementTable .selectedLine {
+  background: var(--active);
+}
+@media (max-width: 540px) {
+  .statementNote {
+    padding: 10px;
+  }
+  .statementTable :is(th, td) {
+    padding: 8px;
+  }
+}
+.policyDetail {
+  display: none;
+}
+@media (max-width: 540px) {
+  .statementNote .statementTable table {
+    font-size: 12px;
+  }
+  .statementNote .statementTable :is(td, th) {
+    padding: 10px 4px;
+  }
+  .statementNote .statementTable th:first-child {
+    min-width: 0;
+  }
+  .policyDetail {
+    display: block;
+    font-weight: 400;
+    color: var(--dim);
+  }
+}

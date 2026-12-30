@@ -311,6 +311,20 @@ export function reportSources(
     closing: closing?.kind === "closing" ? closing : undefined,
   };
 }
+export function presentationSign(
+  section: Report["mapping"][number]["section"],
+) {
+  return [
+    "Equity",
+    "Revenue",
+    "Current liabilities",
+    "Non-current liabilities",
+    "Other comprehensive income",
+  ].includes(section)
+    ? -1n
+    : 1n;
+}
+
 export function mappedFigures(p: Report, src: Sources) {
   const journals = src.register ?? {
     items: [],
@@ -338,15 +352,7 @@ export function mappedFigures(p: Report, src: Sources) {
   const values = new Map(captions.map((c) => [c.caption, c]));
   return p.mapping.map(({ caption, section }) => {
     const c = values.get(caption)!;
-    const sign = [
-      "Equity",
-      "Revenue",
-      "Current liabilities",
-      "Non-current liabilities",
-      "Other comprehensive income",
-    ].includes(section)
-      ? -1n
-      : 1n;
+    const sign = presentationSign(section);
     return {
       caption: c.caption,
       section,
@@ -364,10 +370,24 @@ export function statements(p: Report, figures: Figure[]) {
     current: bigint;
     prior: bigint;
     total: boolean;
+    caption?: string;
   }[] = [];
   let title = "";
-  function add(label: string, current: bigint, prior: bigint, total = true) {
-    const row = { statement: title, label, current, prior, total };
+  function add(
+    label: string,
+    current: bigint,
+    prior: bigint,
+    total = true,
+    caption?: string,
+  ) {
+    const row = {
+      statement: title,
+      label,
+      current,
+      prior,
+      total,
+      ...(caption ? { caption } : {}),
+    };
     lines.push(row);
     return row;
   }
@@ -376,7 +396,7 @@ export function statements(p: Report, figures: Figure[]) {
       prior = 0n;
     for (const f of figures)
       if (f.section === section) {
-        add(f.caption, f.current, f.prior, false);
+        add(f.caption, f.current, f.prior, false, f.caption);
         current += f.current;
         prior += f.prior;
       }

@@ -4,6 +4,8 @@ from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as XML
 from zipfile import ZipFile
 import json, os, shutil, subprocess
+from io import BytesIO
+from openpyxl import load_workbook
 from playwright.sync_api import sync_playwright, expect
 
 with TemporaryDirectory() as tmp, sync_playwright() as pw:
@@ -45,12 +47,73 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     expand("Financial statement preparation")
     for i,text in enumerate(["Synthetic private company","Lower of cost and NRV","See simulated declaration"]):
         p.locator('[name=policy]').nth(i).fill(text)
+    note = "Lower of cost and net realisable value. The July sale supports the $10 write-down."
+    click("Note 3 · Inventory")
+    expect(p.get_by_role("combobox",name="Supporting note")).to_have_value("2")
+    expect(p.get_by_role("table",name="Supporting accounts")).to_contain_text("90.00")
+    p.get_by_label("Linked policy").select_option("2")
+    p.get_by_label("Note explanation").fill(note)
+    p.get_by_label("Reporting prompts").select_option("Charity")
+    expect(p.locator("[name=policy]").first).to_have_value("")
+    p.get_by_label("Reporting prompts").select_option("Company · AASB 1060")
+    click("Note 3 · Inventory")
+    expect(p.get_by_label("Note explanation")).to_have_value(note)
+    p.get_by_label("Statement preview").select_option("Cash flows")
+    expect(p.get_by_role("table",name="Cash flows")).to_contain_text("Closing cash")
+    expect(p.get_by_label("Note explanation")).to_have_count(0)
+    p.get_by_label("Statement preview").select_option("Financial position")
+    click("Note 3 · Inventory")
+    click("Hide sidebar")
+    p.set_viewport_size({"width":410,"height":820})
+    p.emulate_media(color_scheme="dark")
+    p.locator(".statementNote").evaluate("el=>el.scrollIntoView({block:'center'})")
+    assert p.locator(".accountsEditor").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert p.get_by_role("region", name="Account reconciliation").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    capture("note-narrow")
+    p.set_viewport_size({"width":1400,"height":950})
+    p.emulate_media(color_scheme="light")
+    click("Show sidebar")
+    save("Save accounts draft","Preparation.json")
+    stored=json.loads((root/"Preparation.json").read_bytes())
+    assert stored["notes"][2]["text"]==note and "facts" not in stored
+    p.reload()
+    p.locator("mark").wait_for()
+    click("Reporting")
+    expand("Financial statement preparation")
+    upload=p.get_by_label("Resume accounts draft")
+    upload.set_input_files({"name":"prior.json","mimeType":"application/json",
+        "buffer":json.dumps(dict(stored,sourceHash="0"*64)).encode()})
+    wait("This draft belongs to another engagement")
+    upload.set_input_files(root/"Preparation.json")
+    click("Resume this draft")
+    click("Note 3 · Inventory")
+    expect(p.get_by_label("Note explanation")).to_have_value(note)
+    expect(p.get_by_label("Linked policy")).to_have_value("2")
+    expect(p.locator("[name=policy]").nth(1)).to_have_value("Lower of cost and NRV")
+    p.locator(".statementNote").evaluate("el=>el.scrollIntoView({block:'center'})")
+    capture("inventory-note")
     p.locator('[name=digital]').check()
     save("Download draft accounts","accounts.zip")
     with ZipFile(root/"accounts.zip") as z:
         instance=z.read("training.xbrl")
         XML.fromstring(z.read("training.xsd"))
         facts=json.loads(z.read("facts.json"))
+        assert json.loads(z.read("Preparation.json")) == stored
+        stock, = [n for n in facts["notes"] if n["caption"]=="Inventory"]
+        assert stock["policy"]==2 and stock["text"]==note and stock["current"]=="90.00"
+        assert stock["movement"]=="-10.00" and stock["adjustment"]=="-10.00"
+        assert stock["accounts"][0]["entries"]
+        assert [f["note"] for f in facts["facts"] if f["label"]=="Inventory"]==[3]
+        book=load_workbook(BytesIO(z.read("Draft accounts.xlsx")))
+        account, = [row for row in book["Accounts"].values if row[2]=="1200"]
+        assert account[4:9]==("100.00","-10.00","90.00","100.00","-10.00")
+        assert account[9]==stock["accounts"][0]["entries"][0]
+        assert book["Notes"]["I4"].value==note and book["Notes"]["H4"].value==2
+        with ZipFile(BytesIO(z.read("Draft accounts.docx"))) as doc:
+            body=XML.fromstring(doc.read("word/document.xml"))
+            assert len(body.findall(".//{*}tbl"))==4+len(facts["notes"])
+            assert note in "".join(body.itertext())
         expected=len(facts["facts"])*2
         assert len(XML.fromstring(instance).findall("{urn:openaudit:training:2026}*"))==expected
         (root/"training.xbrl").write_bytes(instance)

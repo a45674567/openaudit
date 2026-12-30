@@ -1,6 +1,11 @@
 import { type Event, decimal } from "./core.ts";
 import { readiness } from "./audit.ts";
-import { mappedFigures, reportSources, statements } from "./reporting.ts";
+import {
+  mappedFigures,
+  presentationSign,
+  reportSources,
+  statements,
+} from "./reporting.ts";
 import { parseTrial } from "./balance.ts";
 import { financialSources } from "./financial.ts";
 import { z } from "zod";
@@ -70,17 +75,14 @@ export const frameworks = {
     "Commitments and office holders",
   ],
 };
-export const packKey = "org.openaudit.accounts-pack";
 export const packInput = z.strictObject({
   template: z.enum(["Company · AASB 1060", "Charity", "Association"]),
   policies: z.array(z.string().trim().min(1).max(2000)).length(3),
   preparer: z.string().trim().min(1).max(160),
 });
-export function draftAccounts(
-  events: Event[],
-  input: z.infer<typeof packInput>,
-) {
-  const settings = packInput.parse(input);
+export function accountBasis(events: Event[]) {
+  const root = events.find((e) => e.payload.kind === "eng");
+  if (root?.payload.kind !== "eng") throw Error("Select an engagement.");
   const { reporting } = readiness(events);
   const v = reporting.group[0],
     p = v?.payload;
@@ -96,39 +98,218 @@ export function draftAccounts(
     result = statements(p, figures);
   if (!result.complete || result.checks.some((c) => c.current || c.prior))
     throw Error("Resolve all statement checks first.");
-  const unit = "AUD",
-    policies = settings.policies.map((text, i) => ({
-      title: frameworks[settings.template][i],
-      text,
-    }));
-  const notes = figures.map((f, i) => ({
-    note: i + 1,
-    section: f.section,
-    caption: f.caption,
-    current: decimal(f.current),
-    prior: decimal(f.prior),
-    accounts: schedule.rows.filter((a) => a.caption === f.caption),
-  }));
-  const facts = result.lines.map((v, i) => ({
+  const accounts = new Map<string, typeof schedule.rows>();
+  for (const row of schedule.rows) {
+    if (!accounts.has(row.caption)) accounts.set(row.caption, []);
+    accounts.get(row.caption)!.push(row);
+  }
+  // Keep ledger amounts in signed cents. Present each account using the
+  // same section convention as its statement, including contra balances.
+  const notes = figures.map((f, i) => {
+    const sign = presentationSign(f.section);
+    let current = 0n,
+      prior = 0n,
+      adjustments = 0n;
+    const rows = (accounts.get(f.caption) ?? []).map((a) => {
+      if (
+        a.prior === null ||
+        BigInt(a.original) + BigInt(a.change) !== BigInt(a.closing)
+      )
+        throw Error("Check comparative and adjusting entries for " + a.account);
+      const closing = sign * BigInt(a.closing),
+        before = sign * BigInt(a.prior),
+        adjustment = sign * BigInt(a.change);
+      current += closing;
+      prior += before;
+      adjustments += adjustment;
+      return {
+        ...a,
+        presented: {
+          original: decimal(sign * BigInt(a.original)),
+          adjustment: decimal(adjustment),
+          current: decimal(closing),
+          prior: decimal(before),
+          movement: decimal(closing - before),
+        },
+      };
+    });
+    if (
+      !rows.length ||
+      current !== f.current ||
+      prior !== f.prior ||
+      adjustments !== f.change
+    )
+      throw Error("Account amounts do not reconcile to " + f.caption);
+    return {
+      note: i + 1,
+      section: f.section,
+      caption: f.caption,
+      current: decimal(current),
+      prior: decimal(prior),
+      movement: decimal(current - prior),
+      original: decimal(current - adjustments),
+      adjustment: decimal(adjustments),
+      accounts: rows,
+    };
+  });
+  const byCaption = new Map(notes.map((n) => [n.caption, n.note]));
+  const facts = result.lines.map((line, i) => ({
     line: i + 1,
-    statement: v.statement,
-    label: v.label,
-    current: decimal(v.current),
-    prior: decimal(v.prior),
-    total: v.total,
+    statement: line.statement,
+    label: line.label,
+    current: decimal(line.current),
+    prior: decimal(line.prior),
+    total: line.total,
+    // Calculated lines can share a label with a mapped account.
+    note: line.caption ? byCaption.get(line.caption)! : null,
   }));
   return {
     scope: "Synthetic preparation draft only",
-    unit,
+    unit: "AUD",
+    engagement: root.eng,
+    entity: root.payload.name,
+    movementSource: p.movementSource,
+    checks: result.checks.map((c) => ({
+      label: c.label,
+      current: decimal(c.current),
+      prior: decimal(c.prior),
+    })),
     period: p.periodEnd,
     report: v.id,
     source: schedule.basis,
     sourceHash: schedule.hash,
     reviewers: schedule.reviews,
-    template: settings.template,
-    preparer: settings.preparer,
-    policies,
     notes,
     facts,
   };
 }
+export type AccountBasis = ReturnType<typeof accountBasis>;
+const text = z
+  .string()
+  .max(2000)
+  .refine(
+    (s) => !/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/.test(s),
+    "Remove unsupported control characters.",
+  );
+const preparation = z.strictObject({
+  format: z.literal("OpenAudit Accounts 1"),
+  engagement: z.uuid(),
+  report: z.uuid(),
+  source: z.array(z.uuid()).min(2).max(3),
+  sourceHash: z.string().regex(/^[a-f0-9]{64}$/i),
+  period: z.iso.date(),
+  template: packInput.shape.template,
+  preparer: packInput.shape.preparer,
+  policies: z.array(text).length(3),
+  notes: z
+    .array(
+      z.strictObject({
+        caption: z.string().min(1).max(160),
+        policy: z.int().min(1).max(3).nullable(),
+        text,
+      }),
+    )
+    .max(10000),
+});
+export type Preparation = z.infer<typeof preparation>;
+
+export function newPreparation(
+  basis: AccountBasis,
+  template: Preparation["template"],
+  preparer: string,
+): Preparation {
+  const { engagement, report, source, sourceHash, period, notes } = basis;
+  if (!period) throw Error("Choose a reporting period first.");
+  return {
+    format: "OpenAudit Accounts 1",
+    engagement,
+    report,
+    source: [...source],
+    sourceHash,
+    period,
+    template,
+    preparer,
+    policies: ["", "", ""],
+    notes: notes.map((n) => ({ caption: n.caption, policy: null, text: "" })),
+  };
+}
+function checked(basis: AccountBasis, input: unknown) {
+  const parsed = preparation.safeParse(input);
+  if (!parsed.success)
+    throw Error(
+      "Invalid accounts draft. Check the format, text and policy links.",
+    );
+  const d = parsed.data;
+  if (
+    d.engagement !== basis.engagement ||
+    d.period !== basis.period ||
+    d.report !== basis.report ||
+    d.sourceHash !== basis.sourceHash ||
+    JSON.stringify(d.source) !== JSON.stringify(basis.source) ||
+    d.notes.length !== basis.notes.length ||
+    d.notes.some((n, i) => n.caption !== basis.notes[i].caption)
+  )
+    throw Error(
+      "This draft belongs to another engagement, period or reviewed revision. Start again from the current figures.",
+    );
+  return d;
+}
+// A local draft carries only text and source references. Rebuild every amount
+// from the reviewed reporting revision, including after an offline restore.
+const limit = 12000000;
+export function savePreparation(basis: AccountBasis, input: Preparation) {
+  const bytes = new TextEncoder().encode(
+    JSON.stringify(checked(basis, input), null, 2),
+  );
+  if (bytes.length > limit)
+    throw Error("Reduce note text to keep the draft within 12 MB.");
+  return bytes;
+}
+export async function readPreparation(basis: AccountBasis, file: File) {
+  if (!file.name.toLowerCase().endsWith(".json") || file.size > limit)
+    throw Error("Choose an accounts JSON file up to 12 MB.");
+  let value: unknown;
+  try {
+    value = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(
+        await file.arrayBuffer(),
+      ),
+    );
+  } catch {
+    throw Error("Cannot read this accounts JSON file.");
+  }
+  return checked(basis, value);
+}
+export function draftAccounts(
+  events: Event[],
+  input: z.infer<typeof packInput> | Preparation,
+) {
+  const basis = accountBasis(events);
+  const settings =
+    "format" in input
+      ? checked(basis, input)
+      : {
+          ...newPreparation(basis, input.template, input.preparer),
+          ...packInput.parse(input),
+        };
+  const { template, preparer, policies } = packInput.parse({
+    template: settings.template,
+    preparer: settings.preparer,
+    policies: settings.policies,
+  });
+  return {
+    ...basis,
+    template,
+    preparer,
+    policies: policies.map((text, i) => ({
+      title: frameworks[template][i],
+      text,
+    })),
+    notes: basis.notes.map((n, i) => ({
+      ...n,
+      text: settings.notes[i].text.trim(),
+      policy: settings.notes[i].policy,
+    })),
+  };
+}
+export type AccountsDraft = ReturnType<typeof draftAccounts>;

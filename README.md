@@ -1,8 +1,12 @@
-# OpenAudit 0.52.0 · Evidence Workbench
+# OpenAudit 0.53.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.53 · Linked statement notes
+
+In **Reporting → Financial statement preparation**, preview the four statements. Select a note number to inspect the account balances, journals, comparatives and movement behind that caption. Link a policy and explain the figures. Save incomplete wording locally with **Save accounts draft** before leaving Reporting. Resume against the same reviewed revision. The export includes Word, a five-sheet Excel workbook, exact JSON facts and the editable preparation file. [Try the inventory exercise](WORKFLOWS.md#053--linked-statement-notes) and read the [file handling guidance](deployment/HARDENING.md#accounts-preparation-files).
 
 ## 0.52 · Reporting periods for firm procedures
 
