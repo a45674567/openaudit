@@ -1,8 +1,12 @@
-# OpenAudit 0.55.0 · Evidence Workbench
+# OpenAudit 0.56.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.56 · Group reconciliation
+
+In **Group audit → Prepare group trial balance**, load the [AUD and NZD example](examples/intercompany.csv) and [separate comparison trial](examples/group-trial.csv). Check reciprocal balances after elimination, inspect reserve movements and trace individual conversions. Save a replayable draft workpaper or start an unsaved group audit with the translated component trials and a separate journal. [Follow the exercise](WORKFLOWS.md#056--group-reconciliation) and [review handling limits](deployment/HARDENING.md#group-preparation).
 
 ## 0.55 · Australian disclosure assessment
 

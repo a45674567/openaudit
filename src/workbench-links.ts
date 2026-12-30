@@ -1,3 +1,4 @@
+import { groupKey, reviewGroup } from "./organisation.ts";
 import { returned, returnedKey, returnRecord, retest } from "./returned.ts";
 import {
   programmeKey,
@@ -41,6 +42,7 @@ export function hasWorkbenchLinks(e: Event) {
     checksKey,
     disclosureKey,
     returnedKey,
+    groupKey,
     specialistKey,
   ].some((key) => e.extensions?.[key] !== undefined);
 }
@@ -59,6 +61,11 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
   for (const e of batch) {
     const { extensions: info, payload: p } = e;
     if (!info) continue;
+    if (info[groupKey] !== undefined) {
+      if (p.kind !== "paper")
+        throw Error("Expected a group preparation workpaper.");
+      reviewGroup(info[groupKey]);
+    }
 
     if (info[resolutionKey] !== undefined) {
       const detail = resolution.parse(info[resolutionKey]);

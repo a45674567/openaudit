@@ -1,3 +1,4 @@
+import { groupKey, groupPreparation, reviewGroup } from "./organisation";
 import { disclosureKey, disclosure, questions } from "./disclosures";
 import { returnedKey, returnRecord } from "./returned";
 import { decisions, programmeInfo, scenarios } from "./programme";
@@ -1010,6 +1011,86 @@ export async function workbook(events: Event[], exercise = false) {
         throw Error(
           "Resolve conflicting registers before exporting more than Excel’s row limit.",
         );
+    }
+  }
+  const preparations = events.filter(
+    (e) => e.extensions?.[groupKey] !== undefined,
+  );
+  if (preparations.length) {
+    const reserve = tab("Group translation", [
+      "Revision",
+      "Period end",
+      "Source",
+      "SHA-256",
+      "Rate assumptions",
+      "Component",
+      "Currency",
+      "Opening reserve AUD",
+      "Activity AUD",
+      "Rate effect AUD",
+      "Rounding AUD",
+      "Closing reserve AUD",
+      "Independent trial",
+      "Trial SHA-256",
+      "Comparison accounts",
+      "Counterparties",
+    ]);
+    const intercompany = tab("Intercompany balances", [
+      "Revision",
+      "Component",
+      "Account",
+      "Group account",
+      "Counterparty",
+      "Opening AUD",
+      "Opening elimination",
+      "Opening residual",
+      "Closing AUD",
+      "Closing elimination",
+      "Closing residual",
+      "Status",
+    ]);
+    for (const v of preparations) {
+      const d = groupPreparation.parse(v.extensions![groupKey]),
+        r = reviewGroup(d);
+      if (
+        intercompany.rowCount + r.matches.length > 1048576 ||
+        reserve.rowCount + r.translation.length > 1048576
+      )
+        throw Error("Group preparation history exceeds the Excel row limit.");
+      for (const t of r.translation)
+        reserve.addRow([
+          v.id,
+          d.period,
+          d.source,
+          d.digest,
+          d.rates,
+          t.entity,
+          t.currency,
+          t.opening,
+          t.activity,
+          t.exchange,
+          t.rounding,
+          t.closing,
+          d.baseline?.source ?? "Not compared",
+          d.baseline?.digest,
+          r.comparison.length,
+          r.declared ? "Declared" : "Inferred from journal",
+        ]);
+      for (const m of r.matches)
+        intercompany.addRow([
+          v.id,
+          m.entity,
+          m.account,
+          m.group,
+          m.counterparty,
+          m.sourceOpening,
+          m.eliminatedOpening,
+          m.residualOpening,
+          m.sourceClosing,
+          m.eliminatedClosing,
+          m.residualClosing,
+          m.status,
+        ]);
     }
   }
   if (audit.groupAudit.versions.length) {

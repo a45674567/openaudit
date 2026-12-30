@@ -151,6 +151,17 @@ function journals(lines: Lines) {
 }
 // Compare the union, preserving absent accounts even where their net is zero.
 export function consolidate(p: Group, baseline: Trial) {
+  return compareConsolidation(
+    p.components.map((c) => c.data?.trial ?? []),
+    p.adjustments?.lines ?? [],
+    baseline,
+  );
+}
+export function compareConsolidation(
+  components: Trial[],
+  adjustments: Trial,
+  baseline: Trial,
+) {
   const accounts = new Map<
     string,
     {
@@ -181,8 +192,8 @@ export function consolidate(p: Group, baseline: Trial) {
       else a.source = true;
     }
   }
-  for (const c of p.components) add(c.data?.trial ?? [], "components");
-  add(p.adjustments?.lines ?? [], "adjustments");
+  for (const rows of components) add(rows, "components");
+  add(adjustments, "adjustments");
   add(baseline, "expected");
   const rows = [...accounts.keys()].sort().map((account) => {
     const a = accounts.get(account)!;

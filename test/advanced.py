@@ -237,15 +237,71 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     assert json.loads((root/"cycle.json").read_text())["analysis"]==json.loads((Path(tmp)/"scheduled.json").read_text())["analysis"]
     click("Group audit")
     expand("Prepare group trial balance")
-    p.get_by_label("Component mapping and eliminations").set_input_files("examples/components.csv")
+    p.get_by_label("Group period end").fill("2026-06-30")
+    p.get_by_label("Rate source and translation assumptions").fill("Training rates · NZD 0.90 to 0.95, historical capital at 0.90")
+    listing=p.get_by_label("Component mapping and eliminations")
+    listing.set_input_files("examples/components.csv")
     click("Calculate group balances")
     wait("2 components · 1 elimination")
     capture("component")
     save("Download consolidated trial","group.zip")
     with ZipFile(root/"group.zip") as z:
         assert b"3999,5.00,-6.00" in z.read("trial.csv")
+    partial=Path("examples/intercompany.csv").read_text().replace("47.50,1,1,Elimination","47.49,1,1,Elimination")
+    (root/"partial.csv").write_text(partial)
+    listing.set_input_files(root/"partial.csv")
+    click("Calculate group balances")
+    wait("2 exceptions · 2 intercompany accounts")
+    expect(p.get_by_role("button",name="Save group review draft")).to_be_disabled()
+    expect(p.get_by_role("button",name="Start with prepared components")).to_be_disabled()
+    save("Download group exceptions","exceptions.zip")
+    with ZipFile(root/"exceptions.zip") as z:
+        assert "trial.csv" not in z.namelist() and b"-0.01" in z.read("intercompany.csv")
+    listing.set_input_files("examples/intercompany.csv")
+    p.get_by_label("Independent group trial").set_input_files("examples/group-trial.csv")
+    click("Calculate group balances")
+    wait("0 exceptions · 2 intercompany accounts")
+    view=p.get_by_label("Reconciliation view")
+    view.select_option("Intercompany")
+    expect(p.get_by_role("region",name="Intercompany",exact=True)).to_contain_text("Cleared")
+    view.select_option("Reserve movements")
+    expect(p.get_by_role("region",name="Reserve movements")).to_contain_text("-8.50")
+    region=p.get_by_role("region",name="Group reconciliation")
+    region.evaluate("el=>el.scrollIntoView({block:'center'})")
+    capture("translation")
+    click("Hide sidebar")
+    p.set_viewport_size({"width":410,"height":820})
+    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert region.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    p.set_viewport_size({"width":1400,"height":950})
+    click("Show sidebar")
+    save("Download consolidated trial","reconciled.zip")
+    with ZipFile(root/"reconciled.zip") as z:
+        assert b"3999,0.00,-8.50" in z.read("trial.csv")
+        assert b"3999,0.00,-8.50" in z.read("components/C002.csv")
+        assert b"E1,C001,1200,-45.00,-47.50" in z.read("adjustments.csv")
+        assert len(json.loads(z.read("group.json"))["comparison"])==5
     click("Save group review draft")
     wait("Group review draft saved")
+    p.reload()
+    p.locator("mark").wait_for()
+    click("Group audit")
+    expand("Prepare group trial balance")
+    click("Replay intercompany.csv · 2026-06-30 · Draft")
+    wait("0 exceptions · 2 intercompany accounts")
+    click("Start with prepared components")
+    wait("C001.csv · 3 accounts")
+    wait("C002.csv · 4 accounts")
+    wait("adjustments.csv · 2 lines")
+    expect(p.get_by_role("combobox",name="Consolidated trial balance",exact=True)).to_have_value("")
+    expect(p.locator("textarea[name=testing]")).to_have_value("")
+    click("Cancel")
+    click("Export")
+    save("Excel evidence pack","group-evidence.zip")
+    with ZipFile(root/"group-evidence.zip") as z:
+        evidence=load_workbook(BytesIO(z.read("Working paper.xlsx")))
+        assert list(evidence["Group translation"].values)[2][11]=="-8.50"
+        assert [r[-1] for r in list(evidence["Intercompany balances"].values)[1:]]==["Cleared","Cleared"]
     p.get_by_role("complementary").get_by_role("button",name="Planning",exact=True).click()
     expand("Specialist programmes")
     p.get_by_label("Specialist listing").set_input_files("examples/specialist.csv")
@@ -268,7 +324,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         review,=[v["extensions"]["org.openaudit.disclosure"] for v in history if "org.openaudit.disclosure" in v.get("extensions",{})]
         assert review["items"][6]["note"]=={"number":3,"caption":"Inventory"}
         assert len(review["items"])==21 and review["assessment"]["wording"]==checks_hash
-        for key in ["disclosure","specialist"]:
+        for key in ["disclosure","specialist","group-preparation"]:
             assert any("org.openaudit."+key in item.get("extensions",{}) for item in history)
     assert not errors,errors
     browser.close()

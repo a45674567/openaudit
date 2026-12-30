@@ -203,3 +203,9 @@ Both input files remain outside the audit trail. Saving records the returned fil
 ## Disclosure reviews
 
 Preserve each preparation file separately in controlled storage. The assessment retains a wording fingerprint, topic answers, references, linked captions, professional rationale and source revisions. Those fields enter the local engagement, backups, exports and any authorised replica sync. Draft accounts and evidence ZIP files are unencrypted. A fingerprint permits comparison with supplied wording and cannot authenticate its origin. Keep source documents and assess changes independently. The application never retrieves regulator guidance automatically. Use synthetic examples only and upgrade all clients and the firm server together before saving AU-1 records.
+
+## Group preparation
+
+Use synthetic, trusted files only. The maximum for each input is 10 MB. The calculator supports up to 100 components, 50,000 listing lines, 10,000 group accounts, 10,000 elimination rows and 50,000 translated component accounts in aggregate. A saved preparation is bounded at 15 MB. Supply exact decimal text for large numbers. Hidden rows, hidden columns, formula cells, merged ranges and additional worksheets stop workbook intake. These checks cannot authenticate a file or its contents.
+
+The saved workpaper stores the parsed listings, rate assumptions, filenames, source digests and any comparison trial. These can sync to the firm and authorised replicas and enter backups. Access remains engagement-wide for staff. Preserve original files separately. Replay checks the stored amounts and relationships. It cannot recalculate the original file digest without the original bytes. Protect unencrypted CSV, JSON, ZIP and Excel exports, including exception packs. Upgrade all clients and the firm server together after a verified backup.

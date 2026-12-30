@@ -66,3 +66,12 @@ AU-1 is the first OpenAudit edition of these training prompts. The workpaper sup
 | [NSW incorporated associations](https://www.nsw.gov.au/business-and-economy/incorporated-associations/running-an-incorporated-association/financial-reporting-requirements) | Example for NSW only. Verify the jurisdiction, reporting tier, governing rules, overlapping charity registration and any conditions on relief. For another jurisdiction consult its own regulator. |
 
 No reporting standard text is bundled. The prompts are selective, locally authored questions. The software records a decision and checks references and internal consistency. It cannot establish eligibility, legal sufficiency, completeness, materiality or fair presentation.
+
+## Group translation exercise
+
+The preparation is a synthetic arithmetic exercise. It does not extend the versioned AUASB criteria. Check the applicable compilations for the period and independently assess the reporting entity, functional currencies, consolidation scope, reporting dates and policies.
+
+- [AASB 10, Appendix B, paragraph B86](https://standards.aasb.gov.au/aasb-10-nov-2024) provides the consolidation context. The example tests only the declared receivable and payable against their elimination. Investigate other balances, transactions, income, expenses, cash flows and unrealised results separately.
+- [AASB 121, paragraphs 39–41 and 45](https://standards.aasb.gov.au/node/3902) informs the currency exercise. Check rate sources and dates, whether any averages reasonably approximate transaction-date rates, and the treatment of monetary items and their exchange differences. A mechanically balanced reserve does not demonstrate appropriate classification. Determine profit or loss, other comprehensive income and tax consequences independently.
+
+The reserve schedule explains arithmetic movements under the supplied rates. It cannot certify that eliminations are complete or that a closing balance, historical basis or average is appropriate.

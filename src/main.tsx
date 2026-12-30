@@ -14,7 +14,7 @@ import {
 } from "./workspace";
 import { PortableCheck } from "./portable-ui";
 import { verifyCopy } from "./archive";
-import { Consolidation } from "./organisation-ui";
+import { groupKey } from "./organisation";
 import { Specialist } from "./specialist";
 import practice from "../training/practice.html?raw";
 import { Currency, AccountsPack } from "./pack-ui";
@@ -547,7 +547,8 @@ function App({ win }: { win?: WindowsUI }) {
       if (extensions) revision.extensions = extensions;
       await save(
         [...attachments, revision],
-        extensions?.[disclosureKey] ||
+        extensions?.[groupKey] ||
+          extensions?.[disclosureKey] ||
           extensions?.[returnedKey] ||
           extensions?.[controlKey] ||
           (touchesProgramme(revision) &&
@@ -1127,12 +1128,8 @@ function App({ win }: { win?: WindowsUI }) {
               ) : view === "Group audit" ? (
                 <>
                   <Currency key={"currency-" + eng} />
-                  <Consolidation
-                    key={"consolidate-" + eng}
-                    append={append}
-                    disabled={!controls.state.canImport}
-                  />
                   <GroupDesk
+                    canImport={controls.state.canImport}
                     key={eng}
                     {...context}
                     canReview={grant?.role !== "preparer"}
@@ -1794,7 +1791,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.55.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.56.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

@@ -1,3 +1,4 @@
+import { Consolidation } from "./organisation-ui";
 import { useState, useRef } from "react";
 import { Building2, FileCheck2, Layers, Plus, Download } from "lucide-react";
 import { readiness, levels } from "./audit";
@@ -688,14 +689,18 @@ function Editor({
   );
 }
 
-export function GroupDesk(desk: Desk) {
+export function GroupDesk(desk: Desk & { canImport: boolean }) {
   const { events, actor, canPrepare, open } = desk;
   const { groupAudit, reviewedThreshold, balances } = readiness(events);
   const { versions, status } = groupAudit;
-  const [draft, edit] = useState<{ base: Group; parents: string[] }>();
+  const [draft, edit] = useState<{
+    base: Group;
+    parents: string[];
+    preparation?: string;
+  }>();
   const top = useRef<HTMLDivElement>(null);
-  function start(base: Group) {
-    edit({ base, parents: versions.map((e) => e.id) });
+  function start(base: Group, preparation?: string) {
+    edit({ base, parents: versions.map((e) => e.id), preparation });
     top.current?.scrollIntoView();
   }
   const p =
@@ -707,10 +712,45 @@ export function GroupDesk(desk: Desk) {
   );
   return (
     <div className="quality groupDesk" ref={top}>
+      {!draft && (
+        <Consolidation
+          events={events}
+          append={desk.append}
+          disabled={!desk.canImport}
+          start={
+            !versions.length && canPrepare
+              ? (files, record) => {
+                  start(
+                    {
+                      ...blank,
+                      threshold: reviewedThreshold?.id ?? null,
+                      components: files.components.map((v) => ({
+                        ...empty,
+                        code: v.code,
+                        name: v.name,
+                        data: v.data,
+                      })),
+                      adjustments: files.adjustments,
+                    },
+                    "Prepared components copied to an unsaved draft. Select the independent group balance and document your testing. Preparation source · " +
+                      record.source +
+                      " · " +
+                      record.period +
+                      " · SHA-256 " +
+                      record.digest +
+                      ". Rate assumptions · " +
+                      record.rates,
+                  );
+                }
+              : undefined
+          }
+        />
+      )}
       <div className="heading">
         <h2>Group audit</h2>
         <b className="riskStatus">{draft ? "Editing" : status}</b>
       </div>
+      {draft?.preparation && <p role="status">{draft.preparation}</p>}
       {draft ? (
         <Editor
           desk={desk}

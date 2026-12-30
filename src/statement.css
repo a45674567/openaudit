@@ -198,3 +198,15 @@
 .disclosureReview :is(input, select, textarea) {
   min-width: 0;
 }
+.groupResult {
+  display: grid;
+  margin-top: 16px;
+}
+.groupResult .statementTable th:first-child {
+  min-width: 130px;
+}
+.groupResult .oaTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
