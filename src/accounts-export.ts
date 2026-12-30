@@ -2,7 +2,7 @@ import Excel from "exceljs";
 import type { AccountsDraft } from "./accounts-pack.ts";
 import { wordDraft } from "./word.ts";
 
-export async function accountsWorkbook(d: AccountsDraft) {
+export function accountsBook(d: AccountsDraft) {
   const book = new Excel.Workbook();
   function tab(title: string, headers: string[], widths: number[]) {
     const sheet = book.addWorksheet(title, {
@@ -167,7 +167,11 @@ export async function accountsWorkbook(d: AccountsDraft) {
       "Financial source review",
       r.source + " · " + r.by + " · " + r.at,
     ]);
-  return new Uint8Array(await book.xlsx.writeBuffer());
+  return book;
+}
+
+export async function accountsWorkbook(d: AccountsDraft) {
+  return new Uint8Array(await accountsBook(d).xlsx.writeBuffer());
 }
 
 export function accountsWord(d: AccountsDraft) {

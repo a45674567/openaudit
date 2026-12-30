@@ -1,3 +1,4 @@
+import { returnedKey, returnRecord } from "./returned.ts";
 import { disclosure, disclosureKey } from "./disclosures.ts";
 import { z } from "zod";
 import { decimal, type Event } from "./core.ts";
@@ -36,6 +37,18 @@ export function changedBasis(
   heads: Map<string, Event[]>,
   byId: Map<string, Event>,
 ) {
+  if (e.extensions?.[returnedKey] !== undefined) {
+    const r = returnRecord(e);
+    if (!r || r.findings.some((f) => !f.explanation)) return true;
+    const source = byId.get(r.report),
+      group = source && heads.get(source.target);
+    if (
+      source?.payload.kind !== "report" ||
+      group?.length !== 1 ||
+      group[0].id !== r.report
+    )
+      return true;
+  }
   if (e.extensions?.[disclosureKey] !== undefined) {
     const d = disclosure.safeParse(e.extensions[disclosureKey]);
     if (!d.success || d.data.items.some((v) => v.status === "Outstanding"))

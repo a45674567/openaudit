@@ -1,3 +1,4 @@
+import { returnedKey, returnRecord } from "./returned";
 import { decisions, programmeInfo, scenarios } from "./programme";
 import { addExchange } from "./exchange";
 import { details } from "./extraction";
@@ -2872,6 +2873,68 @@ export async function workbook(events: Event[], exercise = false) {
           String(entry.closing),
         ]);
       }
+    }
+  }
+  const returns = events.filter(
+    (e) => e.extensions?.[returnedKey] !== undefined,
+  );
+  if (returns.length) {
+    const log = tab("Returned accounts", [
+      "Revision",
+      "Previous check",
+      "Baseline changed",
+      "Report",
+      "Template",
+      "Checked by",
+      "Workbook",
+      "Workbook SHA-256",
+      "Preparation SHA-256",
+      "Checks",
+      "Status",
+      "Cell",
+      "Check",
+      "Item",
+      "Expected",
+      "Returned",
+      "Explanation",
+    ]);
+    for (const e of returns) {
+      const v = returnRecord(e)!;
+      const ref = [
+        e.id,
+        v.previous,
+        v.restart ? "Yes" : "No",
+        v.report,
+        v.template,
+        v.checkedBy,
+        v.file,
+        v.workbook,
+        v.preparation,
+        v.checks,
+      ];
+      if (!v.findings.length) log.addRow([...ref, "No differences"]);
+      for (const f of v.findings)
+        log.addRow([
+          ...ref,
+          f.explanation ? "Explained" : "Open",
+          f.cell,
+          f.check,
+          f.label,
+          f.expected,
+          f.observed,
+          f.explanation,
+        ]);
+      for (const f of v.cleared)
+        log.addRow([
+          ...ref,
+          "No longer seen",
+          f.cell,
+          f.check,
+          f.label,
+          f.expected,
+          f.observed,
+          f.explanation,
+        ]);
     }
   }
   const checks = events.filter((e) => e.extensions && checkRecord(e));

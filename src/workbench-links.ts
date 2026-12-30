@@ -1,3 +1,4 @@
+import { returned, returnedKey, returnRecord, retest } from "./returned.ts";
 import {
   programmeKey,
   touchesProgramme,
@@ -35,6 +36,7 @@ export function hasWorkbenchLinks(e: Event) {
     sourcesKey,
     checksKey,
     disclosureKey,
+    returnedKey,
     specialistKey,
   ].some((key) => e.extensions?.[key] !== undefined);
 }
@@ -116,8 +118,43 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
         throw Error("Invalid workpaper financial source.");
     }
     if (info[controlKey] !== undefined) validateDesign(history, e, byId);
-    if (info[disclosureKey] !== undefined) {
-      const data = disclosure.parse(info[disclosureKey]);
+    if (info[returnedKey] !== undefined) {
+      const data = returned.parse(info[returnedKey]);
+      if (data.previous) {
+        const prior = byId.get(data.previous);
+        if (
+          !prior ||
+          !(
+            e.parents.includes(data.previous) ||
+            e.parents.some(
+              (id) =>
+                JSON.stringify(returnRecord(byId.get(id))) ===
+                JSON.stringify(data),
+            )
+          ) ||
+          prior.target !== e.target ||
+          prior.eng !== e.eng ||
+          prior.payload.kind !== "paper" ||
+          !returnRecord(prior)
+        )
+          throw Error("Missing prior returned accounts check.");
+        const expected = retest(
+          { ...data, restart: false, cleared: [] },
+          prior,
+        );
+        if (
+          data.restart !== expected.restart ||
+          JSON.stringify(data.cleared) !== JSON.stringify(expected.cleared)
+        )
+          throw Error("Check the history of returned accounts exceptions.");
+      }
+    }
+    for (const key of [disclosureKey, returnedKey]) {
+      if (info[key] === undefined) continue;
+      const data =
+        key === disclosureKey
+          ? disclosure.parse(info[key])
+          : returned.parse(info[key]);
       const report = byId.get(data.report),
         r = report?.payload;
       if (
@@ -132,7 +169,11 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
             ...(r.register ? [r.register] : []),
           ])
       )
-        throw Error("Check disclosure reporting source.");
+        throw Error(
+          key === disclosureKey
+            ? "Check disclosure reporting source."
+            : "Check returned accounts reporting source.",
+        );
     }
     if (info[checksKey] !== undefined) {
       const checks = record.parse(info[checksKey]);

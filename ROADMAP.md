@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.53 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.54 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.53 linked statement notes](WORKFLOWS.md#053--linked-statement-notes) adds a preparation workspace, three template choices with separate wording, caption references, account and journal reconciliation and a local draft exchange. Word, Excel and JSON use the reviewed figures. Next steps include independent checks of returned statement drafts, broader disclosure coverage and reporting template validation.
+[0.54 returned statement checks](WORKFLOWS.md#054--returned-statement-checks) compares returned Excel drafts with the reviewed report and retained wording, recalculates totals, checks notes and carries forward explanations for unchanged findings. Automated tests exercise the inventory example offline. Broader disclosure applicability, Australian template validation, returned Word documents and arbitrary third-party layouts remain open.
+
+[0.53 linked statement notes](WORKFLOWS.md#053--linked-statement-notes) adds a preparation workspace, three template choices with separate wording, caption references, account and journal reconciliation and a local draft exchange. Word, Excel and JSON use the reviewed figures. The next milestone checks the Excel draft independently.
 
 [0.52 reporting periods](WORKFLOWS.md#052--reporting-periods) binds firm editions to a label, dates and standards references. Planning records the period assessment. Completion and the validator highlight competing dates and outstanding review. Independent evaluation of applicable compilations and field testing remain open.
 

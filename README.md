@@ -1,8 +1,12 @@
-# OpenAudit 0.53.0 · Evidence Workbench
+# OpenAudit 0.54.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.54 · Returned statement checks
+
+Under **Reporting → Check returned accounts**, compare a returned Excel draft to your original Preparation.json and the reviewed figures. Trace each difference by worksheet and cell, inspect both periods, download a marked copy and retest a revised workbook. Save the check as a draft workpaper for independent review. [Try the four-difference exercise](WORKFLOWS.md#054--returned-statement-checks) and [check the file limits](deployment/HARDENING.md#returned-workbooks). Keep both input files separately.
 
 ## 0.53 · Linked statement notes
 

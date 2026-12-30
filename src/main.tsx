@@ -1,3 +1,5 @@
+import { ReturnedAccounts } from "./returns-ui";
+import { returnedKey } from "./returned";
 import { programmeKey, touchesProgramme } from "./programme";
 import {
   workspaceTitle,
@@ -544,7 +546,8 @@ function App({ win }: { win?: WindowsUI }) {
       if (extensions) revision.extensions = extensions;
       await save(
         [...attachments, revision],
-        extensions?.[controlKey] ||
+        extensions?.[returnedKey] ||
+          extensions?.[controlKey] ||
           (touchesProgramme(revision) &&
             (extensions?.[programmeKey] ||
               ev.some((v) => v.extensions?.[programmeKey])))
@@ -1175,6 +1178,13 @@ function App({ win }: { win?: WindowsUI }) {
                     actor={context.actor}
                     disabled={!controls.state.canImport}
                   />
+                  <ReturnedAccounts
+                    key={"returned-" + eng}
+                    events={ev}
+                    actor={context.actor}
+                    append={append}
+                    disabled={!controls.state.canImport}
+                  />
                   <Trace events={ev} />
                   <Verification
                     key={"check-" + eng}
@@ -1782,7 +1792,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.53.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.54.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

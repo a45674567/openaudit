@@ -67,7 +67,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     p.set_viewport_size({"width":410,"height":820})
     p.emulate_media(color_scheme="dark")
     p.locator(".statementNote").evaluate("el=>el.scrollIntoView({block:'center'})")
-    assert p.locator(".accountsEditor").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    assert p.locator(".accountsEditor").filter(has=p.locator("[name=policy]")).evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert p.get_by_role("region", name="Account reconciliation").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     capture("note-narrow")
@@ -117,6 +117,51 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         expected=len(facts["facts"])*2
         assert len(XML.fromstring(instance).findall("{urn:openaudit:training:2026}*"))==expected
         (root/"training.xbrl").write_bytes(instance)
+        (root/"Draft accounts.xlsx").write_bytes(z.read("Draft accounts.xlsx"))
+    expand("Check returned accounts")
+    returns=p.get_by_role("region",name="Returned draft results")
+    p.get_by_label("Original Preparation.json").set_input_files(root/"Preparation.json")
+    def compare(file):
+        p.get_by_label("Returned workbook",exact=True).set_input_files(root/file)
+        click("Compare returned draft")
+    inventory, = [c for c in book["Statements"]["C"] if c.value=="Inventory"]
+    book["Statements"][f"E{inventory.row}"]="99.00"
+    book["Policies"]["C2"]="Changed company basis"
+    book.save(root/"Returned.xlsx")
+    compare("Returned.xlsx")
+    expect(returns).to_contain_text("4 differences · 4 open")
+    expect(returns).to_contain_text("Current note tie")
+    expect(returns).to_contain_text("Current · Total assets")
+    click("Hide sidebar")
+    explanation="Inspect the changed entity wording with the reviewer."
+    returns.get_by_label("Explanation for Policies!C2").fill(explanation)
+    p.set_viewport_size({"width":410,"height":820})
+    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert returns.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    p.set_viewport_size({"width":1400,"height":950})
+    click("Show sidebar")
+    returns.evaluate("el=>el.scrollIntoView({block:'start'})")
+    capture("returned")
+    save("Download marked workbook","Marked.xlsx")
+    marked=load_workbook(root/"Marked.xlsx")
+    cell=marked["Statements"][f"E{inventory.row}"]
+    assert cell.value=="99.00" and "Current note tie" in cell.comment.text
+    assert [row[6] for row in marked["Exceptions"].values if row[0]=="Explained"]==[explanation]
+    click("Save accounts check")
+    wait("Returned accounts saved in Workpapers.")
+    compare("Returned.xlsx")
+    expect(returns).to_contain_text("4 differences · 3 open")
+    compare("Draft accounts.xlsx")
+    expect(returns).to_contain_text("0 differences · 0 open · 4 no longer seen")
+    click("Save accounts check")
+    wait("Returned accounts saved in Workpapers.")
+    click("Export")
+    save("Excel evidence pack","checked.zip")
+    with ZipFile(root/"checked.zip") as z:
+        evidence=load_workbook(BytesIO(z.read("Working paper.xlsx")))
+        log=list(evidence["Returned accounts"].values)[1:]
+        assert sorted(row[10] for row in log)==sorted(["Open"]*3+["Explained","No differences"]+["No longer seen"]*4)
+        assert len({row[7] for row in log})==2
     expand("Disclosure review")
     for i in range(15):
         if i:
@@ -168,6 +213,9 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         subprocess.run([*cmd,str(root/"expanded.audit")],check=True)
     with ZipFile(root/"expanded.audit") as z:
         history=list(map(json.loads,z.read("audit-trail.jsonl").splitlines()))
+        checks=[v for v in history if "org.openaudit.returned-accounts" in v.get("extensions",{})]
+        assert len(checks)==2 and len({v["target"] for v in checks})==1
+        assert sorted(len(v["extensions"]["org.openaudit.returned-accounts"]["cleared"]) for v in checks)==[0,4]
         for key in ["disclosure","specialist"]:
             assert any("org.openaudit."+key in item.get("extensions",{}) for item in history)
     assert not errors,errors
