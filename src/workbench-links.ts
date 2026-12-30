@@ -1,3 +1,4 @@
+import { controlKey, validateDesign } from "./designer.ts";
 import { receiptKey, checkReceiptGroups } from "./intake.ts";
 import { z } from "zod";
 import { details, inspectSchedule, specialistKey } from "./specialist-tests.ts";
@@ -21,6 +22,7 @@ const resolution = z.strictObject({
 export function hasWorkbenchLinks(e: Event) {
   return [
     receiptKey,
+    controlKey,
     resolutionKey,
     openingKey,
     sourceKey,
@@ -106,6 +108,7 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
       )
         throw Error("Invalid workpaper financial source.");
     }
+    if (info[controlKey] !== undefined) validateDesign(history, e, byId);
     if (info[disclosureKey] !== undefined) {
       const data = disclosure.parse(info[disclosureKey]);
       const report = byId.get(data.report),

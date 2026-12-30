@@ -70,7 +70,9 @@ import { FileSpreadsheet } from "lucide-react";
 import { Risks } from "./risk-ui";
 import type { PaperStart } from "./risk";
 import { Research } from "./research";
-import { Designer, Programme } from "./methods-ui";
+import { Designer } from "./designer-ui";
+import { controlKey } from "./designer";
+import { Programme } from "./methods-ui";
 import { Verification, Trace } from "./verification-ui";
 import { Binder, RolloverChoice, TeamPeriod } from "./binder";
 import { carry } from "./financial";
@@ -539,7 +541,10 @@ function App({ win }: { win?: WindowsUI }) {
     return run(async () => {
       const revision = event(eng, payload, target, parents);
       if (extensions) revision.extensions = extensions;
-      await save([...attachments, revision]);
+      await save(
+        [...attachments, revision],
+        extensions?.[controlKey] ? ev : undefined,
+      );
       saved?.();
       M("");
     });
@@ -1771,7 +1776,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.47.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.48.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

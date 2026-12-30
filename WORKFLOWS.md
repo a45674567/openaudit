@@ -108,3 +108,25 @@ Use a fresh profile and the supplied fictional transactions. Let the browser fin
 With the built app on loopback port 4173, run `python test/workspace.py` and `python test/desktop.py` with Playwright and Chrome or Chromium. The first checks keyboard use, forced colours, the saved evidence link, offline companion and compact layout. The second exercises Fluent controls and simulates a detached display via the Swift bridge. The Rust tests in `src-tauri/src/placement.rs` cover negative origins, mixed scaling and small work areas.
 
 A Linux virtual display exercise with Chromium and Orca 48.1 checked the speech output log for transaction navigation, the PDF list, source selection and highlighted line. This checks announcements, not audio quality. Before acceptance, repeat the steps in each installed app with VoiceOver on macOS, Narrator on Windows and Orca on Linux. Record OS, reader, scaling and window manager. Try a monitor above or left of the main display, move the companion, unplug that display and recover the window. Verify keyboard focus, source location and saved notes after recovery. Physical hot-plug and native screen-reader acceptance remain outstanding.
+
+## 0.48 · Controlled template updates
+
+Use a fresh profile with synthetic data. Run the same version on every device and the server. Let the browser cache the app before disconnecting.
+
+### Update the inventory note
+
+To generate the sample, start the built app on loopback port 4173 and run `OA48_OUTPUT=./template-demo python test/designer.py` with Node 24, the project dependencies, Playwright and Chrome or Chromium. The script starts a temporary local test server, exercises the offline app and writes two archives, two editions and screenshots.
+
+1. In **Import → Restore .audit file**, open **Reviewed.audit**. In **Planning → Document designer**, select the current reviewed **Inventory movement** version. Expand **Previous workpaper text**. The original note has a local consignment instruction. A preparer added a July dispatch check in Workpapers. Both should appear in **Local additions**.
+2. Expand **Reuse a template**. Export the reviewed template to inspect edition 1. Try loading it over itself. The app should reject it. Load **Edition-2.json** instead and compare the wording, condition and draft preview. **Cancel template update** returns to the previous editor contents without saving.
+3. Expand **Calculation sources** within **Draft preview**. Account 1200 closed at AUD 100.00. The corrected journal reduces it by AUD 10.00. Current inventory is AUD 90.00, prior inventory is AUD 100.00 and movement is AUD −10.00. Compare the journal identifier, source file digest, trial balance, lead schedule and register revisions. Entries already reflected in the balance are excluded from adjustments.
+4. Explain the change in **Reason for update**. Save the designed draft. Confirm that the original reviewed version remains in history. The new revision must be a draft. In **Workpapers**, open **Inventory movement → Saved design and calculation sources**. Check the generated procedure against the source and recheck carried results, conclusion, evidence and owner before submitting for separate review.
+5. Use **Export → Verified portable 2.0** and restore in another fresh profile. The sample **Updated.audit** represents this point. Inspect the calculation and both retained instructions. A changed financial source requires a fresh selection of the reviewed schedule and caption. Earlier versions still show the original calculation. Resolve concurrent workpaper versions in Workpapers before updating the template.
+
+### Author and reuse
+
+A design version counts saves in the designer. The template edition advances when reusable wording or its condition changes, or when a newer edition of the same series is applied. Ordinary workpaper edits retain the design metadata. Each approval refers to one workpaper revision. Opening a template under **New design** starts a separate workpaper and requires its own heading, financial selections and review.
+
+Use **Always**, **Non-zero** for a non-zero current amount or **Movement** for a change from the comparative amount. The supported fields are `{caption}`, `{current}`, `{prior}` and `{movement}`. Local additions remain literal even when the conditional text is omitted. Text appended as separate lines after a generated procedure carries into local additions when it fits. For other edits compare the saved procedure, transfer the wording you need and confirm reconciliation before saving. Linked risk procedures remain controlled in Workpapers. Save pending work before changing views or history selections.
+
+The reusable file includes only the format, series identifier, edition, template body and condition. Review the wording for sensitive content. Imported templates have no authenticated publisher and convey no approval. See [template file controls](deployment/HARDENING.md#template-files).

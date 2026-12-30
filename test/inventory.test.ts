@@ -20,6 +20,7 @@ import { tailor } from "../src/methods.ts";
 import { draftAccounts } from "../src/accounts-pack.ts";
 import { refreshOffice, validateLinks } from "../src/exchange.ts";
 import { sourcesKey } from "../src/verification.ts";
+import { designDraft } from "../src/designer.ts";
 import { paper } from "../src/pilot.ts";
 const parquet = createRequire(import.meta.url)("parquet-wasm");
 
@@ -382,9 +383,41 @@ test("inventory sample through to note, workbook and a changed underlying source
     );
     assert.equal(readiness(second.events).reporting.status, "Reviewed");
     validateLinks(book, second.events);
+    // Recompute controlled template values on the firm server. A rejected
+    // submission must not occupy its ID or advance the second device cursor.
+    const draft = designDraft(
+      replay,
+      {
+        title: "Trace inventory",
+        version: 1,
+        caption: "Inventory",
+        body: "Recheck {current}",
+        condition: "Always",
+        local: "Retain dispatch notes.",
+      },
+      s.basis.join("/"),
+    );
+    const design = event(eng, draft.payload, uuid(), [], "Preparer");
+    design.extensions = draft.extensions;
+    assert.equal(
+      (
+        await sync([
+          {
+            ...design,
+            payload: { ...draft.payload, procedure: "Recheck 999.00" },
+          },
+        ])
+      ).status,
+      400,
+    );
+    assert.equal((await sync([design])).status, 200);
+    const received = await (
+      await sync([], devices[1].token, second.cursor)
+    ).json();
+    assert.deepEqual(received.events, [design]);
     assert.equal((await sync([changed])).status, 200);
     const delta = await (
-      await sync([], devices[1].token, second.cursor)
+      await sync([], devices[1].token, received.cursor)
     ).json();
     assert.deepEqual(
       delta.events.map((e: Event) => e.id),

@@ -1,3 +1,4 @@
+import { SavedDesign } from "./designer-ui";
 import { resolutionKey } from "./workbench-links";
 import { Reservation } from "./collaboration";
 import type { Connection } from "./store";
@@ -411,6 +412,7 @@ function PaperEditor(
         Workpapers
       </button>
       <h2>{p?.title || "New workpaper"}</h2>
+      {e && <SavedDesign events={events} entry={e} />}
       {p &&
         e &&
         props.teamConnection?.reservations &&

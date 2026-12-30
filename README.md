@@ -1,8 +1,12 @@
-# OpenAudit 0.47.0 · Evidence Workbench
+# OpenAudit 0.48.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.48 · Controlled template updates
+
+In **Planning → Document designer**, open a saved design or load a template file. Compare the new wording with the previous workpaper, reconcile any edits and save a fresh draft. Choose **Calculation sources** to see the accounts, posted adjustments and reviewed revisions behind the preview. [Run the offline inventory exercise](WORKFLOWS.md#048--controlled-template-updates) and [check the sharing limits](deployment/HARDENING.md#template-files) before exporting.
 
 ## 0.47 · Desktop workspaces
 

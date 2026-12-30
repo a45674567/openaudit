@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.47 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.48 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.47 desktop workspaces](WORKFLOWS.md#047--desktop-workspaces) adds keyboard navigation and PDF source selection, accessible page text, a separate companion selection and desktop display recovery. CI exercises offline navigation, forced colours, display geometry and shell integration. Physical display and native assistive technology acceptance remain open. The next milestone covers updating a template while retaining prior approvals, local edits and calculation sources.
+[0.48 controlled template updates](WORKFLOWS.md#048--controlled-template-updates) retains prior approvals, distinguishes reusable wording from local additions, traces signed AUD amounts to account and adjustment revisions and starts a fresh review on change. CI covers offline template exchange, the firm server, earlier designs and both portable archive formats. The next milestone covers live Office links and stale workbook rejection.
+
+[0.47 desktop workspaces](WORKFLOWS.md#047--desktop-workspaces) adds keyboard navigation and PDF source selection, accessible page text, a separate companion selection and desktop display recovery. CI exercises offline navigation, forced colours, display geometry and shell integration. Physical display and native assistive technology acceptance remain open.
 
 [0.46 portable files](WORKFLOWS.md#046--portable-audit-files) adds a local check and copy workflow. The Node, Python and Rust readers now check attachment references, index membership and revision ancestry on 2.0 files. CI exercises 24 synthetic historical envelopes and rehashed inconsistent archives. Use [compare.py](specifications/README.md#three-reader-verification) for earlier synthetic releases. Independent format adoption and external assessment remain open.
 

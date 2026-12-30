@@ -1880,3 +1880,37 @@ button.primary:focus-visible {
 @media (forced-colors:active) {
   .paper mark {background:transparent; outline: 3px solid Highlight;}
 }
+
+.designer[open] > :is(label, button, details, section, .designFields),
+.designExchange button { margin-top: 14px; }
+.designFields, .designTrace .figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 14px;
+}
+.designFields label, .designer :is(select, input, textarea) { min-width: 0; width: 100%; }
+.designer input[type="checkbox"] { width: 18px; flex: none; }
+.designer :is(label, .designFields label) { grid-template-columns: minmax(0, 1fr); }
+.designer details, .savedDesign, .designTrace {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.designCompare { background: var(--sub); border-radius: 10px; padding: 15px; }
+.designCompare p { margin-bottom: 0; }
+.designCompare :is(button, details), .designTrace .figures { margin-top: 12px; }
+.designTrace .figures {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  color: var(--dim);
+  font-size: 13px;
+}
+.designTrace .figures strong {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.designTrace table { width: 100%; }
+.designTrace tbody th { position: static; font-weight: 550; }

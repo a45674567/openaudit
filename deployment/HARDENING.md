@@ -153,3 +153,11 @@ Treat portable files, attachments and migration reports as untrusted and potenti
 Both windows can display the same synthetic evidence. Check screen sharing, mirroring and monitor visibility before opening a second workspace. Close both windows when finished. A separate selection in the companion tab does not isolate stored evidence or create a second user. Changes are shared through the local store. Save before switching and check sync status in each window.
 
 The browser opens the same app without an opener or referrer. Desktop display selection is limited to the main window and matched against current OS monitors when moving. The app does not add monitor details to engagement exports. If the selected monitor is gone, refresh the list and choose the current display. A window manager may override placement.
+
+## Template files
+
+Template exchange is manual and local. The JSON file is plaintext and limited to 32 KiB. It carries the series identifier, edition, body, condition and format. Heading, financial selection, local additions, evidence, engagement records and approvals stay out of the template file. Anything typed into the template body is shared verbatim. Inspect wording and verify the source through a trusted channel. Use synthetic wording only.
+
+The importer checks the field list, supported placeholders and edition sequence. It does not authenticate the publisher. A series identifier and edition are matching information only. Use a new review for each application. The original approval remains on the earlier revision. The server and archive restore path recompute new controlled drafts against the specified source revisions. Workpaper users may subsequently edit procedures. Compare the stored calculation with the actual wording during review. Earlier designs lack the new update metadata.
+
+The JSON template has no script, external lookup or formula language. Template exchange is separate from the full engagement archive, which includes supporting records. Keep backups of the original archives and test restoration before upgrading.

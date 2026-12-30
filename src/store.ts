@@ -651,7 +651,8 @@ async function syncOne(
   // Send source records and risk assessments before dependent work, then reviews.
   const order = (e: Event) =>
     e.payload.kind === "paper" &&
-    e.extensions?.["org.openaudit.financial-source"]
+    (e.extensions?.["org.openaudit.financial-source"] ||
+      e.extensions?.["org.openaudit.design"])
       ? 3.5
       : e.payload.kind === "decision" &&
           e.extensions?.["org.openaudit.allocations"]
