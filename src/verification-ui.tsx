@@ -1,3 +1,4 @@
+import { ExcelReview } from "./excel-review";
 import { checkOfficeExport, refreshOffice } from "./exchange";
 import { wordDraft } from "./word";
 import { useState } from "react";
@@ -418,6 +419,7 @@ export function Verification({
   );
 }
 export function Trace({ events }: { events: Event[] }) {
+  const [checking, setChecking] = useState(false);
   const [proof, setProof] = useState<{ events: Event[]; message: string }>();
   const sources = financialSources(events);
   return (
@@ -467,9 +469,11 @@ export function Trace({ events }: { events: Event[] }) {
         Only current reviewed schedules and reviewed corrections are included.
         Positive amounts are debits. Revisit linked results when sources change.
       </p>
+      <ExcelReview events={events} sources={sources} />
       <label>
         Validate balance workbook
         <input
+          disabled={checking}
           type="file"
           accept=".xlsx"
           onChange={async (e) => {
@@ -478,6 +482,7 @@ export function Trace({ events }: { events: Event[] }) {
             setProof(undefined);
             if (!file) return;
             try {
+              setChecking(true);
               const v = await checkOfficeExport(file, events);
               setProof({
                 events,
@@ -488,6 +493,8 @@ export function Trace({ events }: { events: Event[] }) {
               });
             } catch (err) {
               setProof({ events, message: String(err) });
+            } finally {
+              setChecking(false);
             }
           }}
         />

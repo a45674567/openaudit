@@ -1,3 +1,8 @@
+import {
+  writeBalances,
+  verifyBalances,
+  inspectReview,
+} from "./balance-review.ts";
 import { linkRows } from "./financial.ts";
 import Excel from "exceljs";
 import { current, event, isFrozen, type Event } from "./core.ts";
@@ -30,7 +35,7 @@ function editable(events: Event[]) {
   });
 }
 export function addExchange(book: Excel.Workbook, events: Event[]) {
-  addBalances(book, events);
+  writeBalances(book, linkRows(events));
   const papers = editable(events);
   if (!papers.length) return;
   const ws = book.addWorksheet("Updates", {
@@ -198,65 +203,23 @@ export function changes(
   if (!result.length) throw Error("No changed draft results or conclusions.");
   return result;
 }
-export async function importExchange(file: File, events: Event[], by: string) {
+export async function readWorkbook(file: File) {
   if (file.size > 10000000 || !file.name.toLowerCase().endsWith(".xlsx"))
     throw Error("Choose a macro-free XLSX file up to 10 MB.");
   const raw = await file.arrayBuffer();
   checkPackage(raw);
   const book = new Excel.Workbook();
   await book.xlsx.load(raw);
-  return changes(book, events, by, await hash(new Uint8Array(raw)));
+  return { book, digest: await hash(new Uint8Array(raw)) };
+}
+export async function importExchange(file: File, events: Event[], by: string) {
+  const { book, digest } = await readWorkbook(file);
+  return changes(book, events, by, digest);
 }
 
 // A macro-free refresh builds a new file from reviewed sources. Never patch user-supplied formulas.
-const balanceHeaders = [
-  "Engagement",
-  "Lead revision",
-  "SHA-256",
-  "Account",
-  "Caption",
-  "Unadjusted",
-  "Journal",
-  "Adjusted",
-  "Comparative",
-  "Entries",
-  "Sources",
-  "Reviewed by",
-];
-function addBalances(book: Excel.Workbook, events: Event[]) {
-  const rows = linkRows(events);
-  if (!rows.length) return;
-  const ws = book.addWorksheet("Linked balances", {
-    views: [{ state: "frozen", ySplit: 1 }],
-  });
-  ws.columns = balanceHeaders.map((header) => ({ header, width: 22 }));
-  ws.getRow(1).font = { bold: true };
-  for (const row of rows) ws.addRow(row);
-}
 export function validateLinks(book: Excel.Workbook, events: Event[]) {
-  const ws = book.getWorksheet("Linked balances"),
-    rows = linkRows(events);
-  if (!ws && !rows.length) return;
-  const expected = [balanceHeaders, ...rows];
-  if (
-    !ws ||
-    !rows.length ||
-    ws.rowCount !== expected.length ||
-    ws.columnCount !== balanceHeaders.length ||
-    ws.state !== "visible" ||
-    ws.hasMerges ||
-    ws.columns.some((c) => c.hidden) ||
-    expected.some(
-      (row, i) =>
-        ws.getRow(i + 1).hidden ||
-        row.some(
-          (value, j) => (ws.getCell(i + 1, j + 1).value ?? "") !== value,
-        ),
-    )
-  )
-    throw Error(
-      "Missing, edited or stale linked balances. Refresh from reviewed sources.",
-    );
+  verifyBalances(book, linkRows(events));
 }
 export async function refreshOffice(events: Event[]) {
   const book = new Excel.Workbook();
@@ -267,17 +230,20 @@ export async function refreshOffice(events: Event[]) {
 }
 
 export async function checkOfficeExport(file: File, events: Event[]) {
-  if (file.size > 10000000 || !file.name.toLowerCase().endsWith(".xlsx"))
-    throw Error("Choose a macro-free XLSX up to 10 MB.");
-  if (!linkRows(events).length)
-    throw Error("No current reviewed balances. Reassess the sources first.");
-  const raw = await file.arrayBuffer();
-  checkPackage(raw);
-  const book = new Excel.Workbook();
-  await book.xlsx.load(raw);
-  validateLinks(book, events);
-  return {
-    count: book.getWorksheet("Linked balances")!.rowCount - 1,
-    digest: await hash(new Uint8Array(raw)),
-  };
+  const { book, digest } = await readWorkbook(file);
+  if (
+    book.getWorksheet("Balance review") ||
+    book.worksheets.some((ws) => ws.getCell("G1").value === "Previous sources")
+  ) {
+    const review = inspectReview(book, events);
+    if (review.stale)
+      throw Error(
+        "Stale balance review. Preview a refresh before using this workbook.",
+      );
+  } else {
+    if (!linkRows(events).length)
+      throw Error("No current reviewed balances. Reassess the sources first.");
+    validateLinks(book, events);
+  }
+  return { count: book.getWorksheet("Linked balances")!.rowCount - 1, digest };
 }

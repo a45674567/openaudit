@@ -1914,3 +1914,24 @@ button.primary:focus-visible {
 }
 .designTrace table { width: 100%; }
 .designTrace tbody th { position: static; font-weight: 550; }
+
+.excelReview {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 14px 0;
+}
+.excelReview > summary {font-weight: 600;}
+.excelReview .reviewStart {display: flex; flex-wrap: wrap; gap: 12px; align-items: end;}
+.excelReview .reviewStart label {flex: 1 1 240px;}
+.excelReview > label {margin-top: 16px;}
+.excelReview :is(input, label, select) {min-width: 0; width: 100%;}
+.excelReview label {grid-template-columns: minmax(0, 1fr);}
+.excelReview section {background: var(--sub); margin-top: 14px; border-radius: 10px; padding: 12px;}
+.excelReview section h3 {margin-top: 0;}
+.excelReview table {width: 100%;}
+.excelReview tbody :is(td:nth-child(2),td:last-child) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 94px;
+  text-align: left;
+}

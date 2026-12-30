@@ -161,3 +161,11 @@ Template exchange is manual and local. The JSON file is plaintext and limited to
 The importer checks the field list, supported placeholders and edition sequence. It does not authenticate the publisher. A series identifier and edition are matching information only. Use a new review for each application. The original approval remains on the earlier revision. The server and archive restore path recompute new controlled drafts against the specified source revisions. Workpaper users may subsequently edit procedures. Compare the stored calculation with the actual wording during review. Earlier designs lack the new update metadata.
 
 The JSON template has no script, external lookup or formula language. Template exchange is separate from the full engagement archive, which includes supporting records. Keep backups of the original archives and test restoration before upgrading.
+
+## Excel review files
+
+Only use trusted synthetic exports. XLSX files are unencrypted. They include notes, reviewer labels, balances, identifiers and source fingerprints. Save to controlled local storage. Avoid sync folders, retain the original separately and dispose of test copies according to policy.
+
+OpenAudit checks supported sheet values, direct references and cached answers against the selected local engagement. It does not execute workbook formulas or certify the file safe to open. Validation cannot prove authorship, detect every formatting change or discover newer data on another device. Refresh builds a new file from reviewed records and plain notes. It discards custom formatting and unsupported workbook content. No approval, journal or note is written back to the engagement.
+
+The optional unsigned XLAM reads the selected open workbook and holds a session reference in memory. Recalculate after switches. Discard cached formula answers when the source is unavailable. The first binding and previous-source cells depend on user validation. An edited workbook could claim a false lineage. Revalidate each successor in OpenAudit. Follow [Excel acceptance guidance](../excel/README.md) and retain existing Office and PowerShell security settings.

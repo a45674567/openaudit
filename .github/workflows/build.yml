@@ -75,6 +75,14 @@ jobs:
       - name: Check the sealed app, ZIP round trip and macOS launch
         if: runner.os == 'macOS'
         run: bash test/mac-package.sh
+      - name: Parse optional Excel acceptance script
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $errors = $null
+          $script = (Resolve-Path ./excel/Test-Refresh.ps1).Path
+          [void][System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$null, [ref]$errors)
+          if ($errors) { throw ($errors | Out-String) }
       - name: Install and launch the Windows package
         if: runner.os == 'Windows'
         run: ./test/windows-package.ps1
@@ -151,6 +159,7 @@ jobs:
           python test/designer.py
           python test/practice.py
           python test/advanced.py
+          python test/office.py
           python test/rollover.py
           python test/devices.py
           python test/pilot.py

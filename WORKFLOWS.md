@@ -130,3 +130,15 @@ A design version counts saves in the designer. The template edition advances whe
 Use **Always**, **Non-zero** for a non-zero current amount or **Movement** for a change from the comparative amount. The supported fields are `{caption}`, `{current}`, `{prior}` and `{movement}`. Local additions remain literal even when the conditional text is omitted. Text appended as separate lines after a generated procedure carries into local additions when it fits. For other edits compare the saved procedure, transfer the wording you need and confirm reconciliation before saving. Linked risk procedures remain controlled in Workpapers. Save pending work before changing views or history selections.
 
 The reusable file includes only the format, series identifier, edition, template body and condition. Review the wording for sensitive content. Imported templates have no authenticated publisher and convey no approval. See [template file controls](deployment/HARDENING.md#template-files).
+
+## 0.49 · Excel review and refresh
+
+Open the synthetic inventory case. In **Reporting → Balance trail → Excel review and refresh** select the reviewed trial balance and choose **Start Excel review**. The first sheet links to signed decimal text on the second sheet, so it works offline with macros disabled. Enter a short plain-text note in E3, recalculate and save the workbook. Check **Validate balance workbook**.
+
+For a reproducible exercise, run `OA49_OUTPUT=./samples python test/office.py` with the browser test dependencies and the built app on 127.0.0.1 port 4173. Import **Revised.audit** in a clean profile. A further reviewed AUD 5 inventory write-down changes the register while the lead revision stays the same.
+
+1. Select **Original.xlsx** in **Validate balance workbook**. Expect a stale result. Select it in **Review workbook to refresh**. Check both changed accounts, the journal IDs, the previous and current references and the input digest.
+2. Choose **Save refreshed copy** with a different filename. Verify that account 1200 moves from 90.00 to 85.00, 6000 moves from 10.00 to 15.00 and the inventory comparative stays 100.00. Reassess the carried note. Validate the new copy against the current engagement.
+3. Edit a source amount in a disposable copy and retry. Refresh should stop. A new, missing or renamed account requires a fresh review and manual reconciliation. An unreviewed change requires a new source review.
+
+[Desktop Excel exercise and optional add-in](excel/README.md#refreshing-a-reviewed-schedule) · [Handling and trust boundaries](deployment/HARDENING.md#excel-review-files)

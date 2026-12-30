@@ -1,8 +1,12 @@
-# OpenAudit 0.48.0 · Evidence Workbench
+# OpenAudit 0.49.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.49 · Excel review and refresh
+
+Under **Reporting → Balance trail**, start a macro-free Excel review. Compare an earlier workbook with the current reviewed balances and carry notes by account into a separate copy. [Try the inventory write-down](WORKFLOWS.md#049--excel-review-and-refresh) and [check the optional desktop Excel add-in](excel/README.md#refreshing-a-reviewed-schedule). Native Excel acceptance remains open.
 
 ## 0.48 · Controlled template updates
 

@@ -145,20 +145,21 @@ export function carry(
   return selected;
 }
 export function linkRows(events: Event[]) {
-  return financialSources(events).flatMap((s) =>
-    s.rows.map((r) => [
-      events[0].eng,
-      s.id,
-      s.hash,
-      r.account,
-      r.caption,
-      decimal(BigInt(r.original)),
-      decimal(BigInt(r.change)),
-      decimal(BigInt(r.closing)),
-      r.prior === null ? "" : decimal(BigInt(r.prior)),
-      r.entries.join(", "),
-      s.basis.join(", "),
-      s.reviews.map((r) => r.by).join(", "),
-    ]),
-  );
+  return financialSources(events).flatMap((s) => sourceRows(events[0].eng, s));
+}
+export function sourceRows(eng: string, s: Financial) {
+  return s.rows.map((r) => [
+    eng,
+    s.id,
+    s.hash,
+    r.account,
+    r.caption,
+    decimal(BigInt(r.original)),
+    decimal(BigInt(r.change)),
+    decimal(BigInt(r.closing)),
+    r.prior === null ? "" : decimal(BigInt(r.prior)),
+    r.entries.join(", "),
+    s.basis.join(", "),
+    s.reviews.map((r) => r.by).join(", "),
+  ]);
 }

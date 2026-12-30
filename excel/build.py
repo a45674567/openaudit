@@ -73,12 +73,12 @@ def build():
     for cls in ['Sheet1.cls','ThisWorkbook.cls']:
         assert all(line.startswith('Attribute VB_') for line in modules[cls].splitlines() if line)
     buttons = ElementTree.fromstring(ribbon).findall('.//{*}button')
-    assert len(buttons)==4
+    assert len(buttons)==5
     for button in buttons:
         assert 'Public Sub '+button.attrib['onAction']+'(' in source
     with ZipFile('Excel.zip','x',ZIP_DEFLATED) as dest:
         dest.write(output)
-        for name in ['README.md','OpenAudit.bas','ribbon.xml','requirements.txt','build.py','NOTICE.md']:
+        for name in ['README.md','OpenAudit.bas','ribbon.xml','requirements.txt','build.py','NOTICE.md','Test-Refresh.ps1']:
             dest.write(ROOT/name,name)
         dest.write(ROOT.parent/'LICENSE','LICENSE')
     return Path('Excel.zip').read_bytes()
@@ -92,4 +92,4 @@ if __name__=='__main__':
         result=build()
     with args.output.open('xb') as dest:
         dest.write(result)
-    print("Add-in verified against VBA source and four ribbon commands.")
+    print("Add-in verified against VBA source and five ribbon commands.")
