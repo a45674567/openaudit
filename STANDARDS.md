@@ -1,6 +1,6 @@
 # Australian audit documentation checks
 
-OpenAudit 0.25 compares recorded facts with selected documentation requirements. The [shared checks](src/standards.ts) run in **Completion → Australian standards checks** and in the portable validator. This is a software validation matrix for synthetic trials. It carries no AUASB endorsement, independent professional validation or opinion about an engagement.
+OpenAudit compares recorded facts with selected documentation requirements. The [shared checks](src/standards.ts) run in **Completion → Australian standards checks** and in the portable validator. This is a software validation matrix for synthetic trials. It carries no AUASB endorsement, independent professional validation or opinion about an engagement.
 
 ## Interpret the result
 
@@ -31,6 +31,14 @@ node --test test/standards.test.ts test/hardening.test.ts test/quality.test.ts t
 The validator checks archive integrity first. With `--standards`, status 1 indicates a file error or attention items. Status 2 indicates a command usage error. Status 0 leaves all professional judgement with the reviewer. JSON output is one object per path with file integrity, event count, criteria version, counts, rule identifiers, references and relevant revision IDs. Protect paths and IDs as engagement metadata. Without `--standards` the validator runs its original integrity checks.
 
 The synthetic fixtures cover incomplete and stale reviews, identity variations, missing scope, reversed timestamps, listed-status conflicts, the clearance and completion sequence, late assembly, subsequent changes, exact-cent exceptions and service report coverage. The browser walkthrough in `test/filing.py` compares the assessment before and after completion and verifies a Python round trip. Independent validation should add external cases, version-specific applicability and a documented review by a qualified auditor.
+
+## Reporting period documentation
+
+Criteria 0.52.0 adds `methodology-period` when current risks use a firm edition. This is a firm policy check supporting assessment of resources under ASQM 1 and ASA 220. The file format, exact label and review workflow are OpenAudit design choices. The software cannot determine which pronouncements apply.
+
+- **Attention** covers inconsistent reporting dates across active plans or a dated plan without review of its current revision. Retirement requires its own approval. Independent offline plans remain readable during reconciliation.
+- **Manual** identifies undated legacy plans once there are no outstanding dated-plan issues. Check those files separately.
+- **Recorded** means all active firm plans use consistent dates, contain an applicability note and have a reviewed current revision. Verify the actual references, effective dates, amendments, early adoption, firm authorisation and sufficiency of the response.
 
 ## Methodology review exercise
 

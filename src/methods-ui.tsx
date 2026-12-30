@@ -139,6 +139,17 @@ function EditionSummary({ edition }: { edition: Edition }) {
         {edition.title} · Edition {edition.edition} · {edition.area}
       </h3>
       <small>Revision · {edition.revision}</small>
+      {edition.period ? (
+        <>
+          <p>
+            <b>{edition.period.label}</b> · {edition.period.start} to{" "}
+            {edition.period.end}
+          </p>
+          <p>AUASB references · {edition.period.standards}</p>
+        </>
+      ) : (
+        <p>Legacy edition · No period assessment recorded.</p>
+      )}
       <ol>
         {edition.rules.map((r, i) => (
           <li key={i}>
@@ -180,17 +191,32 @@ function Builder({
       onChange={() => say("")}
       onSubmit={(e) => {
         e.preventDefault();
-        const reason = String(
-          new FormData(e.currentTarget).get("reason") ?? "",
-        );
+        const data = new FormData(e.currentTarget);
+        const reason = String(data.get("reason") ?? "");
         try {
           if (edition) checkEdition(events, edition);
+          const review = edition?.period
+            ? {
+                start: String(data.get("start")),
+                end: String(data.get("end")),
+                note: String(data.get("periodNote")).trim(),
+              }
+            : undefined;
+          if (
+            edition?.period &&
+            (review?.start !== edition.period.start ||
+              review.end !== edition.period.end)
+          )
+            throw Error(
+              "The engagement dates differ from the approved period. Check the dates or request another edition.",
+            );
           const draft = planDraft(
             profile,
             Object.fromEntries(exclude.map((r) => [r.key, omitted[r.key]])),
             reason,
             actor,
             edition,
+            review,
           );
           void append(
             draft.payload,
@@ -208,6 +234,34 @@ function Builder({
         }
       }}
     >
+      {edition?.period && (
+        <fieldset className="methodRule">
+          <legend>Check period applicability</legend>
+          <p>
+            Approved for {edition.period.label} · {edition.period.start} to{" "}
+            {edition.period.end}
+          </p>
+          <p>AUASB references · {edition.period.standards}</p>
+          <p>
+            Enter the dates from the engagement terms. Verify each compilation
+            and any transition provisions independently.
+          </p>
+          <div className="riskGrid">
+            <label>
+              Engagement start date
+              <input type="date" name="start" required />
+            </label>
+            <label>
+              Engagement end date
+              <input type="date" name="end" required />
+            </label>
+          </div>
+          <label>
+            Why this edition applies
+            <textarea required name="periodNote" maxLength={1500} />
+          </label>
+        </fieldset>
+      )}
       <p>{scenarios[area].risk}</p>
       <label>
         {scenarios[area].question}
@@ -326,6 +380,14 @@ export function ProgrammeRecord({ entry }: { entry: Event }) {
         <b>{profile.exposure ? "Yes" : "No"}</b>
       </p>
       <p>Selected factors · {applied.join(", ") || "None"}</p>
+      {basis.periodReview && (
+        <p>
+          <strong>Period assessment · {basis.edition?.period?.label}</strong>
+          <br />
+          {basis.periodReview.start} to {basis.periodReview.end} ·{" "}
+          {basis.periodReview.note}
+        </p>
+      )}
       <p>{basis.reason}</p>
       <details>
         <summary>

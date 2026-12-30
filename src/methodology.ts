@@ -46,17 +46,48 @@ export const content = z.strictObject({
       "Use distinct procedure wording.",
     ),
 });
+const date = z.iso
+  .date()
+  .refine(
+    (s) => s >= "1900" && s < "9900",
+    "Use a year from 1900 through 9899.",
+  );
+const period = z
+  .strictObject({
+    label: wording.max(120),
+    start: date,
+    end: date,
+    standards: wording,
+  })
+  .refine(
+    (p) => p.start <= p.end,
+    "The reporting period must end on or after its start.",
+  );
+export const periodReview = z.strictObject({
+  start: date,
+  end: date,
+  note: wording,
+});
+export type PeriodReview = z.infer<typeof periodReview>;
 export const methodology = content.extend({
+  // Undated records remain readable in historical firm journals.
+  period: period.optional(),
   kind: z.literal("Methodology"),
   status: z.enum(["Draft", "Approved", "Withdrawn"]),
 });
 // A distribution file contains only the public rules and revision references.
 // Review notes, staff, system links and the rest of the firm journal stay private.
-export const editionSchema = content.extend({
-  format: z.literal("OpenAudit Methodology 1"),
-  series: z.uuid(),
-  revision: z.uuid(),
-});
+export const editionSchema = content
+  .extend({
+    series: z.uuid(),
+    revision: z.uuid(),
+    format: z.enum(["OpenAudit Methodology 1", "OpenAudit Methodology 2"]),
+    period: period.optional(),
+  })
+  .refine(
+    (e) => (e.format === "OpenAudit Methodology 2") === !!e.period,
+    "Only format 2 editions include a mandatory reporting period.",
+  );
 export type Edition = z.infer<typeof editionSchema>;
 export async function readEdition(file: File) {
   if (!file.name.toLowerCase().endsWith(".json") || file.size > 128000)

@@ -267,8 +267,12 @@ export async function firmBook(entries: Entry[], today: string) {
         "Assertion",
         "Method",
         "Procedure",
+        "Reporting period",
+        "Period start",
+        "Period end",
+        "AUASB references",
       ],
-      [40, 40, 12, 32, 22, 16, 24, 16, 28, 26, 24, 70],
+      [40, 40, 12, 32, 22, 16, 24, 16, 28, 26, 24, 70, 24, 16, 16, 60],
       editions.flatMap((e) =>
         e.data.rules.map((r) => [
           e.target,
@@ -283,6 +287,10 @@ export async function firmBook(entries: Entry[], today: string) {
           r.assertion,
           r.method,
           r.procedure,
+          e.data.period?.label ?? "Legacy · no period",
+          e.data.period?.start ?? "",
+          e.data.period?.end ?? "",
+          e.data.period?.standards ?? "",
         ]),
       ),
     );

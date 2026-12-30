@@ -1,9 +1,15 @@
-import { editionSchema, triggers, type Edition } from "./methodology.ts";
+import {
+  periodReview,
+  type PeriodReview,
+  editionSchema,
+  triggers,
+  type Edition,
+} from "./methodology.ts";
 import { checkRevisions } from "./format.ts";
 // AU-2 is a replayable edition. Keep its rules and AU-1 starter wording
 // stable when adding future editions so prior decisions can still be read.
 import { z } from "zod";
-import { uuid, type Event } from "./core.ts";
+import { current, uuid, type Event } from "./core.ts";
 import { identity } from "./quality.ts";
 import { library, type Area } from "./methods.ts";
 import { riskSchema, type Risk, type Step } from "./risk.ts";
@@ -219,22 +225,31 @@ export function recommendations(input: Profile, edition?: Edition) {
   return rows;
 }
 const memo = z.string().trim().max(2000);
-const basisSchema = z.strictObject({
-  version: z.literal("AU-2"),
-  profile: profileSchema,
-  edition: editionSchema.optional(),
-  reason: z.string().trim().min(1).max(5000),
-  choices: z
-    .array(
-      z.strictObject({
-        key: z.string(),
-        step: z.uuid().nullable(),
-        exclusion: memo,
-      }),
-    )
-    .min(1)
-    .max(20),
-});
+const basisSchema = z
+  .strictObject({
+    version: z.literal("AU-2"),
+    profile: profileSchema,
+    edition: editionSchema.optional(),
+    periodReview: periodReview.optional(),
+    reason: z.string().trim().min(1).max(5000),
+    choices: z
+      .array(
+        z.strictObject({
+          key: z.string(),
+          step: z.uuid().nullable(),
+          exclusion: memo,
+        }),
+      )
+      .min(1)
+      .max(20),
+  })
+  .refine((b) => {
+    const approved = b.edition?.period;
+    const checked = b.periodReview;
+    return approved
+      ? checked?.start === approved.start && checked.end === approved.end
+      : !checked;
+  }, "Confirm the engagement dates against the approved reporting period and explain applicability.");
 type Basis = z.infer<typeof basisSchema>;
 const record = z.strictObject({ basis: basisSchema, change: memo });
 export function programmeInfo(e: Event) {
@@ -301,6 +316,7 @@ export function planDraft(
   reason: string,
   owner: string,
   edition?: Edition,
+  review?: PeriodReview,
 ) {
   const rows = recommendations(profile, edition);
   if (!reason.trim() || !owner.trim())
@@ -315,6 +331,7 @@ export function planDraft(
     version: "AU-2",
     profile,
     ...(edition ? { edition } : {}),
+    ...(review ? { periodReview: review } : {}),
     reason,
     choices: rows.map(({ key }) => ({
       key,
@@ -376,18 +393,61 @@ export function touchesProgramme(e: Event) {
   const p = e.payload;
   return (
     e.extensions?.[programmeKey] !== undefined ||
+    p.kind === "eng" ||
     p.kind === "risk" ||
     p.kind === "review" ||
     (p.kind === "paper" && !!p.response)
   );
 }
+// The engagement label is opaque. Never guess dates or AUASB effective dates from a year.
+function matchPeriod(history: Event[], edition: Edition, eng?: string) {
+  const period = edition.period;
+  if (!period) return;
+  const roots = history.filter(
+    (e) => e.payload.kind === "eng" && (eng === undefined || e.eng === eng),
+  );
+  const root = roots[0]?.payload;
+  if (
+    roots.length !== 1 ||
+    roots[0].target !== roots[0].eng ||
+    root?.kind !== "eng" ||
+    root.period.trim() !== period.label
+  )
+    throw Error(
+      "Reporting period mismatch. This edition requires “" +
+        period.label +
+        "”. Check the engagement or request another edition.",
+    );
+}
 // Do not reject historical plans simply because a later edition exists.
 export function checkEdition(history: Event[], edition: Edition) {
   const candidate = editionSchema.parse(edition);
+  if (!candidate.period)
+    throw Error(
+      "This legacy edition has no reporting period. Request a dated edition from the firm.",
+    );
+  matchPeriod(history, candidate);
+  const { heads, approved } = current(history);
   for (const e of history) {
     if (e.payload.kind !== "risk" || e.parents.length) continue;
     const used = programmeInfo(e)?.basis.edition;
     if (!used) continue;
+    const versions = heads.get(e.target);
+    const head = versions?.length === 1 ? versions[0] : undefined;
+    const retired =
+      head?.payload.kind === "risk" &&
+      head.payload.retirement &&
+      approved.has(head.id);
+    if (
+      !retired &&
+      used.period &&
+      candidate.period &&
+      (used.period.start !== candidate.period.start ||
+        used.period.end !== candidate.period.end)
+    )
+      throw Error(
+        "The approved dates differ from a reporting period already used in this engagement.",
+      );
     if (used.series === candidate.series && candidate.edition < used.edition)
       throw Error(
         "This edition is older than one already used in the engagement.",
@@ -426,6 +486,7 @@ export function validateProgrammes(history: Event[]) {
     }
   const seen = new Set<string>();
   const editions = new Map<string, Edition>();
+  const engagements = history.filter((e) => e.payload.kind === "eng");
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a) === JSON.stringify(b);
   for (const e of controlled) {
@@ -445,6 +506,7 @@ export function validateProgrammes(history: Event[]) {
     if (root === e) {
       const edition = info.basis.edition;
       if (edition) {
+        matchPeriod(engagements, edition, e.eng);
         const prior = editions.get(edition.revision);
         if (prior && !same(prior, edition))
           throw Error("Inconsistent methodology revision.");

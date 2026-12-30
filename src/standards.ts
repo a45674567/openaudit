@@ -1,3 +1,4 @@
+import { programmeInfo } from "./programme.ts";
 import { readiness } from "./audit.ts";
 import { filingState } from "./filing.ts";
 import { identity, qualityRecord } from "./quality.ts";
@@ -11,7 +12,7 @@ type Check = {
   detail: string;
   revisions: string[];
 };
-export const criteriaVersion = "0.25.0";
+export const criteriaVersion = "0.52.0";
 
 // These are tests of the available documentation. The auditor decides whether
 // the underlying evidence, timing, independence and conclusions are appropriate.
@@ -86,6 +87,39 @@ export function standards(events: Event[], audit = readiness(events)) {
         : "The recorded approvals identify separate preparers and reviewers, scope and timestamps.",
     invalid.map((e) => e.id),
   );
+  // Two devices may each have checked a different set of dates offline.
+  // Preserve both histories. An unreviewed retirement still counts as active.
+  const plans = audit.risks.flatMap(({ e, status }) => {
+    const basis = programmeInfo(e)?.basis;
+    return basis?.edition && status !== "Retired"
+      ? [{ id: e.id, status, period: basis.edition.period }]
+      : [];
+  });
+  if (plans.length) {
+    const dates = new Set(
+      plans.flatMap(({ period: p }) => (p ? [p.start + "/" + p.end] : [])),
+    );
+    const pending = plans.filter((p) => p.period && p.status !== "Reviewed");
+    const legacy = plans.filter((p) => !p.period);
+    const conflict = dates.size > 1;
+    add(
+      "methodology-period",
+      "ASQM 1 / ASA 220 · Firm methodology",
+      conflict || pending.length
+        ? "Attention"
+        : legacy.length
+          ? "Manual"
+          : "Recorded",
+      conflict
+        ? "Inconsistent reporting dates across current plans. Check the engagement terms, reconcile conflicting versions and independently review retirement of incorrect plans."
+        : pending.length
+          ? "Complete and independently review the period assessments in Risks. Check the reporting dates and applicable compilations."
+          : legacy.length
+            ? "Legacy plans have no period assessment. Verify applicable dates and standards separately."
+            : "Reviewed firm plans record consistent reporting dates and applicability reasons. Verify the referenced compilations, transitions and currency with the firm.",
+      plans.map((p) => p.id),
+    );
+  }
   const q = audit.quality;
   add(
     "applicability",

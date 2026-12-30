@@ -1,8 +1,12 @@
-# OpenAudit 0.51.0 · Evidence Workbench
+# OpenAudit 0.52.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.52 · Reporting periods for firm procedures
+
+In **Firm quality → Methodology**, specify the reporting period label, exact dates and applicable AUASB compilation references before director approval. In **Planning**, compare the dates with the engagement terms and record why the edition applies. **Completion → Australian standards checks** flags conflicting periods and outstanding plan reviews. [Try the period checks](WORKFLOWS.md#052--reporting-periods) with fictional data. Back up every workspace and update the server and clients together. Prior plans remain readable. Request a dated edition for new plans.
 
 ## 0.51 · Firm methodology editions
 

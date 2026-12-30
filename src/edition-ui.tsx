@@ -78,6 +78,12 @@ export function EditionEditor({
               area,
               rules,
               title: String(f.get("title")),
+              period: {
+                label: String(f.get("periodLabel")),
+                start: String(f.get("start")),
+                end: String(f.get("end")),
+                standards: String(f.get("standards")),
+              },
               edition,
             },
           });
@@ -129,6 +135,52 @@ export function EditionEditor({
           </select>
         </label>
       </div>
+      <fieldset className="methodRule">
+        <legend>Approved reporting period</legend>
+        <p>
+          Use the same period label as the engagement. Include the applicable
+          standards and compilation references in the public file.
+        </p>
+        <label>
+          Reporting period label
+          <input
+            required
+            name="periodLabel"
+            maxLength={120}
+            placeholder="FY 2026"
+            defaultValue={prior?.period?.label}
+          />
+        </label>
+        <div className="riskGrid">
+          <label>
+            Period start
+            <input
+              required
+              type="date"
+              name="start"
+              defaultValue={prior?.period?.start}
+            />
+          </label>
+          <label>
+            Period end
+            <input
+              required
+              type="date"
+              name="end"
+              defaultValue={prior?.period?.end}
+            />
+          </label>
+        </div>
+        <label>
+          AUASB compilation references
+          <textarea
+            required
+            name="standards"
+            maxLength={1500}
+            defaultValue={prior?.period?.standards}
+          />
+        </label>
+      </fieldset>
       <p>Area question · {scenarios[area].question}</p>
       {rules.map((r, i) => (
         <fieldset className="methodRule" key={i}>
@@ -263,6 +315,20 @@ export function EditionPanel({
       <p>
         {d.area} · {e.by} · {e.date}
       </p>
+      {d.period ? (
+        <>
+          <p>
+            <strong>{d.period.label}</strong> · {d.period.start} to{" "}
+            {d.period.end}
+          </p>
+          <p>AUASB references · {d.period.standards}</p>
+        </>
+      ) : (
+        <p>
+          Legacy edition without a reporting period. Create the next edition and
+          obtain approval before distribution.
+        </p>
+      )}
       {e.change && <p>{e.change}</p>}
       <ol>
         {d.rules.map((r, i) => (
@@ -282,10 +348,10 @@ export function EditionPanel({
         </p>
       ) : (
         <>
-          {draft && (own || !director) && (
+          {draft && d.period && (own || !director) && (
             <p>A different firm director must review this draft.</p>
           )}
-          {(draft || ready) && director && !(draft && own) && (
+          {((draft && d.period) || ready) && director && !(draft && own) && (
             <details>
               <summary>{draft ? "Review edition" : "Withdraw edition"}</summary>
               <form
@@ -321,13 +387,15 @@ export function EditionPanel({
             </details>
           )}
           {ready &&
+            d.period &&
             (pending ? (
               <p>Sync pending firm changes before export.</p>
             ) : (
               <>
                 <p>
-                  Export includes the title, area, rules and revision IDs. Check
-                  the wording for sensitive information before sharing.
+                  Export includes the title, area, period, references, rules and
+                  revision IDs. Check the wording for sensitive information
+                  before sharing.
                 </p>
                 <button
                   disabled={busy}

@@ -2332,6 +2332,11 @@ export async function workbook(events: Event[], exercise = false) {
           "Firm edition",
           "Series",
           "Methodology revision",
+          "Reporting period",
+          "Period start",
+          "Period end",
+          "AUASB references",
+          "Period assessment",
         ])
       : undefined;
     for (const { e, risk: r, status, steps, done, gaps } of audit.risks) {
@@ -2369,6 +2374,12 @@ export async function workbook(events: Event[], exercise = false) {
             basis.edition?.edition,
             basis.edition?.series,
             basis.edition?.revision,
+            basis.edition?.period?.label ??
+              (basis.edition ? "Legacy · no period" : undefined),
+            basis.periodReview?.start,
+            basis.periodReview?.end,
+            basis.edition?.period?.standards,
+            basis.periodReview?.note,
           ]);
         }
       }

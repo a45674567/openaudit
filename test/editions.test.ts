@@ -1,3 +1,5 @@
+import { standards } from "../src/standards.ts";
+import type { Event as EntryEvent } from "../src/core.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -35,6 +37,17 @@ const body = {
   edition: 1,
   rules: [rule],
 };
+const period = {
+  label: "2026",
+  start: "2025-07-01",
+  end: "2026-06-30",
+  standards: "Synthetic ASA 315 and 330 compilation register, edition A",
+};
+const review = {
+  start: period.start,
+  end: period.end,
+  note: "Checked the reporting dates and applicable compilations against the synthetic terms.",
+};
 function setup() {
   const id = uuid();
   const draft = appendEntry(
@@ -48,7 +61,12 @@ function setup() {
       system: system.id,
       change: "",
       parents: [],
-      data: { kind: "Methodology", ...body, status: "Draft" },
+      data: {
+        kind: "Methodology",
+        ...body,
+        period,
+        status: "Draft",
+      },
     },
     "officer",
   );
@@ -206,7 +224,14 @@ test("pinned editions survive both formats, never imply engagement approval and 
   const { edition } = setup(),
     { root, eng } = riskFixture();
   function create(ed: Edition) {
-    const draft = planDraft(profile, {}, "Investigate overrides", "Alex", ed);
+    const draft = planDraft(
+      profile,
+      {},
+      "Investigate overrides",
+      "Alex",
+      ed,
+      review,
+    );
     const first = event(eng, draft.payload, uuid(), [], "Alex");
     first.extensions = draft.extensions;
     return first;
@@ -218,14 +243,17 @@ test("pinned editions survive both formats, never imply engagement approval and 
     edition: 2,
     rules: [{ ...rule, procedure: "Inspect returns and subsequent rebates." }],
   };
-  checkEdition([original], second);
+  checkEdition([root, original], second);
   const updated = create(second);
-  assert.throws(() => checkEdition([original, updated], edition), /older/i);
-  assert.throws(() =>
-    checkEdition([original], { ...edition, title: "Changed" }),
+  assert.throws(
+    () => checkEdition([root, original, updated], edition),
+    /older/i,
   );
   assert.throws(() =>
-    checkEdition([original], { ...edition, revision: uuid() }),
+    checkEdition([root, original], { ...edition, title: "Changed" }),
+  );
+  assert.throws(() =>
+    checkEdition([root, original], { ...edition, revision: uuid() }),
   );
   const log = [root, original, updated];
   for (const v2 of [false, true]) {
@@ -305,8 +333,15 @@ test("a team edition requires a director, stays out of the engagement feed and e
       last: prefix.at(-1)?.id ?? null,
       firm,
       methodologies: true,
+      methodologyPeriods: true,
     });
     await post(0, "firm", request([system]));
+    await post(
+      1,
+      "firm",
+      { ...request([draft], [system]), methodologyPeriods: false },
+      426,
+    );
     await post(1, "firm", request([draft], [system]));
     const prefix = [system, draft];
     await post(
@@ -337,6 +372,7 @@ test("a team edition requires a director, stays out of the engagement feed and e
       "Cut-off work",
       "Engagement manager",
       edition,
+      review,
     );
     const root = event(
       eng,
@@ -349,13 +385,214 @@ test("a team edition requires a director, stays out of the engagement feed and e
     risk.extensions = plan.extensions;
     const sync = { eng, cursor: 0, programmes: true, events: [root, risk] };
     await post(4, "sync", sync, 426);
-    const result = await (
-      await post(4, "sync", { ...sync, methodologies: true })
-    ).json();
+    await post(4, "sync", { ...sync, methodologies: true }, 426);
+    const capable = { ...sync, methodologies: true, methodologyPeriods: true };
+    await post(
+      4,
+      "sync",
+      {
+        ...capable,
+        events: [
+          { ...root, payload: { ...root.payload, period: "2025" } },
+          risk,
+        ],
+      },
+      400,
+    );
+    const result = await (await post(4, "sync", capable)).json();
     assert.deepEqual(result.events, [root, risk]);
+    await post(
+      4,
+      "sync",
+      {
+        ...capable,
+        events: [
+          { ...root, id: uuid(), payload: { ...root.payload, period: "2027" } },
+        ],
+      },
+      400,
+    );
     assert.ok(!JSON.stringify(result.events).includes("Compared with policy"));
     await post(4, "sync", { ...sync, events: [] }, 426);
+    await post(4, "sync", { ...sync, methodologies: true, events: [] }, 426);
   } finally {
     child.kill();
   }
+});
+
+test("the director approves the exact reporting dates and public standards references", async () => {
+  const { draft, approval, edition } = setup();
+  assert.equal(edition.format, "OpenAudit Methodology 2");
+  assert.deepEqual(edition.period, period);
+  const legacy = readJournal(
+    [system, draft, approval].map((r) => {
+      if (r.data.kind !== "Methodology") return r;
+      const { period, ...data } = r.data;
+      return { ...r, data };
+    }),
+  );
+  assert.throws(
+    () => approvedEdition(legacy, approval.id, "2026-06-11"),
+    /reporting period/i,
+  );
+  const read = (value: unknown) =>
+    readEdition(new File([JSON.stringify(value)], "rules.json"));
+  assert.deepEqual(await read(edition), edition);
+  for (const bad of [
+    { start: "2025-02-29" },
+    { start: "2026-07-01" },
+    { standards: " " },
+    { label: " " },
+    { standards: "=1" },
+    { end: "2026-06-31" },
+  ]) {
+    const altered = { ...period, ...bad };
+    await assert.rejects(read({ ...edition, period: altered }));
+    assert.throws(() =>
+      readJournal([
+        system,
+        { ...draft, data: { ...draft.data, period: altered } },
+      ]),
+    );
+  }
+  for (const altered of [
+    { ...period, standards: "Substituted" },
+    { ...period, start: "2025-07-02" },
+  ]) {
+    assert.throws(
+      () =>
+        readJournal([
+          system,
+          draft,
+          { ...approval, data: { ...approval.data, period: altered } },
+        ]),
+      /unchanged/,
+    );
+  }
+  await assert.rejects(read({ ...edition, period: undefined }));
+  await assert.rejects(read({ ...edition, format: "OpenAudit Methodology 1" }));
+});
+test("period checks bind the assessment to the engagement and survive migration", async () => {
+  const { edition } = setup(),
+    { root, eng } = riskFixture();
+  const wrong = { ...root, payload: { ...root.payload, period: "2025" } };
+  checkEdition([root], edition);
+  assert.throws(() => checkEdition([wrong], edition), /reporting period/i);
+  assert.throws(() => checkEdition([], edition));
+  const draft = (r?: typeof review) =>
+    planDraft(profile, {}, "Revenue testing", "Alex", edition, r);
+  for (const bad of [
+    undefined,
+    { ...review, note: " " },
+    { ...review, start: "2025-07-02" },
+    { ...review, end: "2026-06-29" },
+  ])
+    assert.throws(() => draft(bad));
+  assert.throws(() =>
+    planDraft(profile, {}, "test", "Alex", undefined, review),
+  );
+  const d = draft(review);
+  const first = event(eng, d.payload, uuid(), [], "Alex");
+  first.extensions = d.extensions;
+  assert.throws(
+    () => validateWorkbenchLinks([wrong, first]),
+    /reporting period/i,
+  );
+  const second = event(
+    eng,
+    { ...d.payload, controls: "Synthetic change" },
+    first.target,
+    [first.id],
+    "Alex",
+  );
+  second.extensions = structuredClone(d.extensions);
+  second.extensions["org.openaudit.programme"].basis.periodReview.note =
+    "Substituted";
+  assert.throws(() => validateWorkbenchLinks([root, first, second]));
+  for (const v2 of [false, true]) {
+    const result = await restore(
+      new File([await snapshot([root, first], v2)], "test.audit"),
+    );
+    assert.deepEqual(
+      programmeInfo(result.find((e) => e.id === first.id)!).basis.periodReview,
+      review,
+    );
+  }
+});
+
+test("completion flags parallel period conflicts until an independent retirement review, keeping legacy dates manual", () => {
+  const { root, eng } = riskFixture();
+  const { edition } = setup();
+  function make(ed: Edition) {
+    const d = planDraft(
+      profile,
+      {},
+      "Synthetic planning",
+      "Alex",
+      ed,
+      ed.period ? { ...review, start: ed.period.start } : undefined,
+    );
+    const r = event(eng, d.payload, uuid(), [], "Alex");
+    r.extensions = d.extensions;
+    return r;
+  }
+  const row = (...events: EntryEvent[]) =>
+    standards([root, ...events]).checks.find(
+      (c) => c.code === "methodology-period",
+    );
+  const a = make(edition);
+  const legacyFile: Edition = {
+    ...body,
+    format: "OpenAudit Methodology 1",
+    series: uuid(),
+    revision: uuid(),
+  };
+  const legacy = make(legacyFile);
+  validateWorkbenchLinks([root, legacy]);
+  assert.throws(() => checkEdition([root], legacyFile), /legacy/i);
+  assert.equal(row(legacy)?.result, "Manual");
+  assert.equal(row(a)?.result, "Attention");
+  const other = {
+    ...edition,
+    series: uuid(),
+    revision: uuid(),
+    period: { ...period, start: "2025-07-02" },
+  };
+  assert.throws(() => checkEdition([root, a], other), /dates differ/i);
+  const b = make(other);
+  const submit = (e: EntryEvent, retirement: string) => {
+    if (e.payload.kind !== "risk") throw Error();
+    const submitted = event(
+      eng,
+      { ...e.payload, controls: "Cut-off testing", ready: true, retirement },
+      e.target,
+      [e.id],
+      "Alex",
+    );
+    submitted.extensions = e.extensions;
+    return submitted;
+  };
+  const approve = (e: EntryEvent) =>
+    event(
+      eng,
+      {
+        kind: "review",
+        revision: e.id,
+        text: "Reviewed dates and procedure scope.",
+      },
+      e.target,
+      [],
+      "Jules",
+    );
+  const submitted = submit(a, "");
+  const initial = [a, submitted, approve(submitted)];
+  assert.equal(row(...initial)?.result, "Recorded");
+  const retirement = submit(b, "Remove duplicate dated programme");
+  const history = [...initial, b, retirement];
+  assert.match(row(...history)!.detail, /inconsistent/i);
+  assert.equal(row(...history)?.result, "Attention");
+  const final = [...history, approve(retirement)];
+  validateWorkbenchLinks([root, ...final]);
+  assert.equal(row(...final)?.result, "Recorded");
+  checkEdition([root, ...final], edition);
 });

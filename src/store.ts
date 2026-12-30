@@ -594,6 +594,7 @@ async function syncOne(
       contracts: true,
       programmes: true,
       methodologies: true,
+      methodologyPeriods: true,
     })) as {
       frozen?: boolean;
       grant: { name: string; seconds: number; role: string; device?: string };
@@ -664,6 +665,8 @@ async function syncOne(
     const capabilities = await post("profile", {});
     if (
       capabilities.programmes !== true ||
+      (capabilities.methodologyPeriods !== true &&
+        queue.some((e) => programmeInfo(e)?.basis.edition?.period)) ||
       (capabilities.methodologies !== true &&
         queue.some((e) => programmeInfo(e)?.basis.edition))
     )

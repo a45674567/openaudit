@@ -62,6 +62,7 @@ async function exchange(s: Session, cursor: number, entries: Entry[]) {
     body: JSON.stringify({
       firm: s.firm,
       methodologies: true,
+      methodologyPeriods: true,
       cursor,
       last: entries[cursor - 1]?.id ?? null,
       pending: entries.slice(cursor, cursor + 256),

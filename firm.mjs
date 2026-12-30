@@ -12,7 +12,10 @@ export function firmService(db, { encrypt, decrypt }, offlineHours) {
     put = db.prepare(
       "INSERT INTO firm_records(firm,id,actor,entry) VALUES(?,?,?,?)",
     );
-  return async (user, { firm, cursor, last, pending, methodologies }) => {
+  return async (
+    user,
+    { firm, cursor, last, pending, methodologies, methodologyPeriods },
+  ) => {
     const role = user.qualityRole;
     if (!role || !firm || user.qualityFirm !== firm || user.role === "client")
       return { status: 403, data: { denied: true } };
@@ -36,6 +39,13 @@ export function firmService(db, { encrypt, decrypt }, offlineHours) {
       if (
         methodologies !== true &&
         [...journal, ...pending].some((e) => e?.data?.kind === "Methodology")
+      )
+        return { status: 426, data: { upgrade: true } };
+      if (
+        methodologyPeriods !== true &&
+        [...journal, ...pending].some(
+          (e) => e?.data?.kind === "Methodology" && e.data.period,
+        )
       )
         return { status: 426, data: { upgrade: true } };
       const known = new Map(journal.map((e) => [e.id, e]));

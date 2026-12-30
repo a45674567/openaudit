@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.51 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.52 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.51 firm methodology editions](WORKFLOWS.md#051--firm-methodology-editions) adds controlled authorship, independent director approval, local distribution, withdrawal and historical replay of firm procedures. The [methodology review exercise](STANDARDS.md#methodology-review-exercise) identifies professional decisions that still need independent assessment. Distribution and withdrawal notices are manual. Future work includes period-specific validation, field testing and expanded financial statement preparation.
+[0.52 reporting periods](WORKFLOWS.md#052--reporting-periods) binds firm editions to a label, dates and standards references. Planning records the period assessment. Completion and the validator highlight competing dates and outstanding review. Independent evaluation of applicable compilations, field testing and expanded financial statement preparation remain open.
+
+[0.51 firm methodology editions](WORKFLOWS.md#051--firm-methodology-editions) adds controlled authorship, independent director approval, local distribution, withdrawal and historical replay of firm procedures. The [methodology review exercise](STANDARDS.md#methodology-review-exercise) identifies professional decisions that still need independent assessment. Distribution and withdrawal notices are manual.
 
 [0.50 adaptive audit programmes](WORKFLOWS.md#050--adaptive-audit-programmes) introduces the AU-2 pilot across all 13 areas. Every new plan retains the original answers and decisions, reasons for exclusions, revised procedures and review history. New tailored responses require approval before use. Browser tests exercise an offline revenue revision and a cash plan with two separate devices.
 

@@ -57,7 +57,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.51.0");
+  console.log("OpenAudit 0.52.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./access.mjs";
@@ -228,6 +228,7 @@ createServer(async (req, res) => {
         contracts: true,
         programmes: true,
         methodologies: true,
+        methodologyPeriods: true,
         hardened,
       });
     if (user.role === "client" && req.url !== "/api/requests")
@@ -625,13 +626,18 @@ async function dispatch(url, user, body) {
       p = e.payload;
     if (e.eng !== eng) return reply(400);
     if (
+      e.extensions?.[programmeKey]?.basis?.edition?.period &&
+      body.methodologyPeriods !== true
+    )
+      return reply(426, { upgrade: true });
+    if (
       e.extensions?.[programmeKey]?.basis?.edition &&
       body.methodologies !== true
     )
       return reply(426, { upgrade: true });
     if (e.extensions?.[programmeKey] !== undefined && body.programmes !== true)
       return reply(426, { upgrade: true });
-    if (p.kind === "risk") checkProgramme = true;
+    if (p.kind === "risk" || p.kind === "eng") checkProgramme = true;
     if (
       (hardened || e.extensions?.[programmeKey] !== undefined) &&
       e.by !== user.name
@@ -852,6 +858,8 @@ async function dispatch(url, user, body) {
     const change = JSON.parse(decrypt(row.event, eng + row.id + row.actor));
     const p = change.payload;
     if (
+      (body.methodologyPeriods !== true &&
+        change.extensions?.[programmeKey]?.basis?.edition?.period) ||
       (body.methodologies !== true &&
         change.extensions?.[programmeKey]?.basis?.edition) ||
       (body.programmes !== true &&

@@ -535,9 +535,14 @@ export function approvedEdition(
       e.date <= today,
     "Use a current, uncontested approved edition.",
   );
-  const { title, edition, area, rules } = e.data;
+  const { title, edition, area, rules, period } = e.data;
+  requireThat(
+    period,
+    "Create and approve a new edition with a reporting period.",
+  );
   return editionSchema.parse({
-    format: "OpenAudit Methodology 1",
+    format: "OpenAudit Methodology 2",
+    period,
     series: e.target,
     revision: e.id,
     title,
