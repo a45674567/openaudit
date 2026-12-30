@@ -1,3 +1,4 @@
+import { EditionEditor, EditionPanel } from "./edition-ui";
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -12,6 +13,7 @@ import {
 import {
   areas,
   firmState,
+  approvedEdition,
   canWrite,
   select,
   type Entry,
@@ -35,6 +37,7 @@ import "./firm.css";
 const tabs = [
   "Overview",
   "Staffing",
+  "Methodology",
   "Quality risks",
   "Independence",
   "Monitoring",
@@ -438,6 +441,15 @@ export function FirmDesk({ localName }: { localName: string }) {
           <p>Firm access expired. Reconnect to verify your permissions.</p>
           <button onClick={() => configure(true)}>Reconnect</button>
         </div>
+      ) : edit?.kind === "Methodology" ? (
+        <EditionEditor
+          state={state}
+          today={today}
+          by={by}
+          target={edit.target}
+          close={() => setEdit(undefined)}
+          submit={(e) => record(session, e)}
+        />
       ) : edit ? (
         <FirmForm
           edit={edit}
@@ -499,7 +511,48 @@ export function FirmDesk({ localName }: { localName: string }) {
                     </button>
                   ))}
                 </nav>
-                {tab === "Staffing" ? (
+                {tab === "Methodology" ? (
+                  <>
+                    <div className="firmRow">
+                      <h3>Audit methodology</h3>
+                      {add("Methodology", "New methodology")}
+                    </div>
+                    <p>
+                      Draft up to eight supplemental procedures for one area.
+                      After independent approval, export the edition for
+                      Planning. Creating a new draft stops distribution of the
+                      previous edition here. Existing engagement files keep
+                      their original procedures.
+                    </p>
+                    {select(state.current, "Methodology")
+                      .filter((e) => heads.get(e.target)?.length === 1)
+                      .map((e) => (
+                        <EditionPanel
+                          key={e.id}
+                          entry={e}
+                          read={async () => {
+                            const { w: latest } = await loadFirm(session);
+                            if (
+                              locked(latest) ||
+                              (session &&
+                                latest.cursor !== latest.entries.length)
+                            )
+                              throw Error(
+                                "Reconnect and sync pending changes before exporting.",
+                              );
+                            return approvedEdition(latest.entries, e.id, day());
+                          }}
+                          state={state}
+                          by={by}
+                          today={today}
+                          director={director}
+                          pending={!!session && entries.length !== w.cursor}
+                          revise={() => start(revise(e))}
+                          submit={(raw) => record(session, raw)}
+                        />
+                      ))}
+                  </>
+                ) : tab === "Staffing" ? (
                   <>
                     <div className="firmRow">
                       <h3>Capacity and budget</h3>

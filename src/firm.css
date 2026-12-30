@@ -103,6 +103,7 @@
   color: light-dark(#a22819, #ffafa2);
 }
 .firm form {
+  width: auto;
   grid-template-columns: minmax(0, 1fr);
 }
 .firm .group h3 {
@@ -129,3 +130,20 @@
     font-size: 14px;
   }
 }
+
+.methodRule {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 16px 0;
+  min-width: 0;
+}
+.methodRule legend { font-weight: 600; }
+.editionEditor :is(label,select,textarea,input) { width: 100%; min-width: 0; }
+.editionEditor label { grid-template-columns: minmax(0,1fr); }
+.editionPanel, .editionPanel li { overflow-wrap: anywhere; }
+.editionPanel li { margin-bottom: 12px; white-space: pre-wrap; }
+.editionPanel details { margin: 12px 0; }
+.editionPanel button, .editionEditor button { margin: 6px 8px 4px 0; }
+.programme .programmeRecord button { margin: 6px 8px; }
+.programme .programmeRecord input { width: 100%; }

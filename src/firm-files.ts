@@ -1,3 +1,4 @@
+import { triggers } from "./methodology";
 import { capacity } from "./capacity";
 import { decimal } from "./core";
 import Excel from "exceljs";
@@ -5,6 +6,11 @@ import { firmState, select, type Entry } from "./firm";
 export function fields(d: Entry["data"]) {
   return Object.entries(d).flatMap(([k, v]): [string, string][] => {
     if (k === "kind" || v === null) return [];
+    if (k === "rules" && d.kind === "Methodology")
+      return d.rules.map((r, i) => [
+        "Procedure " + (i + 1),
+        [triggers[r.when], r.assertion, r.method, r.procedure].join(" · "),
+      ]);
     if (Array.isArray(v)) return v.map((id) => [k, id]);
     if (typeof v === "object")
       return Object.entries(v).map(([field, value]) => [field, String(value)]);
@@ -244,6 +250,42 @@ export async function firmBook(entries: Entry[], today: string) {
       ),
     ),
   );
+  const editions = select(entries, "Methodology");
+  if (editions.length)
+    sheet(
+      "Methodology",
+      [
+        "Series",
+        "Revision",
+        "Edition",
+        "Title",
+        "Area",
+        "State",
+        "Actor",
+        "Date",
+        "Condition",
+        "Assertion",
+        "Method",
+        "Procedure",
+      ],
+      [40, 40, 12, 32, 22, 16, 24, 16, 28, 26, 24, 70],
+      editions.flatMap((e) =>
+        e.data.rules.map((r) => [
+          e.target,
+          e.id,
+          String(e.data.edition),
+          e.data.title,
+          e.data.area,
+          e.data.status,
+          e.by,
+          e.date,
+          triggers[r.when],
+          r.assertion,
+          r.method,
+          r.procedure,
+        ]),
+      ),
+    );
   const { jobs, rows } = capacity(entries);
   if (rows.length) {
     sheet(

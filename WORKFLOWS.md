@@ -178,3 +178,27 @@ Run `OA50_OUTPUT=./samples python test/programme.py` against the built app on 12
 Run `python test/programme_sync.py` against the same app with loopback port 4189 free. The test uses independent preparer and reviewer profiles, temporary credentials and an in-memory server. The preparer selects interbank transfers and planned control reliance. The reviewer approves the four cash procedures offline. The preparer can start work only after receiving the review.
 
 Earlier AU-1 and manually entered risks retain their existing behaviour. Use matching client and server releases for AU-2. See [security and authorship](deployment/HARDENING.md#tailored-programme-approval) and [portable records](specifications/README.md#adaptive-programmes).
+
+## 0.51 · Firm methodology editions
+
+### Author and release
+
+1. Use synthetic training data. In a clean local profile choose **Firm quality → Workspace → Restore firm backup** and select [the sample firm](examples/firm.json), or set up a quality system. Team users need separate firm quality grants. Update clients and server together.
+2. In **Methodology → New methodology** give the edition a public title and choose one audit area. Add one to eight procedures. For each, select the assertion, method and condition. **Always** adds a procedure for every plan using this edition. Other choices follow a Yes to the area question, significant risk, fraud, control reliance or outsourced processing.
+3. Save the draft. Another director reviews the wording, conditions and professional basis, records the review scope and chooses **Approve edition**. On standalone devices simulate separate roles with local profiles. Identity is self-declared. For a shared firm, sync outstanding changes before export. A conflicting edition must be reconciled in a new draft and reviewed again.
+4. Choose **Export methodology**. Inspect the title and instructions before sharing the JSON. Give the receiving team the displayed SHA-256 through a separate trusted channel. The firm backup and firm Excel workbook contain restricted records and should stay in Firm quality.
+5. **Create next edition** starts from the current text. Explain the changes. Saving ends distribution of the preceding edition in that workspace. **Withdraw edition** records a reason and blocks further exports there. Notify teams separately. Previously distributed copies stay on their devices.
+
+### Apply in Planning
+
+In **Tailor audit programme → Load firm methodology**, select the JSON file. Compare its digest with the firm's record and confirm its edition is current for this engagement. Inspect the complete list, including conditional rules. **Use this edition** sets the area and resets unsaved questionnaire answers. **Remove edition** returns to the base programme. Answer the question and set the risk factors. Explain individual exclusions and the overall selection.
+
+A draft keeps the complete edition and selected procedure identifiers. Review the frozen copy under **Risks → Original tailoring → All firm rules**. A firm approval does not approve an engagement plan. Complete and independently review that revision before starting linked work. To use a later edition, prepare a new plan and reconcile, retire and reassess superseded work explicitly. Existing versions and approvals remain in history.
+
+### Try the two revenue editions
+
+Run `OA51_OUTPUT=./samples python test/editions.py` with the browser test dependencies against the built application on 127.0.0.1 port 4173. Use clean profiles and the two generated training files.
+
+- Edition 1 compares June acceptance dates with the ledger. Edition 2 extends that work to July returns. Both add a review of manual reversals when fraud risk is selected. Answer No to variable consideration and turn on fraud. Expect five proposed procedures per edition. Turn off fraud and expect three.
+- Open Editions.audit and compare the two draft plans. The earlier wording survives. Selecting the older edition for new work in that engagement is blocked. Compare **Programme decisions** in the evidence workbook with the revision identifiers in **Methodology** in the firm workbook.
+- Run [the independent reviewer exercise](STANDARDS.md#methodology-review-exercise). Validate policy applicability and the sufficiency of the resulting procedures before considering any wider pilot.

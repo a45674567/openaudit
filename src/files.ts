@@ -2328,6 +2328,10 @@ export async function workbook(events: Event[], exercise = false) {
           "Status",
           "Risk reviewer",
           "Review scope",
+          "Methodology title",
+          "Firm edition",
+          "Series",
+          "Methodology revision",
         ])
       : undefined;
     for (const { e, risk: r, status, steps, done, gaps } of audit.risks) {
@@ -2361,6 +2365,10 @@ export async function workbook(events: Event[], exercise = false) {
             status,
             reviewer?.by,
             reviewer?.payload.kind === "review" ? reviewer.payload.text : "",
+            basis.edition?.title,
+            basis.edition?.edition,
+            basis.edition?.series,
+            basis.edition?.revision,
           ]);
         }
       }

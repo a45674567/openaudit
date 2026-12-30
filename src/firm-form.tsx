@@ -16,6 +16,7 @@ import { uuid } from "./core";
 import { identity } from "./quality";
 import { ZodError } from "zod";
 export const titles: Record<Kind, string> = {
+  Methodology: "Methodology edition",
   Assignment: "Staff assignment",
   System: "Quality system",
   Risk: "Quality risk",
@@ -98,6 +99,8 @@ const labels: Record<string, string> = {
 export function describe(e: Entry) {
   const d = e.data;
   switch (d.kind) {
+    case "Methodology":
+      return d.title + " · Edition " + d.edition + " · " + d.status;
     case "Assignment":
       return d.reference + " · " + d.person + " · " + d.start + " to " + d.end;
     case "System":

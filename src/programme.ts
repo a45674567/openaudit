@@ -1,3 +1,4 @@
+import { editionSchema, triggers, type Edition } from "./methodology.ts";
 import { checkRevisions } from "./format.ts";
 // AU-2 is a replayable edition. Keep its rules and AU-1 starter wording
 // stable when adding future editions so prior decisions can still be read.
@@ -135,7 +136,7 @@ const profileSchema = z.strictObject({
   outsourced: z.boolean(),
 });
 export type Profile = z.infer<typeof profileSchema>;
-export function recommendations(input: Profile) {
+export function recommendations(input: Profile, edition?: Edition) {
   const p = profileSchema.parse(input),
     scenario = scenarios[p.area];
   const rows: {
@@ -201,12 +202,27 @@ export function recommendations(input: Profile) {
       "Completeness",
       "Reconcile service provider outputs to the ledger and evaluate report scope, period gaps and complementary user controls.",
     ]);
+  if (edition) {
+    const source = editionSchema.parse(edition);
+    if (source.area !== p.area)
+      throw Error("Select the matching audit area for this methodology.");
+    source.rules.forEach((rule, i) => {
+      if (rule.when === "always" || p[rule.when])
+        add(
+          "firm-" + (i + 1),
+          source.title + " · " + triggers[rule.when],
+          [rule.assertion, rule.procedure],
+          rule.method,
+        );
+    });
+  }
   return rows;
 }
 const memo = z.string().trim().max(2000);
 const basisSchema = z.strictObject({
   version: z.literal("AU-2"),
   profile: profileSchema,
+  edition: editionSchema.optional(),
   reason: z.string().trim().min(1).max(5000),
   choices: z
     .array(
@@ -226,7 +242,7 @@ export function programmeInfo(e: Event) {
   return value === undefined ? undefined : record.parse(value);
 }
 export function decisions(basis: Basis) {
-  const expected = recommendations(basis.profile);
+  const expected = recommendations(basis.profile, basis.edition);
   const ids = new Set<string>();
   if (expected.length !== basis.choices.length)
     throw Error("Incomplete programme decisions.");
@@ -284,8 +300,9 @@ export function planDraft(
   omit: Record<string, string>,
   reason: string,
   owner: string,
+  edition?: Edition,
 ) {
-  const rows = recommendations(profile);
+  const rows = recommendations(profile, edition);
   if (!reason.trim() || !owner.trim())
     throw Error("Provide the assessment basis and owner.");
   if (
@@ -297,6 +314,7 @@ export function planDraft(
   const basis = basisSchema.parse({
     version: "AU-2",
     profile,
+    ...(edition ? { edition } : {}),
     reason,
     choices: rows.map(({ key }) => ({
       key,
@@ -363,6 +381,30 @@ export function touchesProgramme(e: Event) {
     (p.kind === "paper" && !!p.response)
   );
 }
+// Do not reject historical plans simply because a later edition exists.
+export function checkEdition(history: Event[], edition: Edition) {
+  const candidate = editionSchema.parse(edition);
+  for (const e of history) {
+    if (e.payload.kind !== "risk" || e.parents.length) continue;
+    const used = programmeInfo(e)?.basis.edition;
+    if (!used) continue;
+    if (used.series === candidate.series && candidate.edition < used.edition)
+      throw Error(
+        "This edition is older than one already used in the engagement.",
+      );
+    if (
+      (used.revision === candidate.revision ||
+        (used.series === candidate.series &&
+          used.edition === candidate.edition)) &&
+      JSON.stringify(used) !== JSON.stringify(candidate)
+    )
+      throw Error(
+        "Conflicting methodology edition. Verify the file with the firm.",
+      );
+    if (used.series === candidate.series && used.area !== candidate.area)
+      throw Error("The audit area changed within this series.");
+  }
+}
 export function validateProgrammes(history: Event[]) {
   const targets = new Set<string>();
   for (const e of history) {
@@ -383,6 +425,7 @@ export function validateProgrammes(history: Event[]) {
       roots.set(e.target, e);
     }
   const seen = new Set<string>();
+  const editions = new Map<string, Edition>();
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a) === JSON.stringify(b);
   for (const e of controlled) {
@@ -400,6 +443,13 @@ export function validateProgrammes(history: Event[]) {
     )
       throw Error("Keep the original programme and decisions.");
     if (root === e) {
+      const edition = info.basis.edition;
+      if (edition) {
+        const prior = editions.get(edition.revision);
+        if (prior && !same(prior, edition))
+          throw Error("Inconsistent methodology revision.");
+        editions.set(edition.revision, edition);
+      }
       if (
         !p.owner ||
         info.change ||

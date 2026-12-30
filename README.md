@@ -1,8 +1,12 @@
-# OpenAudit 0.50.0 · Evidence Workbench
+# OpenAudit 0.51.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.51 · Firm methodology editions
+
+Under **Firm quality → Methodology**, author additional procedures for one audit area. A separate director approves the unchanged draft before export. In **Planning → Tailor audit programme → Load firm methodology**, verify the file and inspect the rules. Each engagement keeps its selected edition and needs its own review. [Try two revenue editions](WORKFLOWS.md#051--firm-methodology-editions) and [check distribution limits](deployment/HARDENING.md#methodology-distribution).
 
 ## 0.50 · Adaptive audit programmes
 

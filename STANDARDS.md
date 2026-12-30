@@ -31,3 +31,16 @@ node --test test/standards.test.ts test/hardening.test.ts test/quality.test.ts t
 The validator checks archive integrity first. With `--standards`, status 1 indicates a file error or attention items. Status 2 indicates a command usage error. Status 0 leaves all professional judgement with the reviewer. JSON output is one object per path with file integrity, event count, criteria version, counts, rule identifiers, references and relevant revision IDs. Protect paths and IDs as engagement metadata. Without `--standards` the validator runs its original integrity checks.
 
 The synthetic fixtures cover incomplete and stale reviews, identity variations, missing scope, reversed timestamps, listed-status conflicts, the clearance and completion sequence, late assembly, subsequent changes, exact-cent exceptions and service report coverage. The browser walkthrough in `test/filing.py` compares the assessment before and after completion and verifies a Python round trip. Independent validation should add external cases, version-specific applicability and a documented review by a qualified auditor.
+
+## Methodology review exercise
+
+Use the [synthetic revenue editions](WORKFLOWS.md#051--firm-methodology-editions) for a professional walkthrough. Record the reviewer, engagement period, applicable AUASB compilations, edition revision, expected procedure, observed result, unresolved questions and remediation owner. This is an assessment protocol. The software does not decide compliance.
+
+| Review question | Evidence to inspect | Professional judgement still required |
+| --- | --- | --- |
+| Is the edition authorised for the period? | Firm approval, change history, conflicts, file digest and withdrawal notices | Evaluate the firm's approval process and the suitability of the resource under ASQM 1 and ASA 220. |
+| Does the assessment address premature revenue recognition? | Contract acceptance terms, variable consideration answer, fraud selection, rationale and exclusions | Evaluate fraud considerations under ASA 240 and the identified assertions and risks under ASA 315. A cleared checkbox cannot establish absence of fraud risk. |
+| Do the responses address the risk? | Trace acceptance to posting dates, examine later returns and inspect the manual reversal procedure. Compare both editions. | Evaluate nature, timing, extent, contradictory evidence and additional work under ASA 330 and ASA 500. |
+| Can a reviewer reconstruct the decisions? | Compare retained rule text, revision IDs, exclusion reasons, review scope and workpaper links after offline restoration. | Evaluate documentation sufficiency under ASA 230. Separately assess actual identity, competence and objectivity. |
+
+Document findings and obtain appropriate independent review of corrections. Passing the exercise alone does not authorise client data.

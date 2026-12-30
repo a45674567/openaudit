@@ -61,11 +61,14 @@ async function exchange(s: Session, cursor: number, entries: Entry[]) {
     },
     body: JSON.stringify({
       firm: s.firm,
+      methodologies: true,
       cursor,
       last: entries[cursor - 1]?.id ?? null,
       pending: entries.slice(cursor, cursor + 256),
     }),
   });
+  if (r.status === 426)
+    throw Error("Update OpenAudit to sync the firm methodology library.");
   if (r.status === 428) throw Error(vaultMessage);
   if (r.status === 403) return null;
   if (!r.ok)

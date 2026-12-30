@@ -331,3 +331,9 @@ In the workbench, **Check portable file** and **Verified portable 2.0** use the 
 The optional risk extension `org.openaudit.programme` contains `basis` and `change`. AU-2 basis records the version, area and five boolean profile answers, original rationale and ordered choices. A choice binds a stable rule key to a unique step UUID or a null step and an exclusion reason. The rule catalogue and starter text are versioned in src/programme.ts and src/methods.ts. Preserve them when introducing a later edition.
 
 The application replays the original draft against its rules, requires the same basis throughout the risk graph and checks the reviewer against the revision ancestry. Approval refers to the exact risk revision. A linked workpaper retains its historical revision and step. Later changes reopen work without altering that history. The reference Python and Rust readers check archive structure and integrity. Application-level methodology checks run in OpenAudit. Earlier `org.openaudit.tailoring` data remains readable.
+
+## Firm methodology editions
+
+The optional AU-2 basis field `edition` stores a strict `OpenAudit Methodology 1` object. The portable object contains `series` and `revision` UUIDs, a positive `edition` number, `title`, `area` and one to eight ordered `rules`. Each rule pairs plain procedure text with an assertion, method and one of the six fixed conditions defined in src/methodology.ts. No executable expressions are supported. Supplemental keys use the one-based position in the original rules array, including positions skipped by conditions.
+
+Application replay rebuilds the applicable procedures, preserves the basis through each risk revision and rejects inconsistent content under a repeated edition revision ID. Prior drafts with no edition retain their AU-2 behaviour. Keep approval history in the separate firm journal. Clients advertise `methodologies` when syncing these records. The portable format version remains unchanged.

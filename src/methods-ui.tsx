@@ -1,3 +1,6 @@
+import { hash } from "./bytes";
+import { readEdition, triggers, type Edition } from "./methodology";
+import { checkEdition } from "./programme";
 import { useState } from "react";
 import { library, type Area } from "./methods";
 import {
@@ -13,6 +16,7 @@ import {
 import type { Append } from "./audit";
 import type { Event } from "./core";
 type Props = {
+  events: Event[];
   actor: string;
   append: Append;
   disabled: boolean;
@@ -20,6 +24,24 @@ type Props = {
 const factors = Object.keys(switches) as (keyof typeof switches)[];
 export function Programme(props: Props) {
   const [area, set] = useState<Area>("Inventory");
+  const [edition, setEdition] = useState<Edition>(),
+    [preview, show] = useState<{ file: Edition; digest: string }>(),
+    [busy, wait] = useState(false),
+    [error, warn] = useState("");
+  function apply(file?: Edition) {
+    if (file) {
+      try {
+        checkEdition(props.events, file);
+      } catch (err) {
+        warn(String(err));
+        return;
+      }
+      set(file.area);
+    }
+    setEdition(file);
+    show(undefined);
+    warn("");
+  }
   return (
     <details className="group programme">
       <summary>Tailor audit programme</summary>
@@ -27,19 +49,115 @@ export function Programme(props: Props) {
         AU-2 · Select a synthetic scenario and assess the factors that apply. A
         second auditor must approve the plan before workpapers can use it.
       </p>
+      <details className="programmeRecord">
+        <summary>Load firm methodology</summary>
+        <p>
+          Verify the source and SHA-256 with the firm. Using a file sets its
+          audit area and resets unsaved answers. Firm rules supplement AU-2 and
+          require separate engagement review.
+        </p>
+        <label>
+          Methodology file
+          <input
+            type="file"
+            accept=".json"
+            disabled={busy || props.disabled}
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              show(undefined);
+              warn("");
+              wait(true);
+              try {
+                const value = await readEdition(file);
+                checkEdition(props.events, value);
+                show({
+                  file: value,
+                  digest: await hash(new Uint8Array(await file.arrayBuffer())),
+                });
+              } catch (err) {
+                warn(String(err));
+              } finally {
+                wait(false);
+              }
+            }}
+          />
+        </label>
+        {preview && (
+          <>
+            <EditionSummary edition={preview.file} />
+            <p>SHA-256 · {preview.digest}</p>
+            <button
+              type="button"
+              className="primary"
+              disabled={props.disabled}
+              onClick={() => apply(preview.file)}
+            >
+              Use this edition
+            </button>
+            <button type="button" onClick={() => show(undefined)}>
+              Cancel
+            </button>
+          </>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </details>
+      {edition && (
+        <div className="programmeRecord">
+          <strong>
+            {edition.title} · Edition {edition.edition}
+          </strong>
+          <button onClick={() => apply()}>Remove edition</button>
+        </div>
+      )}
       <label>
         Audit area
-        <select value={area} onChange={(e) => set(e.target.value as Area)}>
+        <select
+          disabled={!!edition}
+          value={area}
+          onChange={(e) => set(e.target.value as Area)}
+        >
           {Object.keys(library).map((v) => (
             <option key={v}>{v}</option>
           ))}
         </select>
       </label>
-      <Builder key={area} area={area} {...props} />
+      <Builder
+        key={area + (edition?.revision ?? "")}
+        area={area}
+        edition={edition}
+        {...props}
+      />
     </details>
   );
 }
-function Builder({ actor, append, disabled, area }: Props & { area: Area }) {
+function EditionSummary({ edition }: { edition: Edition }) {
+  return (
+    <section>
+      <h3>
+        {edition.title} · Edition {edition.edition} · {edition.area}
+      </h3>
+      <small>Revision · {edition.revision}</small>
+      <ol>
+        {edition.rules.map((r, i) => (
+          <li key={i}>
+            <strong>{triggers[r.when]}</strong> · {r.assertion} · {r.method}
+            <p>{r.procedure}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+function Builder({
+  actor,
+  append,
+  disabled,
+  area,
+  edition,
+  events,
+}: Props & { area: Area; edition?: Edition }) {
   const [answer, choose] = useState(""),
     [flags, set] = useState({
       significant: false,
@@ -50,7 +168,7 @@ function Builder({ actor, append, disabled, area }: Props & { area: Area }) {
     [omitted, omit] = useState<Record<string, string>>({}),
     [status, say] = useState("");
   const profile: Profile = { area, exposure: answer === "Yes", ...flags };
-  const rows = recommendations(profile);
+  const rows = recommendations(profile, edition);
   const exclude = rows.filter((r) => Object.hasOwn(omitted, r.key));
   function include(key: string) {
     const copy = { ...omitted };
@@ -66,11 +184,13 @@ function Builder({ actor, append, disabled, area }: Props & { area: Area }) {
           new FormData(e.currentTarget).get("reason") ?? "",
         );
         try {
+          if (edition) checkEdition(events, edition);
           const draft = planDraft(
             profile,
             Object.fromEntries(exclude.map((r) => [r.key, omitted[r.key]])),
             reason,
             actor,
+            edition,
           );
           void append(
             draft.payload,
@@ -192,6 +312,15 @@ export function ProgrammeRecord({ entry }: { entry: Event }) {
   return (
     <section className="programmeRecord">
       <h3>{basis.version} · Original tailoring</h3>
+      {basis.edition && (
+        <details>
+          <summary>
+            {basis.edition.title} · Edition {basis.edition.edition} · All firm
+            rules
+          </summary>
+          <EditionSummary edition={basis.edition} />
+        </details>
+      )}
       <p>
         {scenarios[profile.area].question}{" "}
         <b>{profile.exposure ? "Yes" : "No"}</b>

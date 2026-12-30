@@ -1,5 +1,6 @@
 import {
   programmeKey,
+  programmeInfo,
   touchesProgramme,
   validateProgrammes,
 } from "./programme";
@@ -592,6 +593,7 @@ async function syncOne(
       chunked: true,
       contracts: true,
       programmes: true,
+      methodologies: true,
     })) as {
       frozen?: boolean;
       grant: { name: string; seconds: number; role: string; device?: string };
@@ -658,11 +660,15 @@ async function syncOne(
     (await post("profile", {})).contracts !== true
   )
     throw Error("Update the firm server before sending contract evidence.");
-  if (
-    queue.some((e) => e.extensions?.[programmeKey] !== undefined) &&
-    (await post("profile", {})).programmes !== true
-  )
-    throw Error("Update the firm server before syncing tailored programmes.");
+  if (queue.some((e) => e.extensions?.[programmeKey] !== undefined)) {
+    const capabilities = await post("profile", {});
+    if (
+      capabilities.programmes !== true ||
+      (capabilities.methodologies !== true &&
+        queue.some((e) => programmeInfo(e)?.basis.edition))
+    )
+      throw Error("Update the firm server before syncing tailored programmes.");
+  }
   // Send a queued programme approval after its risk and before dependent papers.
   const programmes = new Set(
     queue.filter((e) => e.extensions?.[programmeKey]).map((e) => e.id),

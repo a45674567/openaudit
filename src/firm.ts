@@ -1,3 +1,4 @@
+import { methodology, editionSchema, type Edition } from "./methodology.ts";
 import { z } from "zod";
 import { identity } from "./quality.ts";
 
@@ -179,6 +180,7 @@ const data = z.discriminatedUnion("kind", [
   follow,
   evaluation,
   assignment,
+  methodology,
 ]);
 export const firmEntry = z.strictObject({
   id: z.uuid(),
@@ -286,6 +288,36 @@ function validate(e: Entry, seen: Map<string, Entry>) {
   requireThat(e.system, "Set up the quality system first.");
   const s = get(e.system).data;
   requireThat(s.kind === "System", "Invalid system reference.");
+  if (d.kind === "Methodology") {
+    const previous = parents
+      .map((p) => p.data)
+      .filter((p) => p.kind === "Methodology");
+    requireThat(
+      previous.every((v) => v.area === d.area),
+      "An edition must keep the same audit area.",
+    );
+    if (d.status === "Draft") {
+      requireThat(
+        d.edition === 1 + Math.max(0, ...previous.map((p) => p.edition)),
+        "Create the next numbered edition.",
+      );
+    } else {
+      const source = previous[0];
+      const approving = d.status === "Approved";
+      requireThat(
+        parents.length === 1 &&
+          source?.status === (approving ? "Draft" : "Approved") &&
+          parents[0].system === e.system &&
+          JSON.stringify({ ...source, status: d.status }) === JSON.stringify(d),
+        "Approve the unchanged draft or withdraw the unchanged approved edition under the current system.",
+      );
+      if (approving)
+        requireThat(
+          identity(e.by) !== identity(parents[0].by),
+          "An independent director must approve the edition.",
+        );
+    }
+  }
   if (d.kind === "Assignment")
     requireThat(
       people(s.personnel).some((n) => identity(n) === identity(d.person)),
@@ -456,6 +488,11 @@ export function appendEntry(entries: Entry[], raw: unknown, role?: FirmRole) {
     ),
     "A revision arrived. Reopen this record to compare changes.",
   );
+  if (entry.data.kind === "Methodology" && entry.data.status !== "Draft")
+    requireThat(
+      role !== "officer",
+      "A firm director must approve or withdraw an edition.",
+    );
   if (entry.data.kind !== "System")
     requireThat(
       state.system && entry.system === state.system.id,
@@ -480,4 +517,32 @@ export function appendEntry(entries: Entry[], raw: unknown, role?: FirmRole) {
   }
   validate(entry, new Map(entries.map((e) => [e.id, e])));
   return entry;
+}
+
+export function approvedEdition(
+  entries: Entry[],
+  revision: string,
+  today: string,
+): Edition {
+  const state = firmState(entries, today);
+  const e = select(state.current, "Methodology").find(
+    (v) => v.id === revision && state.heads.get(v.target)?.length === 1,
+  );
+  requireThat(
+    e &&
+      e.data.status === "Approved" &&
+      state.system?.id === e.system &&
+      e.date <= today,
+    "Use a current, uncontested approved edition.",
+  );
+  const { title, edition, area, rules } = e.data;
+  return editionSchema.parse({
+    format: "OpenAudit Methodology 1",
+    series: e.target,
+    revision: e.id,
+    title,
+    area,
+    edition,
+    rules,
+  });
 }
