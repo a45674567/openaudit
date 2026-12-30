@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.46 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.47 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.46 portable files](WORKFLOWS.md#046--portable-audit-files) adds a local check and copy workflow. The Node, Python and Rust readers now check attachment references, index membership and revision ancestry on 2.0 files. CI exercises 24 synthetic historical envelopes and rehashed inconsistent archives. Use [compare.py](specifications/README.md#three-reader-verification) for earlier synthetic releases. Independent format adoption and external assessment remain open. The next milestone covers desktop workspace accessibility and multi-monitor behaviour.
+[0.47 desktop workspaces](WORKFLOWS.md#047--desktop-workspaces) adds keyboard navigation and PDF source selection, accessible page text, a separate companion selection and desktop display recovery. CI exercises offline navigation, forced colours, display geometry and shell integration. Physical display and native assistive technology acceptance remain open. The next milestone covers updating a template while retaining prior approvals, local edits and calculation sources.
+
+[0.46 portable files](WORKFLOWS.md#046--portable-audit-files) adds a local check and copy workflow. The Node, Python and Rust readers now check attachment references, index membership and revision ancestry on 2.0 files. CI exercises 24 synthetic historical envelopes and rehashed inconsistent archives. Use [compare.py](specifications/README.md#three-reader-verification) for earlier synthetic releases. Independent format adoption and external assessment remain open.
 
 [0.45 client portal](WORKFLOWS.md#045--client-portal) exercises assigned accounts, reusable request lists, shared discussion, manual reminders, returns, fresh acknowledgements and atomic intake. Run test/intake.test.ts, test/portal.py and test/intake.py. The next format milestone compares independent readers and migration outcomes across historical fixtures. External delivery, legally validated signatures and independent security acceptance remain open.
 

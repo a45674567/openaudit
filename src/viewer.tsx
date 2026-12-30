@@ -8,6 +8,7 @@ import {
   FileText,
 } from "lucide-react";
 import { type Box, type Doc } from "./core";
+import { ReadPage } from "./read-page";
 import { render } from "./pdf";
 export function Viewer({
   doc,
@@ -34,15 +35,43 @@ export function Viewer({
     render(doc.data, page)
       .then(({ canvas, count }) => {
         if (valid) {
+          canvas.setAttribute("role", "img");
+          canvas.setAttribute(
+            "aria-label",
+            doc.name +
+              ", page " +
+              page +
+              " of " +
+              count +
+              ". Expand Page text for embedded text.",
+          );
           host.current!.replaceChildren(canvas);
           C(count);
         }
       })
-      .catch((e) => E(String(e)));
+      .catch((e) => {
+        if (valid) E(String(e));
+      });
     return () => {
       valid = false;
     };
-  }, [page, doc]);
+  }, [page, doc.data, doc.name]);
+  // Scroll only the PDF. Keep keyboard focus and the controls in place.
+  function locate(box?: Box) {
+    set?.(box);
+    if (!box) return;
+    requestAnimationFrame(() => {
+      const paper = host.current?.closest<HTMLElement>(".paper");
+      const mark = paper?.querySelector("mark");
+      if (!paper || !mark) return;
+      const target = mark.getBoundingClientRect();
+      const frame = paper.getBoundingClientRect();
+      paper.scrollBy(
+        target.left - frame.left + (target.width - paper.clientWidth) / 2,
+        target.top - frame.top + (target.height - paper.clientHeight) / 2,
+      );
+    });
+  }
   function point(e: React.PointerEvent) {
     const r = e.currentTarget.getBoundingClientRect(),
       unit = (n: number) => Math.min(1, Math.max(n, 0));
@@ -53,7 +82,11 @@ export function Viewer({
   }
   return (
     <>
-      <div className="tools">
+      <div
+        className="tools"
+        role="group"
+        aria-label={"PDF controls for " + doc.name}
+      >
         <FileText size={17} />
         <strong>{doc.name}</strong>
         <div className="grow" />
@@ -64,7 +97,12 @@ export function Viewer({
         >
           <ChevronLeft />
         </button>
-        {page} / {count}
+        <span role="status" aria-atomic="true">
+          <span className="oaAnnounce">{`Page ${page} of ${count}`}</span>
+          <span aria-hidden="true">
+            {page} / {count}
+          </span>
+        </span>
         <button
           aria-label="Next page"
           disabled={page >= count}
@@ -108,8 +146,13 @@ export function Viewer({
           <Plus />
         </button>
       </div>
-      <div className="paper">
-        {err}
+      <div
+        className="paper"
+        tabIndex={0}
+        role="region"
+        aria-label={"PDF page " + page + ", " + doc.name}
+      >
+        {err && <p role="alert">{err}</p>}
         <div
           style={{
             width: scale + "%",
@@ -146,15 +189,20 @@ export function Viewer({
           )}
         </div>
       </div>
+      <ReadPage {...{ page, doc, region }} set={set ? locate : undefined} />
       <div className="hint">
         <Scan size={15} />
         {region
           ? "Highlighted on page " + region.page
           : set
-            ? "Drag on the document to highlight evidence"
+            ? "Drag or select a line in Page text"
             : "Source document"}
         <span className="grow" />
-        {region && set && <button onClick={() => set?.()}>Clear</button>}
+        {region && set && (
+          <button type="button" onClick={() => set?.()}>
+            Clear
+          </button>
+        )}
       </div>
     </>
   );

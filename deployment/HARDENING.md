@@ -147,3 +147,9 @@ Upgrade the server, client portal and staff workstations together. Close old tab
 ## Portable file checks
 
 Treat portable files, attachments and migration reports as untrusted and potentially sensitive. Use only synthetic examples, a controlled download location and a separate retained source. The workbench checks an unencrypted .audit file in memory and creates a new 2.0 copy without opening the record in the workspace. Avoid overwriting the original in the platform save dialog. A matching internal inventory cannot establish who created or supplied the file. Retain source hashes independently. Only invoke locally controlled reader executables. The CLI's optional Rust reader is executable code, never a path supplied by the archive.
+
+## Second workspace
+
+Both windows can display the same synthetic evidence. Check screen sharing, mirroring and monitor visibility before opening a second workspace. Close both windows when finished. A separate selection in the companion tab does not isolate stored evidence or create a second user. Changes are shared through the local store. Save before switching and check sync status in each window.
+
+The browser opens the same app without an opener or referrer. Desktop display selection is limited to the main window and matched against current OS monitors when moving. The app does not add monitor details to engagement exports. If the selected monitor is gone, refresh the list and choose the current display. A window manager may override placement.

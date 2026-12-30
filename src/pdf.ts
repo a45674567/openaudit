@@ -205,3 +205,46 @@ export async function demoPDF(
   t("Thank you for your business.", 33, 531, 10, false, grey);
   return new File([new Uint8Array(await pdf.save())], invoice + ".pdf");
 }
+
+import { pageLines, type Fragment } from "./page-text";
+export async function accessiblePage(data: string, page: number) {
+  const pdf = await openPdf(data);
+  try {
+    const source = await pdf.getPage(page);
+    const vp = source.getViewport({ scale: 1 });
+    const items = (await source.getTextContent()).items;
+    const fragments: Fragment[] = [];
+    for (const t of items) {
+      if (!("str" in t)) continue;
+      const [x, y] = vp.convertToViewportPoint(t.transform[4], t.transform[5]);
+      const located =
+        !vp.rotation &&
+        !t.transform[1] &&
+        !t.transform[2] &&
+        t.transform[0] > 0 &&
+        t.transform[3] > 0 &&
+        t.width > 0 &&
+        t.height > 0 &&
+        x >= 0 &&
+        y >= t.height &&
+        x + t.width <= vp.width &&
+        y <= vp.height;
+      fragments.push({
+        text: t.str,
+        end: t.hasEOL,
+        box: located
+          ? {
+              page,
+              x: x / vp.width,
+              y: (y - t.height) / vp.height,
+              w: t.width / vp.width,
+              h: t.height / vp.height,
+            }
+          : undefined,
+      });
+    }
+    return pageLines(fragments);
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}

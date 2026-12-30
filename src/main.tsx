@@ -1,3 +1,13 @@
+import {
+  workspaceTitle,
+  workspaceKeys,
+  WorkspaceOptions,
+  companion,
+  windowSelection,
+  switchPane,
+  browseList,
+  focusAfterChange,
+} from "./workspace";
 import { PortableCheck } from "./portable-ui";
 import { verifyCopy } from "./archive";
 import { Consolidation } from "./organisation-ui";
@@ -292,7 +302,9 @@ function App({ win }: { win?: WindowsUI }) {
     async () =>
       new Map((await db.receipts.toArray()).map((r) => [r.id, r.actor])),
   );
-  const [eng, G] = useState(localStorage.getItem("eng") || ""),
+  const [eng, G] = useState(
+      windowSelection.getItem("eng") || localStorage.getItem("eng") || "",
+    ),
     [view, V] = useState("Workbench"),
     [id, I] = useState(""),
     [modal, M] = useState(""),
@@ -317,9 +329,28 @@ function App({ win }: { win?: WindowsUI }) {
     selectLayout(emptyLayout);
   }, [eng, modal]);
   const setup = useRef(false);
+  useEffect(() => {
+    if (companion && eng) windowSelection.setItem("eng", eng);
+    document.title =
+      (companion ? "Second workspace · " : "") + view + " · OpenAudit";
+  }, [eng, view]);
+  const [compact, compactMode] = useState(innerWidth <= 980);
+  useEffect(() => {
+    const changed = () => compactMode(innerWidth <= 980);
+    window.addEventListener("resize", changed);
+    return () => window.removeEventListener("resize", changed);
+  }, []);
+  function toggleSide() {
+    H(!side);
+    focusAfterChange(
+      side
+        ? 'main button[aria-label="Show sidebar"]'
+        : '.app > aside button[aria-label="Hide sidebar"]',
+    );
+  }
   function select(key: string) {
     G(key);
-    localStorage.setItem("eng", key);
+    windowSelection.setItem("eng", key);
     go("Workbench");
     M("");
   }
@@ -332,6 +363,7 @@ function App({ win }: { win?: WindowsUI }) {
     F("All");
     L(0);
     if (innerWidth < 981) H(false);
+    focusAfterChange("main > .content, main > .split > .listing, main > .gate");
   }
   async function run(fn: () => Promise<unknown>, msg = "Working…") {
     B(msg);
@@ -390,36 +422,28 @@ function App({ win }: { win?: WindowsUI }) {
   }, [eng, version]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.key === "F6" && !modal && !busy) {
-        const targets = [
-          ...document.querySelectorAll<HTMLElement>(
-            ".app > aside button, .app > nav button, main > header button, main .content, .workSplit > *",
-          ),
-        ].filter((v) => v.getClientRects().length && !v.matches(":disabled"));
-        const panes = targets.filter(
-          (v, i) =>
-            targets.findIndex((t) => t.parentElement === v.parentElement) ===
-              i || v.parentElement?.classList.contains("workSplit"),
-        );
-        if (!panes.length) return;
-        // Choose the innermost matching pane, including nested split views.
-        const focused = panes.indexOf(document.activeElement as HTMLElement);
-        const i =
-          focused >= 0
-            ? focused
-            : panes.findLastIndex((v) =>
-                v.parentElement?.matches("aside,nav,header")
-                  ? v.parentElement.contains(document.activeElement)
-                  : v.contains(document.activeElement),
-              );
-        const next =
-          i === -1
-            ? panes[e.shiftKey ? panes.length - 1 : 0]
-            : panes[(i + (e.shiftKey ? -1 : 1) + panes.length) % panes.length];
-        e.preventDefault();
-        if (!next.matches("button")) next.tabIndex = -1;
-        next.focus();
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        document.querySelector("dialog[open]")
+      )
         return;
+      if (!modal && !busy && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key === "F6") {
+          e.preventDefault();
+          switchPane(e.shiftKey);
+          return;
+        }
+        if (e.key === "F1" && !locked) {
+          e.preventDefault();
+          M(workspaceTitle);
+          return;
+        }
+        if (e.key === "Escape" && side && compact) {
+          e.preventDefault();
+          toggleSide();
+          return;
+        }
       }
       if (
         (e.ctrlKey || e.metaKey) &&
@@ -442,7 +466,7 @@ function App({ win }: { win?: WindowsUI }) {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [modal, busy, grants, eng, clock]);
+  }, [modal, busy, grants, eng, clock, compact, side]);
   const grant = grants?.get(eng);
   const locked = !grants || expired(grant);
   useEffect(() => {
@@ -553,7 +577,7 @@ function App({ win }: { win?: WindowsUI }) {
   const notice = error && (
     <div role="alert">
       {error}
-      <button onClick={() => E("")}>
+      <button aria-label="Dismiss error" onClick={() => E("")}>
         <X />
       </button>
     </div>
@@ -578,7 +602,8 @@ function App({ win }: { win?: WindowsUI }) {
     send(action) {
       const s = controls.state;
       if (s.blocked) return;
-      if (action === "Toggle") H((v) => !v);
+      if (action === "Toggle") toggleSide();
+      else if (action === "Workspace" && !locked) M(workspaceTitle);
       else if (action === "Lock" && s.vault) lockWorkspace();
       else if (destinations.has(action)) go(action);
       else if (
@@ -597,24 +622,24 @@ function App({ win }: { win?: WindowsUI }) {
       data-shell={native ? "swift" : win ? "fluent" : "standard"}
       data-side={side}
     >
-      {(native || win) && side && (
+      {side && (
         <button
           className="drawerScrim"
           aria-label="Dismiss sidebar"
-          onClick={() => H(false)}
+          onClick={toggleSide}
         />
       )}
       {native ? null : win ? (
         <win.Sidebar {...controls} />
       ) : (
         side && (
-          <aside>
+          <aside aria-label="Workspace">
             <header>
               <div className="logo">
                 <Layers />
               </div>
               OpenAudit
-              <button aria-label="Hide sidebar" onClick={() => H(false)}>
+              <button aria-label="Hide sidebar" onClick={toggleSide}>
                 <PanelLeft />
               </button>
             </header>
@@ -660,8 +685,9 @@ function App({ win }: { win?: WindowsUI }) {
           </aside>
         )
       )}
-      <main aria-label={s.title}>
+      <main aria-label={s.title} inert={!native && compact && side}>
         <div role="status" className="oaAnnounce">
+          {companion ? "Second workspace · " : ""}
           {s.title} · {s.engagement} · {s.period}
         </div>
         {native ? null : win ? (
@@ -669,7 +695,7 @@ function App({ win }: { win?: WindowsUI }) {
         ) : (
           <header className="bar">
             {!side && (
-              <button aria-label="Show sidebar" onClick={() => H(true)}>
+              <button aria-label="Show sidebar" onClick={toggleSide}>
                 <PanelLeft />
               </button>
             )}
@@ -685,6 +711,14 @@ function App({ win }: { win?: WindowsUI }) {
               onClick={() => M("Find and navigate")}
             >
               <Search />
+            </button>
+            <button
+              aria-label={workspaceTitle}
+              title="Workspaces and shortcuts (F1)"
+              disabled={locked}
+              onClick={() => M(workspaceTitle)}
+            >
+              <Layers />
             </button>
             <button disabled={!s.canExport} onClick={() => M("Export")}>
               <ArrowUpFromLine />
@@ -704,7 +738,12 @@ function App({ win }: { win?: WindowsUI }) {
         )}
         {firm && <FirmDesk localName={profile()} />}
         {!firm && locked && grants && (
-          <div className="gate group">
+          <div
+            className="gate group"
+            tabIndex={-1}
+            role="region"
+            aria-label="Access status"
+          >
             <h2>
               {grant?.blocked === "denied"
                 ? "Firm access withdrawn"
@@ -735,7 +774,11 @@ function App({ win }: { win?: WindowsUI }) {
                   "fr)",
               }}
             >
-              <section className="listing">
+              <section
+                className="listing"
+                aria-label="Transactions"
+                tabIndex={-1}
+              >
                 <div className="heading">
                   <h2>
                     Transactions <em>{list.length}</em>
@@ -767,6 +810,7 @@ function App({ win }: { win?: WindowsUI }) {
                 <label className="search">
                   <Search />
                   <input
+                    aria-label="Search transactions"
                     id="search"
                     placeholder="Search transactions"
                     value={search}
@@ -783,13 +827,18 @@ function App({ win }: { win?: WindowsUI }) {
                   <span>Amount</span>
                   <span>Status</span>
                 </div>
-                <div className="scroll">
+                <div className="scroll" onKeyDown={browseList}>
                   {list.slice(page * 100, page * 100 + 100).map((r) => (
                     <button
                       className="cols line"
                       key={r.id}
                       aria-current={r === row}
-                      onClick={() => pick(r)}
+                      tabIndex={r === row ? 0 : -1}
+                      onClick={(e) => {
+                        pick(r);
+                        if (!e.detail || innerWidth <= 830)
+                          focusAfterChange("main .detailPane");
+                      }}
                     >
                       <span>
                         {r.supplier}
@@ -846,10 +895,24 @@ function App({ win }: { win?: WindowsUI }) {
                   <b>{money(list.reduce((n, r) => n + BigInt(r.cents), 0n))}</b>
                 </footer>
               </section>
-              <section className="detailPane">
+              <section
+                className="detailPane"
+                tabIndex={-1}
+                aria-label={
+                  row
+                    ? "Evidence for " + row.supplier + " " + row.invoice
+                    : "Evidence"
+                }
+              >
                 {row ? (
                   <>
-                    <button className="back" onClick={() => I("")}>
+                    <button
+                      className="back"
+                      onClick={() => {
+                        I("");
+                        focusAfterChange("main .listing [aria-current=true]");
+                      }}
+                    >
                       <ArrowLeft />
                       Transactions
                     </button>
@@ -874,18 +937,23 @@ function App({ win }: { win?: WindowsUI }) {
               </section>
             </div>
           ) : view === "Documents" ? (
-            <div className={"split " + (docId ? "detail" : "")}>
-              <section className="listing">
+            <div className={"split workSplit " + (docId ? "detail" : "")}>
+              <section className="listing" aria-label="Invoices" tabIndex={-1}>
                 <h2>
                   Invoices <em>{docs.length}</em>
                 </h2>
-                <div className="scroll">
+                <div className="scroll" onKeyDown={browseList}>
                   {docs.map((d) => (
                     <button
                       key={d.id}
                       className="doc"
                       aria-current={d === doc}
-                      onClick={() => D(d.id)}
+                      tabIndex={doc === d ? 0 : -1}
+                      onClick={(e) => {
+                        D(d.id);
+                        if (!e.detail || innerWidth <= 830)
+                          focusAfterChange("main .detailPane");
+                      }}
                     >
                       <FileText />
                       {d.name}
@@ -896,10 +964,20 @@ function App({ win }: { win?: WindowsUI }) {
                   {!doc && "Import PDF invoices to begin."}
                 </div>
               </section>
-              <section className="detailPane">
+              <section
+                className="detailPane"
+                tabIndex={-1}
+                aria-label={doc ? "Document " + doc.name : "Document"}
+              >
                 {doc && (
                   <>
-                    <button className="back" onClick={() => D("")}>
+                    <button
+                      className="back"
+                      onClick={() => {
+                        D("");
+                        focusAfterChange("main .listing [aria-current=true]");
+                      }}
+                    >
                       <ArrowLeft />
                       Invoices
                     </button>
@@ -918,7 +996,12 @@ function App({ win }: { win?: WindowsUI }) {
               </section>
             </div>
           ) : (
-            <div className="content">
+            <div
+              className="content"
+              tabIndex={-1}
+              role="region"
+              aria-label={s.title + " tools"}
+            >
               {view === "Research" ? (
                 <Research key={eng} docs={docs} />
               ) : view === "Confirmations" ? (
@@ -1279,6 +1362,17 @@ function App({ win }: { win?: WindowsUI }) {
       {modal && (
         <Modal title={modal} close={() => M("")}>
           {notice}
+          {modal === workspaceTitle && !locked && (
+            <>
+              {workspaceKeys()}
+              <p>
+                Move through a transaction or invoice list without changing the
+                open record. Use Enter to open the focused record. In the
+                viewer, expand Page text to select evidence.
+              </p>
+              <WorkspaceOptions close={() => M("")} />
+            </>
+          )}
           {modal === "Find and navigate" && !locked && (
             <Finder
               events={ev}
@@ -1677,7 +1771,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.46.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.47.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
@@ -1703,36 +1797,10 @@ function App({ win }: { win?: WindowsUI }) {
                   >
                     Download offline training
                   </button>
-                  <p>
-                    F6 moves between panes. Shift + F6 moves back. Open a second
-                    workspace to compare records on another display. Save edits
-                    before switching.
-                  </p>
-                  {location.hash !== "#companion" && (
-                    <button
-                      type="button"
-                      disabled={locked}
-                      onClick={() =>
-                        run(async () => {
-                          if ("__TAURI_INTERNALS__" in window)
-                            await (
-                              await import("@tauri-apps/api/core")
-                            ).invoke("companion");
-                          else
-                            window.open(
-                              location.origin +
-                                location.pathname +
-                                "#companion",
-                              "_blank",
-                              "noopener,noreferrer",
-                            );
-                          M("");
-                        })
-                      }
-                    >
-                      Open second workspace
-                    </button>
-                  )}
+                  <button type="button" onClick={() => M(workspaceTitle)}>
+                    {workspaceTitle}
+                  </button>
+                  <WorkspaceOptions close={() => M("")} />
                   <label>
                     Search shortcut
                     <select
@@ -2087,13 +2155,21 @@ function Inspect({
             key={key}
             doc={d}
             region={region}
-            set={(b) => {
-              S(b);
-              if (links.some((l) => l.doc === key))
-                K([...others, { doc: key, region: b }]);
-            }}
+            set={
+              frozen
+                ? undefined
+                : (b) => {
+                    S(b);
+                    if (links.some((l) => l.doc === key))
+                      K([...others, { doc: key, region: b }]);
+                  }
+            }
           />
-          <button className="score" onClick={() => T(!details)}>
+          <button
+            className="score"
+            aria-expanded={details}
+            onClick={() => T(!details)}
+          >
             <strong>{candidate.score}/100</strong>
             {warning ||
               (candidate.score >= 90

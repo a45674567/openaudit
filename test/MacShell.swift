@@ -57,8 +57,10 @@ struct MacShellCheck {
         precondition(bar.isHidden && pane.isHidden)
         model.send("Settings")
         update(side: true, blocked: false)
+        model.send("Workspace")
+        wait { web.title == "starting/ready/Reviews/Workspace" }
         model.send("Export")
-        wait { web.title == "starting/ready/Reviews/Export" }
+        wait { web.title == "starting/ready/Reviews/Workspace/Export" }
         web.loadHTMLString("<title>locked</title>", baseURL: nil)
         wait { pane.superview == nil && bar.superview == nil }
         print("SwiftUI navigation, WebKit messaging, permissions and vault reload passed")

@@ -224,6 +224,12 @@ export function CommandBar({ state: s, send }: Controls) {
       <strong>{s.title}</strong>
       <Toolbar aria-label="Engagement files">
         <ToolbarButton
+          icon={<Layer />}
+          onClick={() => send("Workspace")}
+          aria-label="Workspaces and shortcuts"
+          title="Workspaces and shortcuts (F1)"
+        />
+        <ToolbarButton
           icon={<ArrowDownload />}
           onClick={() => send("Import")}
           disabled={!s.canImport}

@@ -1,8 +1,12 @@
-# OpenAudit 0.46.0 · Evidence Workbench
+# OpenAudit 0.47.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.47 · Desktop workspaces
+
+Open **Workspaces and shortcuts** (F1) to compare saved records in a second window. On desktop, choose a display or bring the window back after undocking. Use F6 and Shift+F6 between panes, arrow keys to browse records and Enter to open one. In the PDF viewer, **Page text and highlighting** lets you link evidence from the keyboard. [Try the offline exercise and review the testing limits](WORKFLOWS.md#047--desktop-workspaces).
 
 ## 0.46 · Portable audit files
 

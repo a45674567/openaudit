@@ -166,6 +166,9 @@ struct AuditToolbar: View {
             }
             Text(s.title).font(.headline).lineLimit(1)
             Spacer()
+            Button { model.send("Workspace") } label: {
+                Image(systemName: "rectangle.on.rectangle")
+            }.help("Workspaces and shortcuts").accessibilityLabel("Workspaces and shortcuts")
             Button { model.send("Import") } label: {
                 Label("Import", systemImage: "square.and.arrow.down")
             }.disabled(!s.canImport).help("Import")

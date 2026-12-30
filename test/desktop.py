@@ -81,6 +81,12 @@ with sync_playwright() as pw:
 
     mac = workspace("Macintosh; Intel Mac OS X 14_6", """
         window.__TAURI_INTERNALS__ = {invoke: async (cmd,args)=>{
+          if(cmd === "workspace_displays") return [["left", "Display 1"]];
+          if(cmd === "companion") {
+            window.selected = args.display;
+            if(args.display==="left") throw Error("Display detached");
+            return;
+          }
           if(cmd !== "mac_shell") throw Error(cmd);
           const first=!window.shell;
           window.shell=JSON.parse(args.state);
@@ -93,6 +99,19 @@ with sync_playwright() as pw:
     assert mac.locator('[data-shell=swift] main').bounding_box()["x"]==232
     assert mac.locator("aside").count()==0
     assert mac.evaluate("window.shell.sections.flatMap(g=>g.items).length")==30
+    send("Workspace")
+    dialog = mac.get_by_role("dialog",name="Workspaces and shortcuts")
+    display = dialog.get_by_role("combobox",name="Second workspace display")
+    display.select_option("left")
+    open_second = dialog.get_by_role("button",name="Open second workspace")
+    open_second.click()
+    dialog.get_by_role("alert").wait_for()
+    assert mac.evaluate("window.selected") == "left"
+    dialog.get_by_role("button",name="Refresh displays").click()
+    mac.wait_for_function("document.querySelector('dialog select').value===''")
+    display.select_option("here")
+    open_second.click()
+    mac.wait_for_function("!window.shell.blocked && window.selected==='here'")
     send("Analytical procedures")
     mac.get_by_text("Start analytical procedures",exact=True).wait_for()
     send("Service organisations")
