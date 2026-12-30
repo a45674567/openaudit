@@ -1,3 +1,8 @@
+import {
+  programmeKey,
+  touchesProgramme,
+  validateProgrammes,
+} from "./programme.ts";
 import { controlKey, validateDesign } from "./designer.ts";
 import { receiptKey, checkReceiptGroups } from "./intake.ts";
 import { z } from "zod";
@@ -21,6 +26,7 @@ const resolution = z.strictObject({
 });
 export function hasWorkbenchLinks(e: Event) {
   return [
+    programmeKey,
     receiptKey,
     controlKey,
     resolutionKey,
@@ -36,6 +42,7 @@ export function hasWorkbenchLinks(e: Event) {
 // Validate original revisions, including superseded work. Currentness is
 // a separate readiness check so a legitimate historic file still opens.
 export function validateWorkbenchLinks(history: Event[], batch = history) {
+  if (batch.some(touchesProgramme)) validateProgrammes(history);
   if (!batch.some(hasWorkbenchLinks)) return;
   if (batch.some((e) => e.extensions?.[receiptKey] !== undefined))
     checkReceiptGroups(history);

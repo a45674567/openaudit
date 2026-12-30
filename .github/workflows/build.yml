@@ -156,6 +156,8 @@ jobs:
           python test/evidence_phase.py
           python test/analytics.py
           python test/roadmap.py
+          python test/programme.py
+          python test/programme_sync.py
           python test/designer.py
           python test/practice.py
           python test/advanced.py

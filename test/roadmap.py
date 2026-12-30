@@ -39,7 +39,9 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     p.get_by_text("Another auditor",exact=False).wait_for()
     click("Planning")
     expand("Tailor audit programme")
-    p.get_by_label("Tailoring and exclusion reasons").fill("High inventory risk. Include all six procedures.")
+    p.locator('[name=exposure]').select_option("No")
+    p.get_by_label("Significant risk", exact=True).check()
+    p.get_by_label("Tailoring and exclusion reasons").fill("High inventory risk. Include all seven procedures.")
     shot("01-programme")
     click("Create tailored risk draft")
     p.get_by_text("Draft created. Complete",exact=False).wait_for()
@@ -89,7 +91,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         log=[json.loads(v) for v in z.read("audit-trail.jsonl").splitlines()]
         assert len([v for v in log if v.get("extensions",{}).get("org.openaudit.statement-checks")])==2
         risk=next(v['payload'] for v in log if v['payload']['kind']=='risk' and v['payload']['area']=='Inventory')
-        assert len(risk["steps"])==6 and not risk["ready"]
+        assert len(risk["steps"])==7 and not risk["ready"]
         assert any(v.get("extensions",{}).get("org.openaudit.trial",{}).get('rejected') for v in log)
     assert not errors,errors
     b.close()

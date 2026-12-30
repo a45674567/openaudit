@@ -1,3 +1,4 @@
+import { programmeKey, touchesProgramme } from "./programme";
 import {
   workspaceTitle,
   workspaceKeys,
@@ -543,7 +544,12 @@ function App({ win }: { win?: WindowsUI }) {
       if (extensions) revision.extensions = extensions;
       await save(
         [...attachments, revision],
-        extensions?.[controlKey] ? ev : undefined,
+        extensions?.[controlKey] ||
+          (touchesProgramme(revision) &&
+            (extensions?.[programmeKey] ||
+              ev.some((v) => v.extensions?.[programmeKey])))
+          ? ev
+          : undefined,
       );
       saved?.();
       M("");
@@ -1776,7 +1782,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.49.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.50.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

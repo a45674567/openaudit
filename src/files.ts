@@ -1,3 +1,4 @@
+import { decisions, programmeInfo, scenarios } from "./programme";
 import { addExchange } from "./exchange";
 import { details } from "./extraction";
 import { allocationKey, bankKey, portions, usage } from "./settlement";
@@ -2303,8 +2304,66 @@ export async function workbook(events: Event[], exercise = false) {
         e.payload.kind === "review" ? [[e.payload.revision, e] as const] : [],
       ),
     );
+    const tailored = audit.risks.some(({ e }) => programmeInfo(e))
+      ? tab("Programme decisions", [
+          "Risk revision",
+          "Edition",
+          "Area",
+          "Question",
+          "Answer",
+          "Significant",
+          "Fraud",
+          "Control reliance",
+          "Outsourced",
+          "Basis",
+          "Rule",
+          "Trigger",
+          "Assertion",
+          "Suggested procedure",
+          "Decision",
+          "Exclusion reason",
+          "Procedure ID",
+          "Current response",
+          "Change reason",
+          "Status",
+          "Risk reviewer",
+          "Review scope",
+        ])
+      : undefined;
     for (const { e, risk: r, status, steps, done, gaps } of audit.risks) {
       const reviewer = reviewsById.get(e.id);
+      const info = programmeInfo(e);
+      if (info && tailored) {
+        const { basis, change } = info,
+          { profile } = basis;
+        for (const row of decisions(basis)) {
+          const current = r.steps.find((s) => s.id === row.step);
+          tailored.addRow([
+            e.id,
+            basis.version,
+            r.area,
+            scenarios[profile.area].question,
+            profile.exposure,
+            profile.significant,
+            profile.fraud,
+            profile.reliance,
+            profile.outsourced,
+            basis.reason,
+            row.key,
+            row.trigger,
+            row.assertion,
+            row.procedure,
+            row.step ? "Included" : "Excluded",
+            row.exclusion,
+            row.step,
+            current?.procedure ?? (row.step ? "Removed" : ""),
+            change,
+            status,
+            reviewer?.by,
+            reviewer?.payload.kind === "review" ? reviewer.payload.text : "",
+          ]);
+        }
+      }
       register.addRow([
         e.target,
         e.id,

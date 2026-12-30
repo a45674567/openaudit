@@ -1,3 +1,8 @@
+import {
+  programmeKey,
+  touchesProgramme,
+  validateProgrammes,
+} from "./programme";
 import { permanent, instruction, type Instruction } from "./rollover";
 import { filingId } from "./filing-schema";
 import { verifyFiling } from "./filing";
@@ -246,6 +251,8 @@ export async function save(events: Event[], expected?: Event[]) {
           );
         if (grant) e.by = grant.name;
       }
+      if (expected && events.some(touchesProgramme))
+        validateProgrammes([...expected, ...events]);
       await checkVault();
       await db.events.bulkAdd(
         await Dexie.waitFor(Promise.all(events.map((e) => lockEvent(e)))),
@@ -507,7 +514,9 @@ async function syncOne(
       signal: AbortSignal.timeout(30000),
     });
     if (r.status === 426)
-      throw Error("Update OpenAudit to sync contract evidence.");
+      throw Error(
+        "Update OpenAudit to sync contract evidence or tailored programmes.",
+      );
     if (r.status === 428) throw Error(vaultMessage);
     if (r.status === 409) {
       const problem = await r.json();
@@ -582,6 +591,7 @@ async function syncOne(
       ...body,
       chunked: true,
       contracts: true,
+      programmes: true,
     })) as {
       frozen?: boolean;
       grant: { name: string; seconds: number; role: string; device?: string };
@@ -648,43 +658,58 @@ async function syncOne(
     (await post("profile", {})).contracts !== true
   )
     throw Error("Update the firm server before sending contract evidence.");
-  // Send source records and risk assessments before dependent work, then reviews.
+  if (
+    queue.some((e) => e.extensions?.[programmeKey] !== undefined) &&
+    (await post("profile", {})).programmes !== true
+  )
+    throw Error("Update the firm server before syncing tailored programmes.");
+  // Send a queued programme approval after its risk and before dependent papers.
+  const programmes = new Set(
+    queue.filter((e) => e.extensions?.[programmeKey]).map((e) => e.id),
+  );
+  for (const e of queue)
+    if (e.payload.kind === "paper" && e.payload.response)
+      programmes.add(e.payload.response.revision);
   const order = (e: Event) =>
-    e.payload.kind === "paper" &&
-    (e.extensions?.["org.openaudit.financial-source"] ||
-      e.extensions?.["org.openaudit.design"])
-      ? 3.5
-      : e.payload.kind === "decision" &&
-          e.extensions?.["org.openaudit.allocations"]
-        ? 0.5
-        : (e.payload.kind === "claims" || e.payload.kind === "laws") &&
-            e.payload.contracts
-          ? 2.5
-          : e.payload.kind === "quality"
-            ? 5
-            : e.payload.kind === "review"
-              ? 4
-              : e.payload.kind === "report"
-                ? 3
-                : [
-                      "lead",
-                      "register",
-                      "confirmation",
-                      "closing",
-                      "estimate",
-                      "group",
-                      "related",
-                      "representations",
-                      "laws",
-                      "claims",
-                      "services",
-                      "procedures",
-                      "governance",
-                    ].includes(e.payload.kind)
-                  ? 2
-                  : ["balance", "evaluation", "paper"].includes(e.payload.kind)
-                    ? 1
-                    : 0;
+    e.payload.kind === "review" && programmes.has(e.payload.revision)
+      ? 0.25
+      : e.payload.kind === "paper" &&
+          (e.extensions?.["org.openaudit.financial-source"] ||
+            e.extensions?.["org.openaudit.design"])
+        ? 3.5
+        : e.payload.kind === "decision" &&
+            e.extensions?.["org.openaudit.allocations"]
+          ? 0.5
+          : (e.payload.kind === "claims" || e.payload.kind === "laws") &&
+              e.payload.contracts
+            ? 2.5
+            : e.payload.kind === "quality"
+              ? 5
+              : e.payload.kind === "review"
+                ? 4
+                : e.payload.kind === "report"
+                  ? 3
+                  : [
+                        "lead",
+                        "register",
+                        "confirmation",
+                        "closing",
+                        "estimate",
+                        "group",
+                        "related",
+                        "representations",
+                        "laws",
+                        "claims",
+                        "services",
+                        "procedures",
+                        "governance",
+                      ].includes(e.payload.kind)
+                    ? 2
+                    : ["balance", "evaluation", "paper"].includes(
+                          e.payload.kind,
+                        )
+                      ? 1
+                      : 0;
   queue.sort((a, b) => order(a) - order(b) || a.at.localeCompare(b.at));
   let more = true;
   while (queue.length || more) {

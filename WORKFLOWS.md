@@ -142,3 +142,39 @@ For a reproducible exercise, run `OA49_OUTPUT=./samples python test/office.py` w
 3. Edit a source amount in a disposable copy and retry. Refresh should stop. A new, missing or renamed account requires a fresh review and manual reconciliation. An unreviewed change requires a new source review.
 
 [Desktop Excel exercise and optional add-in](excel/README.md#refreshing-a-reviewed-schedule) · [Handling and trust boundaries](deployment/HARDENING.md#excel-review-files)
+
+## 0.50 · Adaptive audit programmes
+
+Use synthetic examples only. **AU-2** is the built-in OpenAudit pilot edition. It has no AUASB endorsement. The prompts help document choices for risk assessment and responses. They cannot decide which risks are significant, whether a fraud presumption applies, which controls can be relied upon or how much work is sufficient.
+
+### Choose and explain the work
+
+1. In **Planning → Tailor audit programme**, choose an area. Answer its question and consider each factor. A Yes adds the response below. Significant risk, fraud risk, planned reliance on controls and outsourced processing each add a procedure independently. The trigger is printed under the proposed procedure. Switching areas resets unsaved answers.
+2. Clear a procedure to exclude it. Enter a specific reason and identify any alternative work. At least one procedure and an overall basis are required. Choose **Create tailored risk draft**.
+3. In **Risks**, open the draft and choose **Revise risk**. Complete the controls assessment, likelihood, magnitude, risk rating, fraud assessment, assertions, procedure wording, assignees and timing. Explain changes to the proposed procedures, the significant risk indicator or fraud flag before submitting. The original profile remains visible. Amend procedures explicitly if facts change. For a different area or a new questionnaire, prepare a new plan and retire the superseded risk with a reason and separate review.
+4. A reviewer who prepared none of the revisions checks the selections, exclusions and amended responses. Record the review extent and outcome and choose **Approve revision**. This approves the whole revision. Each workpaper still needs its own evidence and review.
+5. Start a workpaper from an approved response. Revisions and conflicts suspend new links, and earlier linked work requires reassessment. Use **Export → Excel evidence pack** to compare Programme decisions with Audit programme and Workpapers by revision and procedure ID. The decisions sheet covers the original recommendations. See Audit programme for added procedures. Keep the portable archive for superseded versions.
+
+| Audit area | Question concerns | Additional work to consider |
+| --- | --- | --- |
+| Cash | Interbank transfers near year-end | Trace both sides and compare clearing dates |
+| Receivables | Disputed or overdue accounts | Inspect later receipts, credits and loss allowances |
+| Revenue | Rebates, returns or variable consideration | Recalculate accruals against terms and subsequent credits |
+| Purchases | Goods received before invoices | Trace unmatched receipts into accruals |
+| Inventory | Third-party custody | Check ownership and confirm holdings |
+| Assets | Construction or commissioning | Check capitalisation and depreciation dates |
+| Leases | Modified terms or reassessed options | Recompute the liability and timing |
+| Payroll | Awards or enterprise agreements | Recalculate pay, allowances and leave |
+| Investments | Unquoted holdings | Challenge inputs and sensitivity |
+| Debt | Financial covenants | Reperform tests and inspect waivers |
+| Taxation | Deferred tax on unused losses | Compare forecasts with eligibility and loss schedules |
+| Equity | New shares or convertibles | Check terms and classification |
+| IT controls | Direct privileged access | Trace changes to approvals and independent logs |
+
+### Reproduce the acceptance exercises
+
+Run `OA50_OUTPUT=./samples python test/programme.py` against the built app on 127.0.0.1 port 4173 with the browser test dependencies. The revenue case selects variable consideration, significant risk, fraud and outsourcing. Five procedures remain after one explained exclusion. The senior changes the first procedure to test customer acceptance. Neither contributor can approve it. Compare **Revenue.audit** with **Reassessment.audit** in separate clean profiles. In the latter the July returns procedure awaits fresh approval and the previous workpaper needs reassessment.
+
+Run `python test/programme_sync.py` against the same app with loopback port 4189 free. The test uses independent preparer and reviewer profiles, temporary credentials and an in-memory server. The preparer selects interbank transfers and planned control reliance. The reviewer approves the four cash procedures offline. The preparer can start work only after receiving the review.
+
+Earlier AU-1 and manually entered risks retain their existing behaviour. Use matching client and server releases for AU-2. See [security and authorship](deployment/HARDENING.md#tailored-programme-approval) and [portable records](specifications/README.md#adaptive-programmes).

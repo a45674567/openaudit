@@ -1,3 +1,6 @@
+import { ProgrammeRecord } from "./methods-ui";
+import { canUse, departures, programmeInfo, programmeKey } from "./programme";
+import type { Event } from "./core";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -22,7 +25,7 @@ import {
 
 type Assertion = Step["assertion"];
 type Entry = ReturnType<typeof readiness>["risks"][number];
-type Editor = { target: string; parents: string[]; data: Risk };
+type Editor = { target: string; parents: string[]; data: Risk; source?: Event };
 type RegisterProps = Props & {
   openPaper: (start: PaperStart) => void;
   canPrepare: boolean;
@@ -84,11 +87,14 @@ function RiskEditor({
   cancel,
 }: {
   editor: Editor;
-  save: (p: Risk) => void;
+  save: (p: Risk, extensions?: Event["extensions"]) => void;
   cancel: () => void;
 }) {
   const [risk, set] = useState(editor.data),
     [error, fail] = useState("");
+  const info = editor.source && programmeInfo(editor.source);
+  const differences = info ? departures(risk, info.basis) : [];
+  const [change, explain] = useState(info?.change ?? "");
   const update = (v: Partial<Risk>) => {
     fail("");
     set({ ...risk, ...v });
@@ -115,7 +121,19 @@ function RiskEditor({
     const ready = (f.nativeEvent as SubmitEvent).submitter?.id === "submitRisk";
     const parsed = riskSchema.safeParse({ ...risk, ready, retirement: "" });
     if (!parsed.success) return fail(parsed.error.issues[0].message);
-    save(parsed.data);
+    if (ready && differences.length && !change.trim())
+      return fail("Explain the changes to the tailored programme.");
+    save(
+      parsed.data,
+      info
+        ? {
+            [programmeKey]: {
+              ...info,
+              change: differences.length ? change.trim() : "",
+            },
+          }
+        : undefined,
+    );
   }
   return (
     <>
@@ -126,6 +144,7 @@ function RiskEditor({
         </button>
         <h2>{editor.parents.length ? "Revise risk" : "New risk"}</h2>
       </div>
+      {editor.source && <ProgrammeRecord entry={editor.source} />}
       <form className="riskEditor" onSubmit={submit}>
         <fieldset className="group">
           <legend>Risk assessment · ASA 315</legend>
@@ -133,6 +152,7 @@ function RiskEditor({
             Account, disclosure or area
             <input
               name="area"
+              readOnly={!!info}
               required
               maxLength={240}
               placeholder="e.g. Revenue"
@@ -321,6 +341,25 @@ function RiskEditor({
             </button>
           </fieldset>
         ))}
+        {differences.length > 0 && (
+          <section className="programmeRecord">
+            <h3>Changes from the original plan</h3>
+            <ul>
+              {differences.map((d, i) => (
+                <li key={i}>{d}</li>
+              ))}
+            </ul>
+            <label>
+              Explain changes to planned procedures or risk factors
+              <textarea
+                name="change"
+                maxLength={2000}
+                value={change}
+                onChange={(e) => explain(e.target.value)}
+              />
+            </label>
+          </section>
+        )}
         {!!editor.parents.length && (
           <p>
             Saving a revision requires fresh review of the risk and reassessment
@@ -376,18 +415,15 @@ function Procedures({
                   </button>
                 ),
             )}
-            {canPrepare &&
-              item.status !== "Conflict" &&
-              item.risk.ready &&
-              !item.risk.retirement && (
-                <button
-                  className="startPaper"
-                  onClick={() => openPaper({ target: uuid(), response })}
-                >
-                  <FilePlus2 />
-                  {linked.length ? "Add another workpaper" : "Start workpaper"}
-                </button>
-              )}
+            {canPrepare && canUse(item) && (
+              <button
+                className="startPaper"
+                onClick={() => openPaper({ target: uuid(), response })}
+              >
+                <FilePlus2 />
+                {linked.length ? "Add another workpaper" : "Start workpaper"}
+              </button>
+            )}
           </div>
         ))}
       {item.gaps.map((a) => (
@@ -436,11 +472,18 @@ export function Risks(props: RegisterProps) {
       <RiskEditor
         editor={editor}
         cancel={() => edit(undefined)}
-        save={(data) =>
-          append(data, editor.target, editor.parents, () => {
-            select(editor.target);
-            edit(undefined);
-          })
+        save={(data, extensions) =>
+          append(
+            data,
+            editor.target,
+            editor.parents,
+            () => {
+              select(editor.target);
+              edit(undefined);
+            },
+            [],
+            extensions,
+          )
         }
       />
     );
@@ -478,6 +521,15 @@ export function Risks(props: RegisterProps) {
               <h3>Controls and reliance</h3>
               <p>{r.controls || "Not recorded"}</p>
               {r.retirement && <p>Retired from programme · {r.retirement}</p>}
+              <ProgrammeRecord entry={e} />
+              {e.extensions?.[programmeKey] &&
+                status === "Awaiting review" &&
+                !r.retirement && (
+                  <p>
+                    Review the selected procedures, exclusions and changes.
+                    Approval of this revision unlocks workpaper links.
+                  </p>
+                )}
               <h3>Audit programme</h3>
               <Procedures item={item} {...props} />
               {group.length === 1 && r.ready ? (
@@ -490,7 +542,12 @@ export function Risks(props: RegisterProps) {
               {canPrepare && (
                 <button
                   onClick={() =>
-                    edit({ target, parents: group.map((i) => i.e.id), data: r })
+                    edit({
+                      target,
+                      parents: group.map((i) => i.e.id),
+                      data: r,
+                      source: e,
+                    })
                   }
                 >
                   {group.length > 1
@@ -510,9 +567,16 @@ export function Risks(props: RegisterProps) {
                         new FormData(f.currentTarget).get("reason"),
                       ).trim();
                       if (retirement)
-                        append({ ...r, ready: true, retirement }, target, [
-                          e.id,
-                        ]);
+                        append(
+                          { ...r, ready: true, retirement },
+                          target,
+                          [e.id],
+                          undefined,
+                          [],
+                          e.extensions?.[programmeKey]
+                            ? { [programmeKey]: e.extensions[programmeKey] }
+                            : undefined,
+                        );
                     }}
                   >
                     <label>

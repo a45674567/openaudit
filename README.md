@@ -1,8 +1,12 @@
-# OpenAudit 0.49.0 · Evidence Workbench
+# OpenAudit 0.50.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.50 · Adaptive audit programmes
+
+In **Planning → Tailor audit programme**, choose one of 13 areas. Answer the area question and select risk factors to see which procedures they add. Explain exclusions, then complete the assessment in **Risks**. A separate auditor must approve the revision before a linked workpaper can start. [Try the offline revenue and team cash exercises](WORKFLOWS.md#050--adaptive-audit-programmes).
 
 ## 0.49 · Excel review and refresh
 
@@ -181,9 +185,9 @@ Northline,INV-1048,4850.00,2026-06-18,Fit-out,AUD
 
 1. Choose **Risks → New risk**. Record the area, risk, owner, likelihood, magnitude, assessment, fraud indicator, rationale and controls. The auditor determines the assessment. Review the methodology against the applicable ASA 315 and ASA 330 requirements.
 2. Select each relevant assertion. For a risk at the financial report level, select **Overall response** on a separate record. Tailor the suggested procedures. For example, for sales cut-off, specify which dispatch records to compare to invoices on either side of year-end. Give each procedure an owner and timing. Save a draft or submit the assessment for a separate reviewer.
-3. In **Audit programme**, filter by assertion or risk status. Choose **Start workpaper** on a submitted procedure or select an **Audit programme link** in an existing workpaper. Record the work performed, evidence decisions, results and conclusion. Submit the paper for separate review. Standalone workpapers remain available and do not count toward programme coverage.
+3. In **Audit programme**, filter by assertion or risk status. For AU-2 plans, wait for independent approval. Choose **Start workpaper** on an available procedure or select an **Audit programme link** in an existing workpaper. Record the work performed, evidence decisions, results and conclusion. Submit the paper for separate review. Standalone workpapers remain available and do not count toward programme coverage.
 4. In **Completion**, check the assessment and the procedure count separately. Every active procedure needs a linked paper and all linked papers need current reviews. If two auditors revise a risk offline, inspect both versions and reconcile them. Retire superseded risks with a reason and separate review.
-5. A revised or retired assessment invalidates previous links. Open affected papers in **Workpapers**, reassess the evidence, explicitly select the current procedure or make the paper standalone, and submit for fresh review. The Excel pack includes **Risk register** and **Audit programme** sheets with identifiers linking to **Workpapers**.
+5. A revised or retired assessment invalidates previous links. Open affected papers in **Workpapers**, reassess the evidence, explicitly select the current procedure or make the paper standalone, and submit for fresh review. The Excel pack includes **Risk register** and **Audit programme** sheets with identifiers linking to **Workpapers**. **Programme decisions** records the original AU-2 selections and exclusions alongside the current responses.
 
 ## Service organisations
 

@@ -1,3 +1,4 @@
+import { programmeKey } from "./programme.ts";
 import { changedBasis } from "./verification.ts";
 import { usage } from "./settlement.ts";
 import { assessmentState } from "./assessment.ts";
@@ -61,6 +62,9 @@ export function readiness(events: Event[]) {
       changedBasis(e, heads, byId) ||
       (p.response &&
         (state(p.response.risk).versions.length !== 1 ||
+          (byId.get(p.response.revision)?.extensions?.[programmeKey] !==
+            undefined &&
+            !approved.has(p.response.revision)) ||
           !matchesRisk(p, state(p.response.risk).versions[0]))) ||
       p.evidence.some(
         (l) =>

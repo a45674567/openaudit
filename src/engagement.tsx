@@ -1,3 +1,4 @@
+import { canUse, prepared, programmeKey } from "./programme";
 import { SavedDesign } from "./designer-ui";
 import { resolutionKey } from "./workbench-links";
 import { Reservation } from "./collaboration";
@@ -169,7 +170,9 @@ export function Sign({
           </p>
         ))
       ) : isFrozen(events) ? null : !identity(actor) ||
-        identity(e.by) === identity(actor) ? (
+        identity(e.by) === identity(actor) ||
+        (e.extensions?.[programmeKey] !== undefined &&
+          prepared(events, e, actor)) ? (
         <p>Another auditor must review this revision.</p>
       ) : (
         <form
@@ -302,9 +305,7 @@ function PaperEditor(
     existing?.response ?? props.start?.response,
   );
   const choices = risks
-    .filter(
-      (r) => r.status !== "Conflict" && r.risk.ready && !r.risk.retirement,
-    )
+    .filter(canUse)
     .flatMap((r) => r.steps.map((step) => ({ ...step, risk: r.risk })));
   const selected = choices.find(
     (v) =>

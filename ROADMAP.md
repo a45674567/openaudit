@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.49 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.50 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.49 Excel review and refresh](WORKFLOWS.md#049--excel-review-and-refresh) adds macro-free review copies, stale validation, journal comparisons and an optional session link for desktop Excel. Browser tests cover a second approved correction with an unchanged lead revision. Desktop Excel acceptance on Mac and Windows remains open. The next stage is adaptive audit methodology.
+[0.50 adaptive audit programmes](WORKFLOWS.md#050--adaptive-audit-programmes) introduces the AU-2 pilot across all 13 areas. Every new plan retains the original answers and decisions, reasons for exclusions, revised procedures and review history. New tailored responses require approval before use. Browser tests exercise an offline revenue revision and a cash plan with two separate devices. Further work includes firm-authored rule editions, period-specific professional review and broader field testing.
+
+[0.49 Excel review and refresh](WORKFLOWS.md#049--excel-review-and-refresh) adds macro-free review copies, stale validation, journal comparisons and an optional session link for desktop Excel. Browser tests cover a second approved correction with an unchanged lead revision. Desktop Excel acceptance on Mac and Windows remains open.
 
 [0.48 controlled template updates](WORKFLOWS.md#048--controlled-template-updates) retains prior approvals, distinguishes reusable wording from local additions, traces signed AUD amounts to account and adjustment revisions and starts a fresh review on change. CI covers offline template exchange, the firm server, earlier designs and both portable archive formats.
 

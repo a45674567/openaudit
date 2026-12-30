@@ -1,3 +1,4 @@
+import { programmeKey } from "./src/programme.ts";
 import {
   authorityKey,
   instruction,
@@ -56,7 +57,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.49.0");
+  console.log("OpenAudit 0.50.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./access.mjs";
@@ -225,6 +226,7 @@ createServer(async (req, res) => {
         atomicIntake: true,
         engagements: user.engagements,
         contracts: true,
+        programmes: true,
         hardened,
       });
     if (user.role === "client" && req.url !== "/api/requests")
@@ -612,6 +614,7 @@ async function dispatch(url, user, body) {
     events.length > 256
   )
     return reply(400);
+  let checkProgramme = false;
   const barrier = events.length && (await get(filingId(eng), eng));
   const pending = [],
     buckets = [],
@@ -620,7 +623,13 @@ async function dispatch(url, user, body) {
     const e = eventSchema.parse(raw),
       p = e.payload;
     if (e.eng !== eng) return reply(400);
-    if (hardened && e.by !== user.name)
+    if (e.extensions?.[programmeKey] !== undefined && body.programmes !== true)
+      return reply(426, { upgrade: true });
+    if (p.kind === "risk") checkProgramme = true;
+    if (
+      (hardened || e.extensions?.[programmeKey] !== undefined) &&
+      e.by !== user.name
+    )
       return reply(403, { authorMismatch: true });
     if (e.parents.length && !versioned(p.kind)) return reply(400);
     if (body.chunked) {
@@ -692,8 +701,9 @@ async function dispatch(url, user, body) {
       return reply(403);
     if (p.kind === "paper" && p.response) {
       const assessment = await get(p.response.revision, eng);
-      if (!assessment || !matchesRisk(p, JSON.parse(assessment.event)))
-        return reply(400);
+      const risk = assessment && JSON.parse(assessment.event);
+      if (!risk || !matchesRisk(p, risk)) return reply(400);
+      if (risk.extensions?.[programmeKey] !== undefined) checkProgramme = true;
     }
     if (
       [
@@ -725,6 +735,10 @@ async function dispatch(url, user, body) {
       const record = await get(p.revision, eng);
       if (!record || record.actor === user.name) return reply(403);
       const decision = JSON.parse(record.event);
+      if (decision.extensions?.[programmeKey] !== undefined) {
+        if (e.by !== user.name) return reply(403, { authorMismatch: true });
+        checkProgramme = true;
+      }
       if (hardened && reviewIssue(e, decision))
         return reply(403, { invalidReview: true });
       if (
@@ -801,7 +815,11 @@ async function dispatch(url, user, body) {
     ]);
   }
   if (pending.length) {
-    if (events.some(hasSettlement) || events.some(hasWorkbenchLinks)) {
+    if (
+      checkProgramme ||
+      events.some(hasSettlement) ||
+      events.some(hasWorkbenchLinks)
+    ) {
       const staged = pending.map(([, id, actor, data]) =>
         JSON.parse(decrypt(data, eng + id + actor)),
       );
@@ -828,9 +846,11 @@ async function dispatch(url, user, body) {
     const change = JSON.parse(decrypt(row.event, eng + row.id + row.actor));
     const p = change.payload;
     if (
-      body.contracts !== true &&
-      ((p.kind === "doc" && p.value.contractPages) ||
-        (["claims", "laws"].includes(p.kind) && p.contracts))
+      (body.programmes !== true &&
+        change.extensions?.[programmeKey] !== undefined) ||
+      (body.contracts !== true &&
+        ((p.kind === "doc" && p.value.contractPages) ||
+          (["claims", "laws"].includes(p.kind) && p.contracts)))
     )
       return reply(426, { upgrade: true });
     if (body.chunked) files.split(change, blobs);

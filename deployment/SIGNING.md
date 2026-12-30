@@ -56,6 +56,6 @@ Use mac, windows or linux. Select a fixed version with --target in place of --la
 
 Before installation, stop edits, synchronise permitted changes, preserve each offline profile, verify a fresh backup and complete a trial restore. Install using managed OS tools and validate the launch and local data. For rollback use --rollback with the previous explicit number and a fresh output folder. Restore the matching pre-upgrade profile to a separate location first. Never point an older client at a newer writable replica. Format 2.0 requires a compatible reader. The stage command performs no database conversion.
 
-## 0.49 distribution
+## 0.50 distribution
 
-The extra OpenAudit-0.49.0-Excel.zip contains an optional unsigned Excel add-in with its source, build script and instructions. The public release job covers this ZIP with a detached Sigstore bundle and checksum. This does not establish a trusted Office publisher or native installer identity.
+The extra OpenAudit-0.50.0-Excel.zip contains an optional unsigned Excel add-in with its source, build script and instructions. The public release job covers this ZIP with a detached Sigstore bundle and checksum. This does not establish a trusted Office publisher or native installer identity.

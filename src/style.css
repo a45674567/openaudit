@@ -1935,3 +1935,18 @@ button.primary:focus-visible {
   min-width: 94px;
   text-align: left;
 }
+
+.programme form { display: grid; gap: 14px; margin-top: 12px; grid-template-columns: minmax(0, 1fr); }
+.programme .riskGrid {grid-template-columns: repeat(auto-fit,minmax(min(240px,100%),1fr));}
+.programme :is(label,select,textarea), .programmeRecord textarea {min-width:0; width:100%;}
+.programme .heading {flex-wrap:wrap;justify-content:space-between;}
+.programme .heading h3, .programmeRecord h3:first-child {margin:0;}
+.programme .check {gap:10px;}
+.programme .check input {flex-shrink:0;}
+.programme .proposal {border-top:1px solid var(--line);padding-top:14px;}
+.programme .proposal .check {align-items:start;line-height:1.5;}
+.programme .proposal small {display:block; margin-top:4px;}
+.programme .proposal label + label {margin-top:10px;}
+.programme button {justify-self:start;white-space:normal;}
+.programmeRecord {background:var(--sub); padding:16px; border-radius:12px; margin-block:14px; overflow-wrap:anywhere;}
+.programmeRecord p {white-space:pre-wrap;}
