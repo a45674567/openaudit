@@ -1,3 +1,4 @@
+import { disclosureKey } from "./disclosures";
 import { ReturnedAccounts } from "./returns-ui";
 import { returnedKey } from "./returned";
 import { programmeKey, touchesProgramme } from "./programme";
@@ -546,7 +547,8 @@ function App({ win }: { win?: WindowsUI }) {
       if (extensions) revision.extensions = extensions;
       await save(
         [...attachments, revision],
-        extensions?.[returnedKey] ||
+        extensions?.[disclosureKey] ||
+          extensions?.[returnedKey] ||
           extensions?.[controlKey] ||
           (touchesProgramme(revision) &&
             (extensions?.[programmeKey] ||
@@ -1792,7 +1794,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.54.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.55.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

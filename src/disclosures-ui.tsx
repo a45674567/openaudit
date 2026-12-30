@@ -1,15 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { current, type Event } from "./core";
 import {
   disclosure,
   disclosureKey,
   disclosureText,
   disposition,
-  prompts,
+  questions,
+  decisions,
+  profileOptions,
+  wordingHash,
   type Framework,
+  type Disclosure,
 } from "./disclosures";
-import type { Append } from "./audit";
-import { readiness } from "./audit";
+import type { Preparation } from "./accounts-pack";
+import { readiness, type Append } from "./audit";
 import { binderKey } from "./accounts";
 import { sourcesKey } from "./verification";
 import { paper } from "./pilot";
@@ -20,28 +24,30 @@ export function DisclosureReview({
   append,
   disabled,
   template,
+  draft,
 }: {
   events: Event[];
   actor: string;
   append: Append;
   disabled: boolean;
   template: Framework;
+  draft: Preparation;
 }) {
   const [status, say] = useState("");
   const { heads, approved } = current(events),
     report = readiness(events).reporting.group[0];
   if (report?.payload.kind !== "report") return null;
-  const source = report.payload;
   const versions = [...heads.values()]
     .flat()
     .filter(
       (e) =>
-        disclosure.safeParse(e.extensions?.[disclosureKey]).data?.template ===
-        template,
+        e.extensions?.[disclosureKey] !== undefined &&
+        disclosure.parse(e.extensions[disclosureKey]).template === template,
     );
   const prior = versions[0],
     data = disclosure.safeParse(prior?.extensions?.[disclosureKey]).data;
-  const conflict = versions.length > 1;
+  const conflict =
+    versions.length > 1 || (prior && heads.get(prior.target)?.length !== 1);
   return (
     <details className="group">
       <summary>
@@ -50,106 +56,368 @@ export function DisclosureReview({
           ? "Conflict"
           : !data
             ? "Not started"
-            : data.report !== report.id
+            : data.report !== report.id || !data.assessment
               ? "Reassess"
               : approved.has(prior.id)
-                ? "Reviewed"
+                ? "Reviewed revision"
                 : "In progress"}
       </summary>
-      <p>
-        Record the note reference or explain exclusion for each prompt. Consider
-        additional requirements for the period. Resolve outstanding items before
-        submitting in Workpapers.
-      </p>
       {conflict ? (
         <p role="alert">
           Resolve competing disclosure revisions in Workpapers.
         </p>
       ) : (
-        <form
+        <Checklist
           key={prior?.id || template}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            try {
-              const record = disclosure.parse({
-                report: report.id,
-                preparer: actor,
-                template,
-                items: prompts(template).map((topic, i) => ({
-                  topic,
-                  status: f.get("scope" + i),
-                  reference: f.get("note" + i),
-                })),
-              });
-              const p = paper(
-                template + " · disclosure review",
-                "Check the basis, the disclosures and the complete financial report for the period ending " +
-                  source.periodEnd +
-                  " against applicable requirements.",
-                "ASA 700",
-              );
-              p.result = disclosureText(record);
-              p.owner = actor;
-              p.assertion = "Presentation";
-              p.risk = "Required disclosures may be missing or misleading.";
-              append(
-                p,
-                prior?.target,
-                prior ? [prior.id] : [],
-                () => say("Disclosure draft saved in Workpapers."),
-                [],
-                {
-                  [binderKey]: "Reporting",
-                  [disclosureKey]: record,
-                  [sourcesKey]: [
-                    source.balance,
-                    source.lead,
-                    ...(source.register ? [source.register] : []),
-                  ],
-                },
-              );
-            } catch {
-              say(
-                "Check all entries, including eligibility and basis of preparation.",
-              );
-            }
+          {...{ data, draft, disabled, actor }}
+          framework={report.payload.framework}
+          save={async (record) => {
+            const p = paper(
+              template + " · disclosure review",
+              "Check the selected basis, disclosures and final report for the period ending " +
+                draft.period +
+                " against applicable requirements.",
+              "ASA 700",
+            );
+            p.result = disclosureText(record);
+            p.owner = actor;
+            p.assertion = "Presentation";
+            p.risk = "Required disclosures may be missing or misleading.";
+            say("");
+            await append(
+              p,
+              prior?.target,
+              prior ? [prior.id] : [],
+              () => say("Disclosure draft saved in Workpapers."),
+              [],
+              {
+                [binderKey]: "Reporting",
+                [disclosureKey]: record,
+                [sourcesKey]: draft.source,
+              },
+            );
           }}
-        >
-          {prompts(template).map((topic, i) => (
-            <fieldset key={topic}>
-              <legend>{topic}</legend>
-              <label>
-                Applicability
-                <select
-                  name={"scope" + i}
-                  defaultValue={
-                    data?.items[i].status ||
-                    (i === 0 ? "Included" : "Outstanding")
-                  }
-                >
-                  {disposition.options
-                    .filter((o) => i || o === "Included")
-                    .map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                </select>
-              </label>
-              <label>
-                Note or explanation
-                <input
-                  required
-                  maxLength={400}
-                  name={"note" + i}
-                  defaultValue={data?.items[i].reference}
-                />
-              </label>
-            </fieldset>
-          ))}
-          <button disabled={disabled}>Save disclosure draft</button>
-        </form>
+        />
       )}
       <p role="status">{status}</p>
     </details>
+  );
+}
+
+function Checklist({
+  data,
+  draft,
+  disabled,
+  actor,
+  framework,
+  save,
+}: {
+  data?: Disclosure;
+  draft: Preparation;
+  disabled: boolean;
+  actor: string;
+  framework: string;
+  save: (v: Disclosure) => Promise<void>;
+}) {
+  const { template } = draft,
+    topics = questions(template);
+  const previous = data?.report === draft.report ? data : undefined,
+    a = previous?.assessment;
+  const [onlyOpen, filter] = useState<Set<string>>(),
+    [message, warn] = useState(""),
+    [busy, lock] = useState(false);
+  const [digest, setDigest] = useState("");
+  const [items, set] = useState<Disclosure["items"]>(() =>
+    topics.map(({ topic, required }, i) => {
+      const old = previous?.items[i];
+      if (old && !(required && old.status === "Not applicable")) return old;
+      return { topic, status: "Outstanding", reference: "" };
+    }),
+  );
+  const outstanding = items.filter(
+    (v) => v.status === "Outstanding" || !v.reference.trim(),
+  ).length;
+  const changed = data && (!a || a.wording !== digest);
+  useEffect(() => {
+    let live = true;
+    if (a)
+      void wordingHash(draft).then((d) => {
+        if (live) setDigest(d);
+      });
+    return () => {
+      live = false;
+    };
+  }, [a?.wording, draft]);
+  function patch(i: number, change: Partial<Disclosure["items"][number]>) {
+    const next = { ...items[i], ...change };
+    if (!next.note) delete next.note;
+    set(items.map((v, j) => (j === i ? next : v)));
+    warn("");
+  }
+  return (
+    <form
+      className="accountsEditor disclosureReview"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (disabled || busy) return;
+        const form = new FormData(e.currentTarget);
+        warn("");
+        lock(true);
+        try {
+          const digest = await wordingHash(draft);
+          if (data && a?.wording !== digest && !form.has("reassessed"))
+            throw Error("Confirm reassessment of the changed draft first.");
+          const missing = items.find(
+            (v) => v.status !== "Outstanding" && !v.reference.trim(),
+          );
+          if (missing) {
+            filter(undefined);
+            throw Error(
+              "Enter a reference or exclusion reason for " +
+                missing.topic +
+                ".",
+            );
+          }
+          if (draft.policies.some((p) => !p.trim()))
+            throw Error(
+              "Complete all three policy prompts before recording the wording for review.",
+            );
+          if (
+            form.get("profile") === "Other or unresolved" &&
+            form.get("decision") === "Applicable"
+          )
+            throw Error(
+              "Choose a documented profile before marking the template applicable.",
+            );
+          const parsed = disclosure.safeParse({
+            report: draft.report,
+            template,
+            preparer: actor,
+            items,
+            assessment: {
+              edition: "AU-1",
+              start: form.get("start"),
+              end: draft.period,
+              decision: form.get("decision"),
+              profile: form.get("profile"),
+              authority: form.get("authority"),
+              rationale: form.get("rationale"),
+              wording: digest,
+            },
+          });
+          if (!parsed.success)
+            throw Error(
+              "Check period dates, profile, authority and rationale.",
+            );
+          await save(parsed.data);
+        } catch (err) {
+          warn(
+            err instanceof Error
+              ? err.message
+              : "Check the disclosure entries.",
+          );
+        } finally {
+          lock(false);
+        }
+      }}
+    >
+      <section className="statementNote">
+        <h3>AU-1 · {template}</h3>
+        <p>
+          {framework} · Period ending {draft.period}
+        </p>
+        <p>
+          Confirm the applicable edition and obligations for this period. These
+          prompts are illustrative. Assess all additional requirements
+          independently. Save the preparation JSON separately to retain the
+          exact wording.
+        </p>
+        {changed && (
+          <p role="alert">
+            {!data?.assessment
+              ? "Earlier 15-topic review. Check each answer and assess the additional topics."
+              : !previous
+                ? "Reporting revision changed. Reassess the checklist from the new report."
+                : "The active wording or note links differ from the saved review. Resume the original preparation or reassess this draft."}
+          </p>
+        )}
+        <div className="disclosureColumns">
+          <label>
+            Period start
+            <input
+              name="start"
+              type="date"
+              required
+              max={draft.period}
+              defaultValue={a?.start}
+            />
+          </label>
+          <label>
+            {template === "Association"
+              ? "Jurisdiction"
+              : template === "Charity"
+                ? "ACNC profile"
+                : "Tier 2 basis"}
+            <select name="profile" required defaultValue={a?.profile ?? ""}>
+              <option value="">Choose the assessment basis</option>
+              {profileOptions[template].map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+              <option>Other or unresolved</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Applicable compilation, legislation or regulator guidance
+          <input
+            name="authority"
+            maxLength={300}
+            required
+            defaultValue={a?.authority}
+          />
+        </label>
+        <label>
+          Template assessment
+          <select name="decision" defaultValue={a?.decision ?? "Unresolved"}>
+            {decisions.options.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Reason for the assessment
+          <textarea
+            name="rationale"
+            required
+            maxLength={500}
+            defaultValue={a?.rationale}
+          />
+        </label>
+        <p>
+          Resolve outstanding topics before submitting an applicable checklist.
+          For an excluded template, document and review the exclusion
+          separately. Only an applicable, independently reviewed checklist can
+          accompany a draft. Saving a revision requires fresh approval.
+        </p>
+      </section>
+      <div className="statementTitle">
+        <strong aria-live="polite">
+          {outstanding} of {items.length} outstanding
+        </strong>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={!!onlyOpen}
+            onChange={(e) =>
+              filter(
+                e.target.checked
+                  ? new Set(
+                      items
+                        .filter(
+                          (v) =>
+                            v.status === "Outstanding" || !v.reference.trim(),
+                        )
+                        .map((v) => v.topic),
+                    )
+                  : undefined,
+              )
+            }
+          />
+          Show outstanding only (at selection)
+        </label>
+      </div>
+      <div
+        className="disclosureList"
+        role="region"
+        aria-label="Disclosure topics"
+        tabIndex={0}
+      >
+        {items.map((v, i) => {
+          const q = topics[i];
+          if (onlyOpen && !onlyOpen.has(v.topic)) return null;
+          return (
+            <fieldset key={v.topic}>
+              <legend>
+                {i + 1}. {v.topic}
+              </legend>
+              <p>{q.hint}</p>
+              <div className="disclosureColumns">
+                <label>
+                  Applicability
+                  <select
+                    name={"scope" + i}
+                    value={v.status}
+                    onChange={(e) =>
+                      patch(i, {
+                        status: disposition.parse(e.target.value),
+                        note: undefined,
+                        reference: "",
+                      })
+                    }
+                  >
+                    {disposition.options
+                      .filter((s) => !q.required || s !== "Not applicable")
+                      .map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                  </select>
+                </label>
+                {v.status === "Included" && (
+                  <label>
+                    Statement note
+                    <select
+                      name={"link" + i}
+                      value={v.note?.number ?? ""}
+                      onChange={(e) => {
+                        const number = Number(e.target.value);
+                        patch(i, {
+                          note: number
+                            ? {
+                                number,
+                                caption: draft.notes[number - 1].caption,
+                              }
+                            : undefined,
+                        });
+                      }}
+                    >
+                      <option value="">Use the written reference</option>
+                      {draft.notes.map((n, j) => (
+                        <option value={j + 1} key={n.caption}>
+                          {j + 1} · {n.caption}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+              <label>
+                {v.status === "Included"
+                  ? "Disclosure reference"
+                  : v.status === "Not applicable"
+                    ? "Reason for exclusion"
+                    : "Follow-up (optional)"}
+                <input
+                  name={"note" + i}
+                  maxLength={400}
+                  value={v.reference}
+                  onChange={(e) => patch(i, { reference: e.target.value })}
+                />
+              </label>
+            </fieldset>
+          );
+        })}
+        {onlyOpen?.size === 0 && (
+          <p>All topics assessed. Clear the filter to inspect your answers.</p>
+        )}
+      </div>
+      {changed && (
+        <label className="check" key={digest}>
+          <input type="checkbox" name="reassessed" required />I have reassessed
+          the entries against the active draft.
+        </label>
+      )}
+      <button disabled={disabled || busy}>Save disclosure draft</button>
+      {message && <p role="alert">{message}</p>}
+    </form>
   );
 }

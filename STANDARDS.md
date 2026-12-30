@@ -52,3 +52,17 @@ Use the [synthetic revenue editions](WORKFLOWS.md#051--firm-methodology-editions
 | Can a reviewer reconstruct the decisions? | Compare retained rule text, revision IDs, exclusion reasons, review scope and workpaper links after offline restoration. | Evaluate documentation sufficiency under ASA 230. Separately assess actual identity, competence and objectivity. |
 
 Document findings and obtain appropriate independent review of corrections. Passing the exercise alone does not authorise client data.
+
+## Disclosure prompts
+
+AU-1 is the first OpenAudit edition of these training prompts. The workpaper supports an auditor's review of presentation and disclosure. It has no effect on the versioned AUASB documentation criteria. The references below guide the fictional exercise. Select the applicable law, edition, transitional provisions and any early adoption independently.
+
+| Source | Use in the exercise |
+| --- | --- |
+| [AASB 1053, differential reporting](https://standards.aasb.gov.au/node/2515) | Assess the reporting tier, public accountability, financial reporting obligations and election before selecting the simplified disclosure company profile. |
+| [AASB 1060, March 2024 compilation details for periods beginning in 2025](https://standards.aasb.gov.au/node/3886) and [Tier 2 disclosures](https://standards.aasb.gov.au/node/3880) | The inventory exercise starts on 1 July 2025. Selected references include the statement set (25), cash (86–89), audit fees and credits (98–103), loan breaches (118), supplier finance (119A onwards), inventories (123–124), authorisation and subsequent events (186–187) and certain capital transfers (233–235). Determine scope separately for each prompt. |
+| [AASB 1060, August 2025 compilation](https://standards.aasb.gov.au/aasb-1060-aug-2025) | Its stated application begins with annual periods starting on or after 1 January 2026. Check the start of the period and subsequent amendments before using a reference. |
+| [ACNC annual reporting](https://www.acnc.gov.au/for-charities/manage-your-charity/obligations-acnc/reporting-annually-acnc), [related parties](https://www.acnc.gov.au/for-charities/manage-your-charity/obligations-acnc/reporting-annually-acnc/related-party-transactions) and [key management remuneration](https://www.acnc.gov.au/for-charities/manage-your-charity/obligations-acnc/reporting-annually-acnc/key-management-personnel-remuneration) | Assess the charity's size, status, reporting basis and exceptions. Distinguish the annual information statement from the financial report. |
+| [NSW incorporated associations](https://www.nsw.gov.au/business-and-economy/incorporated-associations/running-an-incorporated-association/financial-reporting-requirements) | Example for NSW only. Verify the jurisdiction, reporting tier, governing rules, overlapping charity registration and any conditions on relief. For another jurisdiction consult its own regulator. |
+
+No reporting standard text is bundled. The prompts are selective, locally authored questions. The software records a decision and checks references and internal consistency. It cannot establish eligibility, legal sufficiency, completeness, materiality or fair presentation.

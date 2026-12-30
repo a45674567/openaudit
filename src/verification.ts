@@ -1,5 +1,5 @@
 import { returnedKey, returnRecord } from "./returned.ts";
-import { disclosure, disclosureKey } from "./disclosures.ts";
+import { disclosure, disclosureKey, disclosureOpen } from "./disclosures.ts";
 import { z } from "zod";
 import { decimal, type Event } from "./core.ts";
 import { toCents } from "./balance.ts";
@@ -51,8 +51,7 @@ export function changedBasis(
   }
   if (e.extensions?.[disclosureKey] !== undefined) {
     const d = disclosure.safeParse(e.extensions[disclosureKey]);
-    if (!d.success || d.data.items.some((v) => v.status === "Outstanding"))
-      return true;
+    if (!d.success || disclosureOpen(d.data)) return true;
     const report = byId.get(d.data.report),
       group = report && heads.get(report.target);
     if (

@@ -8,7 +8,11 @@ import { controlKey, validateDesign } from "./designer.ts";
 import { receiptKey, checkReceiptGroups } from "./intake.ts";
 import { z } from "zod";
 import { details, inspectSchedule, specialistKey } from "./specialist-tests.ts";
-import { disclosure, disclosureKey } from "./disclosures.ts";
+import {
+  disclosure,
+  disclosureKey,
+  checkDisclosureLinks,
+} from "./disclosures.ts";
 import type { Event } from "./core.ts";
 import { comparative, openingKey, sourceKey, trialSource } from "./accounts.ts";
 import {
@@ -157,6 +161,8 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
           : returned.parse(info[key]);
       const report = byId.get(data.report),
         r = report?.payload;
+      if (key === disclosureKey && r?.kind === "report")
+        checkDisclosureLinks(disclosure.parse(info[key]), r);
       if (
         p.kind !== "paper" ||
         r?.kind !== "report" ||

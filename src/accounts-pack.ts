@@ -1,3 +1,10 @@
+import { current } from "./core.ts";
+import {
+  disclosure,
+  disclosureKey,
+  wordingHash,
+  checkDisclosureLinks,
+} from "./disclosures.ts";
 import { type Event, decimal } from "./core.ts";
 import { readiness } from "./audit.ts";
 import {
@@ -313,3 +320,46 @@ export function draftAccounts(
   };
 }
 export type AccountsDraft = ReturnType<typeof draftAccounts>;
+
+// A preliminary pack can be prepared before any checklist exists.
+// Once started, a review is specific to this template and wording.
+export async function reviewedDisclosures(events: Event[], input: Preparation) {
+  const { heads, approved } = current(events);
+  const candidates = [...heads.values()]
+    .flat()
+    .filter(
+      (e) =>
+        e.extensions?.[disclosureKey] !== undefined &&
+        disclosure.parse(e.extensions[disclosureKey]).template ===
+          input.template,
+    );
+  if (!candidates.length) return;
+  const entry = candidates[0],
+    record = disclosure.parse(entry.extensions![disclosureKey]);
+  if (!record.assessment)
+    throw Error("Reassess the earlier checklist under AU-1 before exporting.");
+  if (record.assessment.decision === "Outside template")
+    throw Error(
+      "This template was excluded. Reassess its applicability before export.",
+    );
+  const report = events.find((e) => e.id === record.report)?.payload;
+  if (
+    candidates.length !== 1 ||
+    heads.get(entry.target)?.length !== 1 ||
+    !approved.has(entry.id) ||
+    readiness(events).invalid.has(entry.target) ||
+    entry.payload.kind !== "paper" ||
+    !entry.payload.ready ||
+    record.report !== input.report ||
+    report?.kind !== "report"
+  )
+    throw Error(
+      "Resolve and independently review the disclosure record for this reporting revision.",
+    );
+  checkDisclosureLinks(record, report);
+  if (record.assessment.wording !== (await wordingHash(input)))
+    throw Error(
+      "Policy wording, explanations or note links changed. Reassess and review the disclosure draft before exporting.",
+    );
+  return { ...record, revision: entry.id };
+}

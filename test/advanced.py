@@ -66,7 +66,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     click("Hide sidebar")
     p.set_viewport_size({"width":410,"height":820})
     p.emulate_media(color_scheme="dark")
-    p.locator(".statementNote").evaluate("el=>el.scrollIntoView({block:'center'})")
+    p.locator(".statementNote").filter(has=p.get_by_label("Supporting note")).evaluate("el=>el.scrollIntoView({block:'center'})")
     assert p.locator(".accountsEditor").filter(has=p.locator("[name=policy]")).evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert p.get_by_role("region", name="Account reconciliation").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
@@ -91,7 +91,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     expect(p.get_by_label("Note explanation")).to_have_value(note)
     expect(p.get_by_label("Linked policy")).to_have_value("2")
     expect(p.locator("[name=policy]").nth(1)).to_have_value("Lower of cost and NRV")
-    p.locator(".statementNote").evaluate("el=>el.scrollIntoView({block:'center'})")
+    p.locator(".statementNote").filter(has=p.get_by_label("Supporting note")).evaluate("el=>el.scrollIntoView({block:'center'})")
     capture("inventory-note")
     p.locator('[name=digital]').check()
     save("Download draft accounts","accounts.zip")
@@ -99,6 +99,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         instance=z.read("training.xbrl")
         XML.fromstring(z.read("training.xsd"))
         facts=json.loads(z.read("facts.json"))
+        assert "Preliminary.txt" in z.namelist() and "disclosures.json" not in z.namelist()
         assert json.loads(z.read("Preparation.json")) == stored
         stock, = [n for n in facts["notes"] if n["caption"]=="Inventory"]
         assert stock["policy"]==2 and stock["text"]==note and stock["current"]=="90.00"
@@ -163,12 +164,60 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert sorted(row[10] for row in log)==sorted(["Open"]*3+["Explained","No differences"]+["No longer seen"]*4)
         assert len({row[7] for row in log})==2
     expand("Disclosure review")
-    for i in range(15):
-        if i:
-            p.locator(f'[name=scope{i}]').select_option("Included")
-        p.locator(f'[name=note{i}]').fill("Synthetic checklist item "+str(i+1))
+    form=p.locator(".disclosureReview")
+    expect(form.locator("fieldset")).to_have_count(21)
+    for template, label, blank, topic in [
+            ("Association","Jurisdiction","NSW","Committee declaration"),
+            ("Charity","ACNC profile","ACNC · large","Key management compensation")]:
+        p.get_by_label("Reporting prompts").select_option(template)
+        expand("Disclosure review")
+        form.get_by_label(label).select_option(blank)
+        expect(form).to_contain_text(topic)
+        expect(form.locator("[name=scope12] option")).to_have_count(2)
+    p.get_by_label("Reporting prompts").select_option("Company · AASB 1060")
+    expand("Disclosure review")
+    expect(form.get_by_label("Tier 2 basis")).to_have_value("")
+    form.get_by_label("Period start").fill("2025-07-01")
+    form.get_by_label("Tier 2 basis").select_option(index=1)
+    form.get_by_label("Applicable compilation").fill("AASB 1060 · March 2024 compilation for periods beginning in 2025")
+    form.get_by_label("Template assessment").select_option("Applicable")
+    form.get_by_label("Reason for the assessment").fill("Synthetic private company. Check the Tier 2 election and public accountability assessment.")
+    form.locator("[name=scope6]").select_option("Included")
+    form.locator("[name=link6]").select_option("3")
+    form.locator("[name=note6]").fill("Note 3 · Inventory write-down and policy 2")
+    form.locator("[name=scope20]").select_option("Not applicable")
+    click("Save disclosure draft")
+    wait("Enter a reference or exclusion reason")
+    form.locator("[name=note20]").fill("No synthetic franking balance or distributions.")
+    form.get_by_label("Show outstanding only").check()
+    expect(form.locator("fieldset")).to_have_count(19)
+    form.get_by_label("Show outstanding only").uncheck()
+    form.locator("[name=scope6]").evaluate("el=>el.closest('fieldset').scrollIntoView({block:'center'})")
+    capture("checklist")
+    click("Hide sidebar")
+    p.set_viewport_size({"width":410,"height":820})
+    assert form.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    assert form.locator(".disclosureList").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    p.set_viewport_size({"width":1400,"height":950})
+    click("Show sidebar")
     click("Save disclosure draft")
     wait("Disclosure draft saved")
+    expect(form.locator("[name=link6]")).to_have_value("3")
+    expect(form).to_contain_text("19 of 21 outstanding")
+    p.locator("[name=policy]").first.fill("Changed policy wording")
+    wait("The active wording or note links differ")
+    p.locator("[name=policy]").first.fill(stored["policies"][0])
+    expect(form.locator("[name=reassessed]")).to_have_count(0)
+    click("Export")
+    save("Excel evidence pack","disclosure.zip")
+    with ZipFile(root/"disclosure.zip") as z:
+        evidence=load_workbook(BytesIO(z.read("Working paper.xlsx")))
+        assert "Disclosure checks" in evidence.sheetnames
+        checks=list(evidence["Disclosure assessments"].values)[1:]
+        assert len(checks)==21 and checks[6][-2:]==(3,"Inventory")
+        assert checks[20][14]=="Not applicable" and checks[6][3]=="AU-1"
+        checks_hash=checks[0][11]
+        assert len(checks_hash)==64
     click("Download draft accounts")
     wait("Resolve and independently review the disclosure record")
     click("Analytics")
@@ -216,6 +265,9 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         checks=[v for v in history if "org.openaudit.returned-accounts" in v.get("extensions",{})]
         assert len(checks)==2 and len({v["target"] for v in checks})==1
         assert sorted(len(v["extensions"]["org.openaudit.returned-accounts"]["cleared"]) for v in checks)==[0,4]
+        review,=[v["extensions"]["org.openaudit.disclosure"] for v in history if "org.openaudit.disclosure" in v.get("extensions",{})]
+        assert review["items"][6]["note"]=={"number":3,"caption":"Inventory"}
+        assert len(review["items"])==21 and review["assessment"]["wording"]==checks_hash
         for key in ["disclosure","specialist"]:
             assert any("org.openaudit."+key in item.get("extensions",{}) for item in history)
     assert not errors,errors

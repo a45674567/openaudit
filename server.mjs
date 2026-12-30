@@ -57,7 +57,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.54.0");
+  console.log("OpenAudit 0.55.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./access.mjs";

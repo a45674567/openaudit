@@ -1,8 +1,12 @@
-# OpenAudit 0.54.0 · Evidence Workbench
+# OpenAudit 0.55.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.55 · Australian disclosure assessment
+
+Under **Reporting → Financial statement preparation → Disclosure review**, record the period, template decision, applicable authority and reasons. Work through 21 topics for a company, charity or association. Link a numbered note, document exclusions and filter outstanding topics. Policy or note changes require reassessment before exporting a pack with a reviewed checklist. [Try the inventory exercise](WORKFLOWS.md#055--australian-disclosure-assessment), [check the reference editions](STANDARDS.md#disclosure-prompts) and [review the handling limits](deployment/HARDENING.md#disclosure-reviews).
 
 ## 0.54 · Returned statement checks
 

@@ -1,12 +1,11 @@
 import type { Append } from "./audit";
 import { digitalAccounts } from "./digital";
 import { DisclosureReview } from "./disclosures-ui";
-import { current } from "./core";
-import { disclosureKey, disclosure } from "./disclosures";
 import { useState, useMemo } from "react";
 import {
   accountBasis,
   draftAccounts,
+  reviewedDisclosures,
   frameworks,
   newPreparation,
   savePreparation,
@@ -16,7 +15,6 @@ import {
   type Preparation,
 } from "./accounts-pack";
 import { type Event } from "./core";
-import { readiness } from "./audit";
 import { sheet, download } from "./files";
 import { accountsWord, accountsWorkbook } from "./accounts-export";
 import { StatementEditor } from "./statement-ui";
@@ -254,35 +252,14 @@ function Editor({
               throw Error("Complete each policy and disclosure prompt.");
             const draft = draftAccounts(events, active);
             const zip = new JSZip();
-            const { heads, approved } = current(events);
-            const candidates = [...heads.values()]
-              .flat()
-              .filter(
-                (e) =>
-                  disclosure.safeParse(e.extensions?.[disclosureKey]).data
-                    ?.template === template,
-              );
-            if (candidates.length) {
-              const entry = candidates[0],
-                record = disclosure.parse(entry.extensions![disclosureKey]);
-              if (
-                candidates.length !== 1 ||
-                heads.get(entry.target)?.length !== 1 ||
-                !approved.has(entry.id) ||
-                readiness(events).invalid.has(entry.target) ||
-                entry.payload.kind !== "paper" ||
-                !entry.payload.ready ||
-                record.report !== draft.report ||
-                record.items.some((i) => i.status === "Outstanding")
-              )
-                throw Error(
-                  "Resolve and independently review the disclosure record for this reporting revision.",
-                );
+            const record = await reviewedDisclosures(events, active);
+            if (record)
+              zip.file("disclosures.json", JSON.stringify(record, null, 2));
+            else
               zip.file(
-                "disclosures.json",
-                JSON.stringify({ ...record, revision: entry.id }, null, 2),
+                "Preliminary.txt",
+                "Synthetic preliminary draft. No disclosure checklist is recorded for this template. Assess the applicable framework and disclosures independently.",
               );
-            }
             if (fields.has("digital")) {
               const { instance, taxonomy, dictionary } = digitalAccounts(
                 draft,
@@ -342,6 +319,7 @@ function Editor({
       </form>
       <DisclosureReview
         key={template}
+        draft={active}
         {...{ events, actor, append, disabled, template }}
       />
     </>

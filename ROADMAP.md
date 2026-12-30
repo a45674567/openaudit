@@ -1,8 +1,10 @@
 # OpenAudit pilot roadmap
 
-Version 0.54 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.55 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
+
+[0.55 disclosure assessment](WORKFLOWS.md#055--australian-disclosure-assessment) records template applicability, guided checks, note links and a fingerprint of the assessed wording. The evidence workbook keeps the assessment history separate from reporting checks. Jurisdiction-specific legal assessments, complete Australian model accounts and independent professional validation remain open. The next reporting work concerns group eliminations and foreign currency reconciliation.
 
 [0.54 returned statement checks](WORKFLOWS.md#054--returned-statement-checks) compares returned Excel drafts with the reviewed report and retained wording, recalculates totals, checks notes and carries forward explanations for unchanged findings. Automated tests exercise the inventory example offline. Broader disclosure applicability, Australian template validation, returned Word documents and arbitrary third-party layouts remain open.
 

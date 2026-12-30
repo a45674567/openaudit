@@ -1,3 +1,4 @@
+import { disclosureKey, disclosure, questions } from "./disclosures";
 import { returnedKey, returnRecord } from "./returned";
 import { decisions, programmeInfo, scenarios } from "./programme";
 import { addExchange } from "./exchange";
@@ -2873,6 +2874,58 @@ export async function workbook(events: Event[], exercise = false) {
           String(entry.closing),
         ]);
       }
+    }
+  }
+  const disclosures = events.filter(
+    (e) => e.extensions?.[disclosureKey] !== undefined,
+  );
+  if (disclosures.length) {
+    const sheet = tab("Disclosure assessments", [
+      "Revision",
+      "Report",
+      "Template",
+      "Edition",
+      "Prepared by",
+      "Period start",
+      "Period end",
+      "Profile",
+      "Decision",
+      "Authority",
+      "Rationale",
+      "Wording SHA-256",
+      "Topic",
+      "Guidance",
+      "Status",
+      "Reference or reason",
+      "Note",
+      "Caption",
+    ]);
+    for (const e of disclosures) {
+      const d = disclosure.parse(e.extensions![disclosureKey]),
+        a = d.assessment,
+        topics = questions(d.template);
+      d.items.forEach((v, i) =>
+        sheet.addRow([
+          e.id,
+          d.report,
+          d.template,
+          a?.edition ?? "Legacy",
+          d.preparer,
+          a?.start,
+          a?.end,
+          a?.profile,
+          a?.decision,
+          a?.authority,
+          a?.rationale,
+          a?.wording,
+          v.topic,
+          a ? topics[i].hint : undefined,
+          v.status,
+          v.reference,
+          v.note?.number,
+          v.note?.caption,
+        ]),
+      );
     }
   }
   const returns = events.filter(
