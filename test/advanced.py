@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as XML
 from zipfile import ZipFile
-import json, os, shutil, subprocess
+import json, hashlib, re, os, shutil, subprocess
 from io import BytesIO
 from openpyxl import load_workbook
 from playwright.sync_api import sync_playwright, expect
@@ -97,7 +97,9 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     save("Download draft accounts","accounts.zip")
     with ZipFile(root/"accounts.zip") as z:
         instance=z.read("training.xbrl")
-        XML.fromstring(z.read("training.xsd"))
+        schema=z.read("training.xsd")
+        XML.fromstring(schema)
+        (root/"training.xsd").write_bytes(schema)
         facts=json.loads(z.read("facts.json"))
         assert "Preliminary.txt" in z.namelist() and "disclosures.json" not in z.namelist()
         assert json.loads(z.read("Preparation.json")) == stored
@@ -119,6 +121,53 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert len(XML.fromstring(instance).findall("{urn:openaudit:training:2026}*"))==expected
         (root/"training.xbrl").write_bytes(instance)
         (root/"Draft accounts.xlsx").write_bytes(z.read("Draft accounts.xlsx"))
+    expand("Check returned XBRL")
+    check=p.get_by_role("region",name="Digital comparison")
+    schema_file=p.get_by_label("Training schema",exact=True)
+    schema_file.set_input_files(root/"training.xsd")
+    def digital(raw):
+        p.get_by_label("Returned XBRL",exact=True).set_input_files(
+            {"name":"returned.xbrl","mimeType":"application/xml","buffer":raw})
+        expect(check).to_have_count(0)
+        click("Compare digital facts")
+    digital(instance)
+    expect(check).to_contain_text(f"{expected} facts checked · 0 differences")
+    first=re.search(rb'(<oa:Line1 [^>]+>)([^<]+)(</oa:Line1>)',instance)
+    changed=instance[:first.start(2)]+b"123456789.01"+instance[first.end(2):]
+    (root/"returned.xbrl").write_bytes(changed)
+    digital(changed)
+    expect(check).to_contain_text(f"{expected} facts checked · 1 difference")
+    check.evaluate("el=>el.scrollIntoView({block:'center'})")
+    assert check.locator("tbody td").evaluate_all("cells => cells.every(c => getComputedStyle(c).whiteSpace === 'nowrap')")
+    capture("digital")
+    p.set_viewport_size({"width":410,"height":830})
+    assert check.evaluate("el=>el.getBoundingClientRect().right<=innerWidth+1")
+    p.set_viewport_size({"width":1400,"height":950})
+    save("Download digital comparison","comparison.json")
+    comparison=json.loads((root/"comparison.json").read_text())
+    assert comparison["report"]==facts["report"] and comparison["differences"]==1
+    assert comparison["taxonomyHash"]==hashlib.sha256(schema).hexdigest()
+    assert comparison["instanceHash"]==hashlib.sha256(changed).hexdigest()
+    assert len(comparison["rows"])==expected
+    assert comparison["rows"][0]["expected"]==first[2].decode()
+    assert comparison["rows"][0]["observed"]=="123456789.01"
+    for raw,message in [
+        (instance.replace(first[0],b""),"Missing fact"),
+        (instance.replace(first[0],first[0]*2),"Duplicate fact"),
+        (instance.replace(b"training.xsd",b"https://invalid.example/schema.xsd"),"Check the training schema reference"),
+        (instance.replace(b"iso4217:AUD",b"iso4217:USD"),"Check the training schema reference"),
+        (instance.replace(b'unitRef="AUD"',b'unitRef="other"',1),"Check the context, AUD unit"),
+        (instance.replace(b"2026-06-30",b"2026-06-29",1),"Check the training schema reference"),
+        (b'<!DOCTYPE xbrl>'+instance,"Use the exported instance")]:
+        digital(raw)
+        wait(message)
+        expect(check).to_have_count(0)
+    schema_file.set_input_files({"name":"other.xsd","mimeType":"application/xml",
+                                 "buffer":schema.replace(b'monetaryItemType',b'stringItemType')})
+    digital(instance)
+    wait("Training taxonomy differs")
+    expect(check).to_have_count(0)
+    expand("Check returned XBRL")
     expand("Check returned accounts")
     returns=p.get_by_role("region",name="Returned draft results")
     p.get_by_label("Original Preparation.json").set_input_files(root/"Preparation.json")

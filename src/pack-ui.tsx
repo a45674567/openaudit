@@ -1,3 +1,4 @@
+import { DigitalCheck } from "./digital-ui";
 import type { Append } from "./audit";
 import { digitalAccounts } from "./digital";
 import { DisclosureReview } from "./disclosures-ui";
@@ -317,6 +318,7 @@ function Editor({
         </button>
         {action === "export" && <p role="status">{msg}</p>}
       </form>
+      <DigitalCheck basis={basis} />
       <DisclosureReview
         key={template}
         draft={active}

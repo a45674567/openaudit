@@ -1,8 +1,12 @@
-# OpenAudit 0.59.0 · Evidence Workbench
+# OpenAudit 0.60.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.60 · Digital statement comparison
+
+Under **Reporting → Financial statement preparation → Check returned XBRL**, select the original training schema and a returned instance. Compare both periods against reviewed statement lines and download a complete JSON record of values, differences and file fingerprints. [Try the synthetic exercise](WORKFLOWS.md#060--digital-statement-comparison) offline. This check supports OpenAudit training exports only. No external taxonomy, lodgement or sign-off is involved.
 
 ## 0.59 · Component reassessment
 

@@ -1,7 +1,7 @@
-import type { draftAccounts } from "./accounts-pack.ts";
+import type { AccountBasis } from "./accounts-pack.ts";
 import { toCents } from "./balance.ts";
 import { z } from "zod";
-type Pack = ReturnType<typeof draftAccounts>;
+type Pack = AccountBasis;
 type Fact = Pack["facts"][number];
 const ns = "urn:openaudit:training:2026";
 const encode = (s: string) =>

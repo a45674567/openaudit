@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.59 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.60 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.59 component reassessment](WORKFLOWS.md#059--component-reassessment) checks linked returns on group sync and before the firm server records the report date. Changed sources require fresh review. Previous snapshots remain in history and the evidence workbook. Next, test digital reporting facts against a pinned local taxonomy and reviewed statement sources. External lodgement and assurance are out of scope.
+[0.60 digital statement comparison](WORKFLOWS.md#060--digital-statement-comparison) compares two periods of synthetic AUD facts against reviewed statements and the training definitions. The comparison file stays separate. Next, connect the differences to documented follow-up and review. External taxonomy conformance, real Australian reporting content, lodgement and assurance remain open.
+
+[0.59 component reassessment](WORKFLOWS.md#059--component-reassessment) checks linked returns on group sync and before the firm server records the report date. Changed sources require fresh review. Previous snapshots remain in history and the evidence workbook. External lodgement and assurance are out of scope.
 
 [0.58 component workspaces](WORKFLOWS.md#058--restricted-component-workspaces) adds explicit assignments to separate engagement files, manager-issued instructions, offline editing and reviewed trial snapshots. Independent access-control testing, device administration and remote removal of previously delivered copies remain open.
 

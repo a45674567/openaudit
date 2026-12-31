@@ -232,3 +232,14 @@
 .statementTitle.groupSwitch label:last-child {
   flex: 1 1 130px;
 }
+.oaTable.digitalFacts :is(th, td):not(:first-child) {
+  white-space: nowrap;
+}
+.oaTable.digitalFacts :is(th, td):nth-child(n+3) {
+  text-align: end;
+}
+.oaTable.digitalFacts tbody th {
+  position: static;
+  min-width: 10rem;
+  background: transparent;
+}

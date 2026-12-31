@@ -255,3 +255,9 @@ Upgrade the server and clients together. The server compares saved references on
 A missing assignment, changed binding, conflicting or unreviewed balance, reconciliation exception or mismatch in source hash, period, revision, review or ordered trial rows can reopen an imported return. A submitted component with a configured code needs a linked return. Identify manually translated components separately and check them independently. Confirm codes and complete the access tests again after any configuration or recovery change.
 
 The server reserves the author Component return check and the reassessment extension. The cache holds only identifiers and fingerprints in process memory. Offline users must reconnect to detect subsequent changes. Concurrent group versions require resolution before comparison. The check stops at the filing barrier. Keep monitoring subsequent information and the actual component evidence outside the application.
+
+## Returned training instances
+
+The comparison accepts two local UTF-8 files of up to 5 MB each. It regenerates the training schema from reviewed statements and requires an exact match. It parses the instance as XML in memory, rejects declarations, directives and DTDs and compares the non-fact structure with the generated reference. It never resolves links or imports from the files. Reordered facts are supported, but keep the schema, namespace declarations and context structure as exported.
+
+Downloads are unencrypted and contain synthetic financial information and identifiers. Preserve the two inputs independently. Hashes identify the checked bytes and cannot authenticate a publisher. The result has no authority to alter a report, certify compliance or submit a filing.
