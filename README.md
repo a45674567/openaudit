@@ -1,8 +1,12 @@
-# OpenAudit 0.57.0 · Evidence Workbench
+# OpenAudit 0.58.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.58 · Restricted component workspaces
+
+Assign each component a separate synthetic file and a team. A manager with explicit access to both files can issue instructions and retrieve the current, independently reviewed AUD trial. Component staff can work offline within their grant. [Configure assignments](deployment/HARDENING.md#component-assignments), then [try the two-profile exercise](WORKFLOWS.md#058--restricted-component-workspaces). The group import is a snapshot. Recheck it against the source before using it.
 
 ## 0.57 · Comparative group statements
 

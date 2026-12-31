@@ -215,3 +215,35 @@ The saved workpaper stores the parsed listings, rate assumptions, filenames, sou
 Use synthetic schedules only. Update all clients and the server before saving version 2 group preparations. Earlier clients that validate version 1 only can reject these files. Retain a verified backup before updates. Original file fingerprints identify bytes at import. Preserve originals separately for independent comparison. Recalculation cannot authenticate the input, validate the accounting policy or establish an independent origin for the comparison trial.
 
 The engagement contains the caption map and both periods of component movements. Authorised readers of the engagement can see every component. Team replicas sync the parsed inputs to the configured firm server. Statement and diagnostic ZIPs, the Excel evidence pack and portable exports are unencrypted. A diagnostic pack includes the inputs and underlying amounts even when statement CSVs are withheld. Keep exports within the synthetic exercise environment.
+
+## Component assignments
+
+Use only synthetic material. Upgrade the client, server and deployment together. Back up first. Use separate managed browser or operating system profiles for each staff member. Never give a component-only operator an existing group team profile. Offline grants are local controls and expire on the usual schedule. A server assignment change cannot erase data already downloaded, printed or exported. Require the vault and device controls for a hardened pilot.
+
+Set `AUDIT_COMPONENTS` in the firm server environment. The default is an empty list. This illustrative entry links an existing synthetic group engagement to a **fresh** workspace UUID. Replace both identifiers for each exercise. The period is a descriptive label.
+
+```json
+[{
+  "group": "ec9e16bc-fed7-4db2-a829-d517b7796689",
+  "workspace": "55983811-ac20-453c-b954-020d24e03884",
+  "code": "NORTH",
+  "name": "North Manufacturing",
+  "period": "June 2026"
+}]
+```
+
+Prepare the following assignments in `AUDIT_USERS`. These examples show the assignment fields only. Add distinct credentials using the configured server authentication method. Keep every credential outside source control and the exercise files.
+
+```json
+[
+  {"name":"Partner","role":"manager","engagements":["ec9e16bc-fed7-4db2-a829-d517b7796689"],"componentWorkspaces":["55983811-ac20-453c-b954-020d24e03884"]},
+  {"name":"Alex","role":"preparer","engagements":[],"componentWorkspaces":["55983811-ac20-453c-b954-020d24e03884"]},
+  {"name":"Taylor","role":"reviewer","engagements":[],"componentWorkspaces":["55983811-ac20-453c-b954-020d24e03884"]}
+]
+```
+
+- List only ordinary engagement IDs under engagements. Use componentWorkspaces for explicit staff membership. Component preparers and reviewers require standalone accounts with no ordinary engagements or quality assignment. Managers need access to each corresponding parent engagement. A manager assigned only to the group cannot open a component. Clients cannot be assigned. All assigned readers see the complete history of their own files, including attachments and team instructions.
+- Use lowercase UUIDs and a unique uppercase component code per parent. A workspace belongs to one group. Nested assignments are unsupported. The server permits up to 1,000 links and 100 workspace assignments per identity. Validate using `node server.mjs --check-config` before restarting. This checks configuration syntax and relationships only. Exercise actual access with the appropriate accounts after each change or restore.
+- Keep the original binding unchanged, including name and period. A fingerprint of the assignment in the first server event prevents silently reusing a changed or removed binding. Restore the original configuration if it changed accidentally. To withdraw access, remove the staff assignment or credential, restart the server and test denial. Revoke any compromised named device as well. Never reassign an existing workspace UUID.
+- Protect `/api/component` behind the same TLS and access controls as sync. Setup writes an engagement root and a workpaper in one transaction. A restricted workspace rejects direct root uploads, portal requests and managed rollover. A fresh, separately assigned workspace is required each period. Assigning an ordinary engagement as a workspace never converts it.
+- The manager handoff returns signed-cent trial rows, source hash, code, workspace, balance revision and review ID. The manager also has separate permission to open the entire component. Once saved to the group, the imported figures and references are visible to all group readers. Recheck the selected code and approved source independently. A copied source label is not proof of origin. Credentials and firm access do not travel with portable archives.

@@ -63,6 +63,7 @@ import {
   UsersRound,
   Network,
 } from "lucide-react";
+import { ComponentPicker, scopeFor } from "./component-ui";
 import { GroupDesk } from "./group-ui";
 import { Estimates } from "./estimates-ui";
 import { Reporting } from "./reporting-ui";
@@ -744,6 +745,12 @@ function App({ win }: { win?: WindowsUI }) {
           </header>
         )}
         {!modal && notice}
+        {!firm && !locked && grant?.component && (
+          <div className="fileNotice">
+            <LockKeyhole />
+            Component workspace · {grant.component} · {grant.role}
+          </div>
+        )}
         {!firm && frozen && view !== "File assembly" && (
           <div className="fileNotice">
             <LockKeyhole />
@@ -1129,6 +1136,7 @@ function App({ win }: { win?: WindowsUI }) {
                 <>
                   <Currency key={"currency-" + eng} />
                   <GroupDesk
+                    scope={scopeFor(eng, connect(eng))}
                     canImport={controls.state.canImport}
                     key={eng}
                     {...context}
@@ -1791,7 +1799,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.57.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.58.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
@@ -1861,6 +1869,7 @@ function App({ win }: { win?: WindowsUI }) {
                     session: uuid(),
                     device: account.device,
                     deviceAdmin: account.deviceAdmin,
+                    componentLinks: account.componentLinks,
                     reservations: account.reservations,
                     name: account.name,
                     role: account.role,
@@ -1918,6 +1927,7 @@ function App({ win }: { win?: WindowsUI }) {
                 Access token
                 <input type="password" name="token" required />
               </label>
+              <ComponentPicker />
               <button className="primary">Connect and sync</button>
               {connect(eng) && (
                 <button

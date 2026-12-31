@@ -184,6 +184,7 @@ jobs:
           python test/closing.py
           python test/estimates.py
           python test/group.py
+          python test/components.py
           python test/related.py
           python test/representations.py
           python test/laws.py

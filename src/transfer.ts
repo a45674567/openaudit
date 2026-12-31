@@ -4,6 +4,7 @@ import { seal, unseal } from "./protection";
 import type { Table } from "dexie";
 export type Part = { id: string; data: string | Uint8Array<ArrayBuffer> };
 export type Grant = {
+  component?: string;
   eng: string;
   origin: string;
   expires: number;

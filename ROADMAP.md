@@ -1,8 +1,10 @@
 # OpenAudit pilot roadmap
 
-Version 0.57 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.58 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
+
+[0.58 component workspaces](WORKFLOWS.md#058--restricted-component-workspaces) adds explicit assignments to separate engagement files, manager-issued instructions, offline editing and reviewed trial snapshots. Next, check whether imported snapshots remain current after a component changes. Independent access-control testing, device administration and remote removal of previously delivered copies remain open.
 
 [0.57 comparative group statements](WORKFLOWS.md#057--comparative-group-statements) covers four AUD statement schedules, column reconciliation and drill-down from captions to source accounts. The next group control is component-specific access. Complex ownership, complete disclosure packages, statutory presentation and independent professional validation remain open.
 

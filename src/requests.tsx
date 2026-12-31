@@ -25,6 +25,7 @@ type Request = {
   rejections?: { reason: string; by: string; at: string; name: string }[];
 };
 type Identity = {
+  componentLinks?: unknown;
   device?: string;
   deviceAdmin?: boolean;
   reservations?: boolean;
@@ -60,6 +61,16 @@ export async function api<T>(
     signal: AbortSignal.timeout(45000),
   });
   if (res.status === 428) throw Error(vaultMessage);
+  if (res.status === 409 && route === "component") {
+    const detail = await res.json();
+    throw Error(
+      detail.occupied
+        ? "This workspace is occupied. Check the existing file before continuing."
+        : detail.pending
+          ? "A single reconciled trial with an independent review of its current revision and a clean ledger is required."
+          : "Check that the component workspace exists and its assignment is unchanged.",
+    );
+  }
   if (!res.ok && route === "requests") {
     const detail = await res.json().catch(() => ({}));
     if (detail?.duplicate)

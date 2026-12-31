@@ -375,6 +375,7 @@ export async function seed() {
   return eng;
 }
 export type Connection = {
+  componentLinks?: unknown;
   session?: string;
   device?: string;
   deviceAdmin?: boolean;
@@ -597,7 +598,13 @@ async function syncOne(
       methodologyPeriods: true,
     })) as {
       frozen?: boolean;
-      grant: { name: string; seconds: number; role: string; device?: string };
+      grant: {
+        component?: string;
+        name: string;
+        seconds: number;
+        role: string;
+        device?: string;
+      };
       blobs: Record<string, number>;
       actors?: Record<string, string>;
       events: Event[];
@@ -793,6 +800,7 @@ async function syncOne(
           session: c.session,
           origin: url.origin,
           role: res.grant.role,
+          component: res.grant.component,
           device: res.grant.device,
           name: res.grant.name,
           expires: Date.now() + 1000 * res.grant.seconds,

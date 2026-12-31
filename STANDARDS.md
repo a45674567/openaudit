@@ -81,3 +81,7 @@ The reserve schedule explains arithmetic movements under the supplied rates. It 
 Extend the [group translation exercise](#group-translation-exercise) by checking each comparative statement column against the group trial and supporting schedules. Reperform the translation reserve movement, reconcile opening balances, and separately assess operating, investing, financing and exchange classifications. Inspect source evidence for the reporting perimeter and flow adjustments. Review the circumstances in which exchange differences belong in other comprehensive income before using this simplified assumption.
 
 The exercise assumes full aggregation, no ownership changes or reserve recycling and no non-controlling interest allocation. It omits complete financial statement notes and statutory presentation decisions. Arithmetic agreement alone cannot establish compliance with Australian reporting requirements or sufficiency of audit evidence. No AUASB coverage or report approval is granted by the preparation.
+
+## Component team exercise
+
+For the ASA 600 workflow, independently assess group scope, access to relevant personnel and records, component auditor competence, direction and supervision, and the sufficiency of evidence obtained. Inspect the actual assignment and period before relying on instructions. Reconcile returned figures to the reviewed component file and independently assess any work outstanding or changes since receipt. Software access and a reviewed reconciliation do not establish compliance or grant an audit conclusion.

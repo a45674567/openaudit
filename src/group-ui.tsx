@@ -1,3 +1,4 @@
+import { ComponentSetup, reviewedTrial, type Scope } from "./component-ui";
 import { Consolidation } from "./organisation-ui";
 import { useState, useRef } from "react";
 import { Building2, FileCheck2, Layers, Plus, Download } from "lucide-react";
@@ -22,6 +23,7 @@ import {
 } from "./group";
 
 type Desk = Props & {
+  scope?: Scope;
   canPrepare: boolean;
   canReview: boolean;
   open: (v: "Analytics" | "Planning" | "Workpapers") => void;
@@ -498,6 +500,15 @@ function Editor({
                     value={c[k]}
                     onChange={(e) =>
                       update(i, {
+                        ...(k === "code" &&
+                        c.data?.source.startsWith("Reviewed component · ")
+                          ? {
+                              data: null,
+                              review: "",
+                              paper: null,
+                              received: null,
+                            }
+                          : {}),
                         [k]:
                           k === "code"
                             ? e.target.value.toUpperCase()
@@ -598,8 +609,41 @@ function Editor({
                 }}
               />
             </label>
+            {desk.scope?.links
+              .filter((l) => l.code === c.code)
+              .map((l) => (
+                <div key={l.workspace}>
+                  <p>
+                    {l.name} · {l.period} · Import replaces the trial in this
+                    draft. This snapshot cannot refresh offline. Check for
+                    changes before signing.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      wait(true);
+                      fail("");
+                      try {
+                        const data = await reviewedTrial(desk.scope!, c.code);
+                        update(i, {
+                          data,
+                          review: "",
+                          paper: null,
+                          received: null,
+                        });
+                      } catch (e) {
+                        report(e);
+                      } finally {
+                        wait(false);
+                      }
+                    }}
+                  >
+                    Import reviewed trial · {c.code}
+                  </button>
+                </div>
+              ))}
             {c.data && (
-              <p>
+              <p style={{ overflowWrap: "anywhere" }}>
                 {c.data.source} · {c.data.trial.length} accounts
               </p>
             )}
@@ -712,6 +756,9 @@ export function GroupDesk(desk: Desk & { canImport: boolean }) {
   );
   return (
     <div className="quality groupDesk" ref={top}>
+      {!draft && desk.scope && desk.canPrepare && (
+        <ComponentSetup scope={desk.scope} />
+      )}
       {!draft && (
         <Consolidation
           events={events}

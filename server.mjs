@@ -1,3 +1,4 @@
+import { componentService, reservedOrigin } from "./components.mjs";
 import { programmeKey } from "./src/programme.ts";
 import {
   authorityKey,
@@ -57,7 +58,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.57.0");
+  console.log("OpenAudit 0.58.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./access.mjs";
@@ -136,6 +137,14 @@ const checkpoint = db.prepare("SELECT id FROM changes WHERE eng=? AND seq=?");
 const changes = db.prepare(
   "SELECT seq,id,actor,event FROM changes WHERE eng=? AND seq>? ORDER BY seq LIMIT 256",
 );
+const components = componentService(settings.components, {
+  firstChange,
+  get,
+  put,
+  merge,
+  encrypt,
+  historyFor,
+});
 const types = {
   ".txt": "text/plain",
   ".svg": "image/svg+xml",
@@ -174,6 +183,7 @@ createServer(async (req, res) => {
         "/api/rollover",
         "/api/requests",
         "/api/profile",
+        "/api/component",
         "/api/transfer",
       ].includes(req.url)
     ) {
@@ -225,6 +235,21 @@ createServer(async (req, res) => {
         reservations: true,
         atomicIntake: true,
         engagements: user.engagements,
+        ...(user.componentWorkspaces
+          ? {
+              componentLinks: user.componentWorkspaces.map((id) => {
+                const link = settings.components.get(id);
+                return user.role === "manager"
+                  ? link
+                  : {
+                      workspace: id,
+                      code: link.code,
+                      name: link.name,
+                      period: link.period,
+                    };
+              }),
+            }
+          : {}),
         contracts: true,
         programmes: true,
         methodologies: true,
@@ -275,6 +300,8 @@ createServer(async (req, res) => {
     if (req.url === "/api/rollover") {
       if (
         user.role !== "manager" ||
+        settings.components.has(body.eng) ||
+        settings.components.has(body.destination) ||
         !user.engagements.includes(body.destination)
       )
         return reply(403);
@@ -285,6 +312,7 @@ createServer(async (req, res) => {
         user,
         async () => {
           if (await devices.blocked(user)) throw Error("Access withdrawn");
+          if (!(await components.permitted(command.eng))) return;
           const history = await historyFor(command.eng);
           if (
             !history.length ||
@@ -574,6 +602,11 @@ async function dispatch(url, user, body) {
   const reply = (status, data = {}) => ({ status, data });
   if (await devices.blocked(user))
     return reply(403, { denied: true, credential: true });
+  if (url === "/api/component") return components.act(user, body, reply);
+  if (!(await components.permitted(body.eng)))
+    return reply(403, { denied: true });
+  const component = settings.components.get(body.eng);
+  if (component && url === "/api/requests") return reply(403);
   if (url === "/api/reservations")
     return devices.reserve(
       user,
@@ -625,6 +658,7 @@ async function dispatch(url, user, body) {
     const e = eventSchema.parse(raw),
       p = e.payload;
     if (e.eng !== eng) return reply(400);
+    if (reservedOrigin(e) || (component && p.kind === "eng")) return reply(403);
     if (
       e.extensions?.[programmeKey]?.basis?.edition?.period &&
       body.methodologyPeriods !== true
@@ -639,7 +673,7 @@ async function dispatch(url, user, body) {
       return reply(426, { upgrade: true });
     if (p.kind === "risk" || p.kind === "eng") checkProgramme = true;
     if (
-      (hardened || e.extensions?.[programmeKey] !== undefined) &&
+      (hardened || component || e.extensions?.[programmeKey] !== undefined) &&
       e.by !== user.name
     )
       return reply(403, { authorMismatch: true });
@@ -751,7 +785,7 @@ async function dispatch(url, user, body) {
         if (e.by !== user.name) return reply(403, { authorMismatch: true });
         checkProgramme = true;
       }
-      if (hardened && reviewIssue(e, decision))
+      if ((hardened || component) && reviewIssue(e, decision))
         return reply(403, { invalidReview: true });
       if (
         ((decision.payload.kind === "group" ||
@@ -881,6 +915,7 @@ async function dispatch(url, user, body) {
     events: out,
     blobs,
     grant: {
+      ...(component ? { component: component.code } : {}),
       role: user.role,
       device: user.device,
       name: user.name,

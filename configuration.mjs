@@ -1,3 +1,4 @@
+import { componentAssignments } from "./components.mjs";
 import { z } from "zod";
 import { identity } from "./src/quality.ts";
 
@@ -163,6 +164,7 @@ export function configuration(env) {
     credentials.add(credential);
   }
   return {
+    components: componentAssignments(env.AUDIT_COMPONENTS, users),
     mode,
     hardened,
     users,
