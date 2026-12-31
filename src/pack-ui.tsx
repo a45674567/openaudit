@@ -1,3 +1,4 @@
+import { Continuity } from "./continuity-ui";
 import { DigitalCheck, DigitalHistory } from "./digital-ui";
 import type { Append } from "./audit";
 import { digitalAccounts } from "./digital";
@@ -321,6 +322,7 @@ function Editor({
         </button>
         {action === "export" && <p role="status">{msg}</p>}
       </form>
+      <Continuity events={events} />
       <DigitalCheck {...{ basis, events, actor, disabled, append }} />
       <DisclosureReview
         key={template}

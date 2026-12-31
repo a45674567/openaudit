@@ -11,7 +11,7 @@ const encode = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const days = (d: string, n: number) =>
   new Date(Date.parse(d) + 86400000 * n).toISOString().slice(0, 10);
-function yearBefore(v: string) {
+export function yearBefore(v: string) {
   const s = String(Number(v.slice(0, 4)) - 1) + v.slice(4);
   return z.iso.date().safeParse(s).success ? s : s.slice(0, 8) + "28";
 }

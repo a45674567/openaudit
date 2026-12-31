@@ -2,7 +2,11 @@
 
 This log covers changes since version 0.25. See [GitHub Releases](https://github.com/a45674567/openaudit/releases) for the exact changes and downloads by version.
 
-## 0.61 · Digital workpaper review
+## 0.62 · Prior-year comparatives
+
+In Reporting, compare each comparative line and account with the preceding annual engagement. Check differences, mapping changes and missing items. Search the results and export the full comparison without importing the previous engagement. [Try the two-year exercise](WORKFLOWS.md#062--prior-year-comparatives).
+
+## 0.61 · Digital workpaper review (included in 0.62)
 
 Save a synthetic XBRL comparison as a draft, explain differences and retest against the same reviewed statements. A new revision needs fresh review. The Excel evidence pack records the complete comparison history. [Try the exercise](WORKFLOWS.md#061--digital-workpaper-review).
 

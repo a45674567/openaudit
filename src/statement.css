@@ -252,3 +252,14 @@
 .digitalFollowUp > button {
   justify-self: start;
 }
+.continuityResults {
+  margin-top: 20px;
+  display: grid;
+}
+.continuityResults th details {
+  font-weight: 400;
+  border: none;
+}
+.continuityResults .digitalFacts :is(th, td):nth-child(2) {
+  text-align: end;
+}

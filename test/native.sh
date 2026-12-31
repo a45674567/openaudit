@@ -11,7 +11,8 @@ for i in $(seq 1 15); do
   sleep 3
   kill -0 "$app"
   import -window root native.png
-  tesseract native.png stdout 2>/dev/null > native.txt
+  # Sparse text mode keeps the supplier separate from the sidebar and PDF.
+  tesseract native.png stdout --psm 11 2>/dev/null > native.txt
   if grep -qi 'Northline' native.txt && grep -qi 'Transactions' native.txt; then
     echo 'Desktop window shows the sample transaction and listing.'
     exit 0

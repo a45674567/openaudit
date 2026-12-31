@@ -269,3 +269,9 @@ Upgrade clients and the firm server together. A connected device checks the digi
 The new workpaper stores the instance filename, file and schema fingerprints, report and financial revision IDs, comparison rows, responses and checker. All readers of that engagement can see them. Keep synthetic source files independently. A fingerprint alone cannot authenticate the sender or establish the original observed amount. The server and Node reader recompute reviewed amounts, differences and the expected taxonomy fingerprint. They cannot inspect a returned instance that was never attached.
 
 A reviewer must be distinct from both the checker and the author of the submitted revision. Use separate named accounts. A standalone profile name is self-declared. Preserve the original return, investigate each change and independently check the reviewer's authority.
+
+## Prior-year files
+
+Use only local synthetic snapshots that you are authorised to inspect. The comparative check validates the prior portable archive in memory. It does not add the prior engagement, send it to the server or refresh the result when an external file changes. A matching name or rollover link cannot prove ownership, completeness, approval authority or whether the file represents the issued statements.
+
+The downloaded JSON is unencrypted. It contains figures, account identifiers, names, revision references and a fingerprint of the selected archive. Protect it with the two original snapshots. Repeat the comparison after either report changes.

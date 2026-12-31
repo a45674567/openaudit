@@ -327,3 +327,15 @@ The exercise assumes consecutive annual periods, the same synthetic entity, simp
 6. Save a new retest after approval. The earlier review stays with its original revision. A changed report requires a new baseline and a fresh investigation. Settle conflicting versions in Workpapers before comparing again. If the engagement changes while the form is open, compare again before saving.
 
 Only the synthetic OpenAudit training profile is supported. A saved check is limited to 2,000 facts and 500 characters per explanation. Check larger returns using the standalone download. This procedure does not change the reporting revision, authorise lodgement or decide whether evidence is sufficient.
+
+## 0.62 · Prior-year comparatives
+
+Use two synthetic annual reports. With Node 24 and dependencies installed, run `OA_COMPARATIVE_OUTPUT=./years node test/continuity.test.ts` from the project root in a POSIX shell. This creates **Previous.audit** and **Current.audit**, each with a separate report review. The files exercise the reporting workflow only.
+
+1. Import **Current.audit** into a fresh local profile. Open **Reporting → Financial statement preparation → Check prior-year comparatives**. Select **Previous.audit** as the prior-year snapshot and choose **Compare prior year**. The older file is read locally, outside the engagement.
+2. Confirm the entity and year. The example has no rollover link, so the screen shows **Entity name only**. Independently establish that the two reports cover the same entity. Where a rollover exists, the prior engagement ID and period label must match. Carried financial revision IDs must also agree if recorded.
+3. Expect 11 exceptions across 22 lines. Select **Account** to see A and B. A moved from 1.00 to 1.01 AUD and B moved from −1.00 to −1.01 AUD. The one-cent changes offset in the trial balance. The same change can appear in several statement totals. Do not add exceptions together.
+4. Search for Equity and expand **References**. Inspect the prior and current note numbers. Accounts match by exact account code. Statements match by statement, label and total status, even when line numbers move. A missing line has no calculated difference. Check changes in classification even where the amount agrees.
+5. Download **Comparatives.json**. It contains all lines regardless of the filter, both report and financial revision references, and the SHA-256 digest of the previous file. Keep the two snapshots and this export together. Selecting another file clears the result. Choosing **Current.audit** as its own prior should fail.
+
+Both snapshots require a reconciled and independently reviewed reporting revision. Use verified portable 2.0 for the prior file. The comparison assumes consecutive annual period ends and uses 28 February for the year before a leap day. It cannot determine the correct reporting perimeter, actual period length, issued status, disclosure adequacy or whether a restatement is required. Investigate each change and document your judgement separately. See [handling limits](../deployment/HARDENING.md#prior-year-files).

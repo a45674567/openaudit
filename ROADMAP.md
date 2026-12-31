@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.61 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.62 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.61 digital workpaper review](docs/WORKFLOWS.md#061--digital-workpaper-review) connects both periods of a training XBRL comparison to exact report and financial revisions. It preserves explanations, records retests, requires independent review and exports the history. Next, check comparative continuity against a separately retained prior-period statement. External taxonomy validation and independent assessments remain open.
+[0.62 prior-year comparatives](docs/WORKFLOWS.md#062--prior-year-comparatives) checks prior-year closing figures against comparatives in the current statements. Each file needs a reviewed and reconciled report. This standalone comparison leaves both files unchanged. Next, document restatements and reconcile reclassifications without changing the original amounts. Independent validation remains outstanding.
+
+[0.61 digital workpaper review](docs/WORKFLOWS.md#061--digital-workpaper-review) connects both periods of a training XBRL comparison to exact report and financial revisions. It preserves explanations, records retests, requires independent review and exports the history. External taxonomy validation and independent assessments remain open.
 
 [0.60 digital statement comparison](docs/WORKFLOWS.md#060--digital-statement-comparison) compares two periods of synthetic AUD facts against reviewed statements and the training definitions. The comparison file stays separate. External taxonomy conformance, real Australian reporting content, lodgement and assurance remain open.
 
