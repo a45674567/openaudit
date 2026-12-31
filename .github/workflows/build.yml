@@ -90,9 +90,17 @@ jobs:
         shell: bash
         run: |
           mkdir -p deliverable
-          cp LICENSE README.md WORKFLOWS.md PRACTICE.md ANALYTICS.md TRAINING.md PILOT.md EVIDENCE.md ROADMAP.md STANDARDS.md ENGINEERING.md MILESTONES.md dist/third-party.txt deliverable/
+          cp LICENSE README.md ROADMAP.md dist/third-party.txt deliverable/
+          mkdir -p deliverable/docs/images deliverable/src-tauri/icons
+          cp docs/*.md deliverable/docs/
+          cp docs/images/*.png deliverable/docs/images/
+          cp src-tauri/icons/128x128.png deliverable/src-tauri/icons/
           mkdir -p deliverable/deployment deliverable/examples
-          cp examples/{purchases.csv,components.csv,purchases.json,specialist.csv} deliverable/examples/
+          cp examples/*.csv examples/*.json deliverable/examples/
+          mkdir -p deliverable/{analytics,excel,specifications}
+          cp analytics/ALLOCATIONS.md deliverable/analytics/
+          cp excel/README.md deliverable/excel/
+          cp specifications/README.md deliverable/specifications/
           cp deployment/readiness.py deliverable/deployment/
           cp deployment/{README,HARDENING,RECOVERY,SIGNING}.md deliverable/deployment/
           case "$RUNNER_OS" in
@@ -134,6 +142,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm audit --audit-level=high
+      - run: python3 test/documentation.py
       - run: python3 test/update.py
       - run: python3 test/readiness.py
       - run: python3 test/snapshot.py

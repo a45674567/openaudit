@@ -50,6 +50,13 @@ def collect(artifacts, sha, version, downloads, output):
                                 "Invalid Excel distribution")
                     files.append(addin)
                 documents = ["LICENSE", "README.md", "ROADMAP.md"]
+                if "docs/README.md" in z.namelist():
+                    # Require the same guides and screenshots as the checked-out commit.
+                    for pattern in ("docs/*.md", "docs/images/*.png", "examples/*.csv", "examples/*.json"):
+                        documents.extend(p.as_posix() for p in sorted(Path(".").glob(pattern)))
+                    documents.extend(["src-tauri/icons/128x128.png", "deployment/HARDENING.md",
+                                      "deployment/README.md", "deployment/readiness.py",
+                                      "analytics/ALLOCATIONS.md", "excel/README.md", "specifications/README.md"])
                 if "STANDARDS.md" in z.namelist():
                     documents.extend(["STANDARDS.md", "deployment/HARDENING.md", "deployment/README.md"])
                 if "deployment/RECOVERY.md" in z.namelist():
@@ -63,7 +70,9 @@ def collect(artifacts, sha, version, downloads, output):
                                       "examples/purchases.csv","examples/components.csv","examples/purchases.json",
                                       "examples/specialist.csv","deployment/readiness.py"])
                 for doc in documents:
-                    data = z.read(doc).replace(b"\r\n", b"\n")
+                    data = z.read(doc)
+                    if not doc.endswith(".png"):
+                        data = data.replace(b"\r\n", b"\n")
                     if doc not in shared:
                         shared[doc] = data
                         notices.writestr(ZipInfo(doc), data)

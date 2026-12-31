@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { configuration } from "../configuration.mjs";
+import { configuration } from "../server/configuration.mjs";
 import { event, uuid } from "../src/core.ts";
 import { paper } from "../src/pilot.ts";
 import { filingId } from "../src/filing-schema.ts";

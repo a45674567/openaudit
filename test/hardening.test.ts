@@ -8,7 +8,7 @@ import { once } from "node:events";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { configuration } from "../configuration.mjs";
+import { configuration } from "../server/configuration.mjs";
 import { event, uuid, type Event } from "../src/core.ts";
 import { governanceTarget, initialGovernance } from "../src/governance.ts";
 import { qualityTarget } from "../src/quality.ts";

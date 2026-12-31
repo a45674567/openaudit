@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { openDatabase } from "../database.mjs";
+import { openDatabase } from "../server/database.mjs";
 import postgres from "postgres";
 if (process.env.OPENAUDIT_EPHEMERAL_DATABASE !== "1")
   throw Error("Use bash test/postgres.sh for this fixture");

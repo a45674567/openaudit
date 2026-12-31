@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { event, uuid } from "../src/core.ts";
-import { combine } from "../merge.mjs";
+import { combine } from "../server/merge.mjs";
 
 test("independent strategy fields merge and preserve both parents", () => {
   const eng = uuid();

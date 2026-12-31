@@ -1,6 +1,6 @@
-# Financial workflows · 0.41 baseline
+# Financial workflows and acceptance checks
 
-This table records the scope at 0.41. See [the 0.42 evaluation](WORKFLOWS.md) for subsequent work and current limitations.
+Start with the inventory case below. The tables record the initial 0.41 scope and subsequent milestones. See the [workflow exercises](WORKFLOWS.md) for detailed steps.
 
 Use synthetic examples only. Run the same build on every replica and server. Keep original files. A review badge describes a recorded action. It does not establish compliance, competence or suitability for client work.
 
@@ -21,12 +21,12 @@ With Node 24 and dependencies installed, run `OA_INVENTORY_OUTPUT=./inventory-de
 | 0.41 | In Analytics, open a ledger, choose a balance export profile, import signed comparatives and investigate retained rejects. Reconcile and independently review before relying on a schedule. | Test vendor-specific rounding, alternate exports and field mappings with approved synthetic examples. |
 | 0.42 | In Reporting, verify digital PDF rows, select a reviewed lead for comparatives, open findings by page and mark a PDF copy. Save a draft and select it for retest. The Excel evidence pack lists checks and source pages. | Broader layouts, scanned statements, complex cross-casts and omission detection need separate checking. |
 | 0.43 | Search workpapers, test protected Permanent instructions and preview a managed rollover. | Review the source and destination access separately. |
-| 0.44 | Assign [revocable credentials](deployment/HARDENING.md), reserve a draft and reconcile competing versions. | Reservations are advisory. Offline grants persist until expiry or denial on reconnect. |
+| 0.44 | Assign [revocable credentials](../deployment/HARDENING.md), reserve a draft and reconcile competing versions. | Reservations are advisory. Offline grants persist until expiry or denial on reconnect. |
 | 0.45 | [Request and inspect two synthetic count sheets](WORKFLOWS.md#045--client-portal), discuss scope, return or accept the set and verify the receipt. | Manual reminders and typed training acknowledgements only. |
 | 0.46 | [Inspect and migrate a copy](WORKFLOWS.md#046--portable-audit-files). Compare the 2.0 inventory, attachments and revision links using three readers. | Obtain independent format adoption and validation. The Rust reader checks inventory integrity and does not adjudicate audit semantics. |
 | 0.47 | [Link a PDF line and compare saved work](WORKFLOWS.md#047--desktop-workspaces) with the keyboard, page text and a companion display. | Test physical monitors and OS shortcuts, VoiceOver, Narrator and Orca in packaged apps. |
 | 0.48 | [Update a reviewed inventory template](WORKFLOWS.md#048--controlled-template-updates) and trace the write-down to account 1200. Review retained edits, supporting work and the new draft. | Template distribution is manual. Inline changes require reconciliation. Author verification and rich page layout remain open. |
-| 0.49 | [Refresh a balance review](WORKFLOWS.md#049--excel-review-and-refresh), inspect changed journals, retain notes and reject stale files. [Optional session lookup](excel/README.md#refreshing-a-reviewed-schedule). | Native Excel acceptance remains open. Users initiate each refresh and validation against the local engagement. |
+| 0.49 | [Refresh a balance review](WORKFLOWS.md#049--excel-review-and-refresh), inspect changed journals, retain notes and reject stale files. [Optional session lookup](../excel/README.md#refreshing-a-reviewed-schedule). | Native Excel acceptance remains open. Users initiate each refresh and validation against the local engagement. |
 | 0.50 | [Adapt the programme](WORKFLOWS.md#050--adaptive-audit-programmes) for 13 areas. Inspect conditional procedures, explain omissions and changes, approve independently and trace links into Excel. | AU-2 is a built-in pilot edition. The auditor determines the assertions, extent of testing and standards applicable to the period. |
 | 0.51 | [Publish a firm edition](WORKFLOWS.md#051--firm-methodology-editions), inspect conditional rules and compare a second version with previously planned work. | Distribution uses local files. Confirm currency with the firm and check the applicable period before use. |
 | 0.52 | [Check reporting periods](WORKFLOWS.md#052--reporting-periods) and compare a firm edition with the engagement terms and both Excel exports. | Confirm the applicable compilations, transitional arrangements and the firm's authority independently. |
@@ -64,7 +64,7 @@ Total | Assets | 92 | 80 | Inventory
 
 Use 0–100 cents of tolerance. Retest keeps a previous response only for an identical check, observed amount and expectation. Review scope and missing lines manually. A previously detected difference disappearing is not evidence of its resolution.
 
-For cycle testing open [purchases.csv](examples/purchases.csv) at 30 June 2026. P01 includes two payments. P02 lacks a receipt and payment, and invoice sequence 2 is missing. A join uses exact reference and party. Use the exact stage names shown for each cycle and a separate positive Credit amount. Reload the listing to run changed rules. Retain the original listing separately.
+For cycle testing open [purchases.csv](../examples/purchases.csv) at 30 June 2026. P01 includes two payments. P02 lacks a receipt and payment, and invoice sequence 2 is missing. A join uses exact reference and party. Use the exact stage names shown for each cycle and a separate positive Credit amount. Reload the listing to run changed rules. Retain the original listing separately.
 
 ## Production decision evidence
 

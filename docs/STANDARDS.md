@@ -1,6 +1,6 @@
 # Australian audit documentation checks
 
-OpenAudit compares recorded facts with selected documentation requirements. The [shared checks](src/standards.ts) run in **Completion → Australian standards checks** and in the portable validator. This is a software validation matrix for synthetic trials. It carries no AUASB endorsement, independent professional validation or opinion about an engagement.
+OpenAudit compares recorded facts with selected documentation requirements. The [shared checks](../src/standards.ts) run in **Completion → Australian standards checks** and in the portable validator. This is a software validation matrix for synthetic trials. It carries no AUASB endorsement, independent professional validation or opinion about an engagement.
 
 ## Interpret the result
 

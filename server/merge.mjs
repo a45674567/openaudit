@@ -1,4 +1,4 @@
-import { event } from "./src/core.ts";
+import { event } from "../src/core.ts";
 import { isDeepStrictEqual as same } from "node:util";
 
 // Merge only drafts based on the same revision. Audit decisions and professional

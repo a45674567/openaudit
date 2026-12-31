@@ -5,7 +5,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { readyPort } from "./server-start.ts";
 import { uuid } from "../src/core.ts";
 import { checkReceipt, receiptKey, requestList } from "../src/intake.ts";
-import { readSubmission } from "../portal.mjs";
+import { readSubmission } from "../server/portal.mjs";
 import { validateWorkbenchLinks } from "../src/workbench-links.ts";
 
 const files = ["Stock", "Count"].map((name) => ({

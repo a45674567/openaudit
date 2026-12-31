@@ -1,12 +1,11 @@
 {
   "name": "openaudit",
-  "version": "0.60.0",
-  "description": "",
-  "main": "index.js",
+  "version": "0.60.1",
+  "description": "Local-first audit evidence workbench for synthetic Australian engagement exercises",
   "scripts": {
     "test": "node --test test/*.test.ts",
     "dev": "vite",
-    "build": "tsc && vite build && node bundle.mjs",
+    "build": "tsc && vite build && node scripts/bundle.mjs",
     "start": "node server.mjs",
     "tauri": "tauri",
     "validate": "node validate.mjs"

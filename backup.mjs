@@ -6,8 +6,8 @@ import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { pipeline } from "node:stream/promises";
 import { parseArgs } from "node:util";
-import { readSubmission } from "./portal.mjs";
-import { protection } from "./protection.mjs";
+import { readSubmission } from "./server/portal.mjs";
+import { protection } from "./server/protection.mjs";
 
 const usage = `Usage: node backup.mjs COMMAND INPUT [-o FILE | --output FILE]
   create            Snapshot a file-backed SQLite server
@@ -267,7 +267,7 @@ try {
   });
   const [command, input] = positionals;
   if (values.help) console.log(usage);
-  else if (values.version) console.log("openaudit-backup 0.60.0");
+  else if (values.version) console.log("openaudit-backup 0.60.1");
   else if (
     positionals.length !== 2 ||
     !["create", "verify", "restore", "pack-postgres"].includes(command) ||

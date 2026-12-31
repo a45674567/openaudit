@@ -10,7 +10,7 @@ Readers import versions 0.1, 0.2, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1
 
 ## Archive handling in 0.25
 
-The app checks the stored ZIP directory and local headers before decoding records. Use a single classic ZIP with unique, matching ASCII paths of at most 256 bytes. Compression, encryption within the ZIP, ZIP64, overlapping entries and unsafe paths are unsupported. Encode text as UTF-8. Use the separate encrypted backup feature for protected transport. The archive format version is unchanged. The optional [standards checks](../STANDARDS.md) run after structural validation and leave the engagement file unchanged.
+The app checks the stored ZIP directory and local headers before decoding records. Use a single classic ZIP with unique, matching ASCII paths of at most 256 bytes. Compression, encryption within the ZIP, ZIP64, overlapping entries and unsafe paths are unsupported. Encode text as UTF-8. Use the separate encrypted backup feature for protected transport. The archive format version is unchanged. The optional [standards checks](../docs/STANDARDS.md) run after structural validation and leave the engagement file unchanged.
 
 ## Version 1.x indexes
 

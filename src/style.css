@@ -154,20 +154,6 @@ aside button[aria-current="true"] {
   box-shadow: inset 3px 0 currentColor;
   font-weight: 640;
 }
-.logo {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  background: #155db0;
-  color: #fff;
-  border-radius: 9px;
-  box-shadow: inset 0 -2px #0002;
-}
-.logo svg {
-  width: 20px;
-  height: 20px;
-}
 .client {
   background: var(--base);
   box-shadow: 0 1px 3px #0002;

@@ -1,4 +1,4 @@
-import { appendEntry, readJournal } from "./src/firm.ts";
+import { appendEntry, readJournal } from "../src/firm.ts";
 
 // Only a dedicated firm grant can open this table. Engagement roles (including
 // manager) and engagement IDs do not imply access to any firm records.

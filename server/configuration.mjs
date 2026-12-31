@@ -1,7 +1,7 @@
-import { recheckActor } from "./src/group.ts";
+import { recheckActor } from "../src/group.ts";
 import { componentAssignments } from "./components.mjs";
 import { z } from "zod";
-import { identity } from "./src/quality.ts";
+import { identity } from "../src/quality.ts";
 
 const desktopOrigins = [
   "tauri://localhost",

@@ -4,14 +4,14 @@ import {
   recheckKey,
   recheckActor,
   reopenGroup,
-} from "./src/group.ts";
-import { filingId } from "./src/filing-schema.ts";
+} from "../src/group.ts";
+import { filingId } from "../src/filing-schema.ts";
 import { z } from "zod";
 import { createHash } from "node:crypto";
-import { event, current, uuid } from "./src/core.ts";
-import { paper } from "./src/pilot.ts";
-import { reviewIssue } from "./src/standards.ts";
-import { compare } from "./src/balance.ts";
+import { event, current, uuid } from "../src/core.ts";
+import { paper } from "../src/pilot.ts";
+import { reviewIssue } from "../src/standards.ts";
+import { compare } from "../src/balance.ts";
 
 const workspaceKey = "org.openaudit.component-workspace";
 const text = z

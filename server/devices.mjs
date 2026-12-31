@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
-import { permanent } from "./src/rollover.ts";
+import { permanent } from "../src/rollover.ts";
 
 const change = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("list") }),

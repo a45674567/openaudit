@@ -31,7 +31,7 @@ Studied the README, throttling and webhook failure policies and custom GPL terms
 
 ## 0.30 · OpenCanary
 
-Reviewed the README and container deployment guidance. The optional Compose exercise profile uses a separate Unix socket and SQLite event journal. Tests cover access, redaction, rate limits, expiry, acknowledgement and container isolation from a running PostgreSQL fixture. No third-party daemon, real credentials or vulnerable service is installed. See [operator instructions](deployment/HARDENING.md#isolated-listener).
+Reviewed the README and container deployment guidance. The optional Compose exercise profile uses a separate Unix socket and SQLite event journal. Tests cover access, redaction, rate limits, expiry, acknowledgement and container isolation from a running PostgreSQL fixture. No third-party daemon, real credentials or vulnerable service is installed. See [operator instructions](../deployment/HARDENING.md#isolated-listener).
 
 ## 0.31 · AgentCapture
 
@@ -45,7 +45,7 @@ Run `python test/design.py OUTPUT [BASELINE]` against the built app before and a
 
 ## 0.33 · Astryx
 
-Reviewed the repository and published core README, neutral theme setup and button API. [The separate browser experiment](experiments/astryx/README.md) uses pinned MIT packages. A clean install, package audit and offline keyboard and filter test covered the prototype and control. The extra 162941 gzip bytes for this example and the beta dependency weigh against a broader migration. No application dependencies changed.
+Reviewed the repository and published core README, neutral theme setup and button API. [The separate browser experiment](../experiments/astryx/README.md) uses pinned MIT packages. A clean install, package audit and offline keyboard and filter test covered the prototype and control. The extra 162941 gzip bytes for this example and the beta dependency weigh against a broader migration. No application dependencies changed.
 
 ## 0.34 · Jane Street
 
@@ -64,3 +64,7 @@ The first Windows candidate timed out waiting on the laws-register fixture. The 
 The [pilot guide](PILOT.md) distinguishes working features from remaining acceptance gates. Normal releases retain the ad-hoc macOS signature and detached Cosign verification. The protected publisher paths need a credentialled run and independent install tests. The update tool stages local packages. A scheduled SQLite job performs actual isolated recoveries.
 
 Independent Python and TypeScript round trips cover 2.0 inventory and exact reconstruction from a matching donor. The separate Rust reader uses zip, serde_json and sha2 for a structural interoperability check. Its dependencies are outside the desktop runtime. The application gained optional OIDC assurance policy, local cursor locking, transfer recovery, offline search, PDF comparison, supplier checks, four review thread actions, draft rollover, journal review, finite-population planning and synthetic Australian reconciliation tools. The VBA module is source only. No refactoring of standards decisions, telemetry or model service was added.
+
+## 0.60.1 · Application identity and documentation
+
+Reviewed the layout of [ArtCraft](https://github.com/storytold/artcraft), [ArtCraft-X](https://github.com/storytold/artcraftx) and [ArtCraft Services](https://github.com/storytold/artcraft-services). The centred introduction, workflow previews, downloads, guide index and source map use OpenAudit text, original ledger artwork and synthetic app captures. No third-party code, branding or images were imported. Run `python test/documentation.py` to check local references. Regenerate example views with [the design check](../test/design.py) and [reporting exercise](../test/advanced.py) using synthetic records only.

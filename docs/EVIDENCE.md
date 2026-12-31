@@ -32,7 +32,7 @@ Choose the purchase withdrawal convention or same signs. Unique reference-to-inv
 
 Use **Export → Excel evidence pack**. The workbook adds Invoice items, Allocations, Bank reconciliation and Updates when applicable. Use Testing → Source links → Evidence. Keep the extracted evidence directory beside the workbook. Only editable drafts appear in Updates. Edit Results and Conclusion there. Import the saved XLSX from **Import → Excel workpaper updates**, compare both versions and apply the changes to create drafts. Re-export before the next exchange. This is a manual offline round trip.
 
-The optional [native Excel add-in](excel/README.md) provides ribbon commands for evidence navigation and formula checks. The ordinary export and import work without macros.
+The optional [native Excel add-in](../excel/README.md) provides ribbon commands for evidence navigation and formula checks. The ordinary export and import work without macros.
 
 ## Tests
 

@@ -4,7 +4,7 @@ Use synthetic data only. Run these examples offline in **Analytics**. Neither an
 
 ## Reproduce the ledger review
 
-1. Under **Run full-population tests**, open [indicators.csv](examples/indicators.csv). The ledger contains eight accepted lines and one impossible date. Reconcile the reject against the source. Keep the original CSV independently.
+1. Under **Run full-population tests**, open [indicators.csv](../examples/indicators.csv). The ledger contains eight accepted lines and one impossible date. Reconcile the reject against the source. Keep the original CSV independently.
 2. Set **At least (AUD)** to 10000.01 and **Conditions required** to 3. Leave the other defaults. Choose **Run journal rules**. The separate rule pass uses the retained Parquet, so you can repeat it from **Reopen** without importing the CSV again.
 3. **Journal findings** shows both lines of J1. Each meets the threshold exactly, belongs to a user who entered only one journal and is manual within the last three calendar days of June. J3 falls one cent short. The zero-value J4 line does not count towards the seven tested lines.
 4. Choose **Account pairs**. Accounts 1000 and 6100 occur together in J1 and J2. Repeated account lines in J2 count once. The single occurrence of 1000 with 2200 in J3 is rare at the default threshold. Look up both example record numbers in the ledger. Record 1 is the first data record after the header.
@@ -20,8 +20,8 @@ Use synthetic data only. Run these examples offline in **Analytics**. Neither an
 
 ## Check similar payments
 
-Use **Import** to add [similar.csv](examples/similar.csv) to a fresh example workspace. In **Analytics → Similar payments**, keep 14 days and 80% and choose **Find similar payments**. The first two lines form one candidate with one supplier edit and one invoice edit. The third amount differs by one cent. Open either member in Workbench and compare supporting documents. Export JSON before leaving to retain both source records and the applied rules.
+Use **Import** to add [similar.csv](../examples/similar.csv) to a fresh example workspace. In **Analytics → Similar payments**, keep 14 days and 80% and choose **Find similar payments**. The first two lines form one candidate with one supplier edit and one invoice edit. The third amount differs by one cent. Open either member in Workbench and compare supporting documents. Export JSON before leaving to retain both source records and the applied rules.
 
 Only positive transactions with equal cents and currency, valid dates within the inclusive window and identifiers of 3–64 normalised characters are eligible. The existing normalisation lowercases and keeps ASCII letters and digits only. Check non-English names separately. Each field must independently meet the threshold using 1 minus Levenshtein distance divided by the longer normalised length. Exact normalised pairs are counted separately and remain in Transaction tests. Consecutive invoice numbers and recurring charges can be legitimate.
 
-The scan sorts by amount, currency, date and row ID. It stops at 25,000 candidate comparisons or 2,000 findings and reports the remaining candidate count. A partial scan requires further work. Changing the transaction population refreshes the comparison. Exports are plaintext. See [handling guidance](deployment/HARDENING.md#financial-analytics--040).
+The scan sorts by amount, currency, date and row ID. It stops at 25,000 candidate comparisons or 2,000 findings and reports the remaining candidate count. A partial scan requires further work. Changing the transaction population refreshes the comparison. Exports are plaintext. See [handling guidance](../deployment/HARDENING.md#financial-analytics--040).

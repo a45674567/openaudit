@@ -4,7 +4,7 @@ import { event, uuid, type Event } from "../src/core.ts";
 import { riskSchema } from "../src/risk.ts";
 import { readiness } from "../src/audit.ts";
 import { snapshot, restore } from "../src/archive.ts";
-import { combine } from "../merge.mjs";
+import { combine } from "../server/merge.mjs";
 import { riskFixture } from "./risk-fixture.ts";
 
 async function copy(log: Event[]) {

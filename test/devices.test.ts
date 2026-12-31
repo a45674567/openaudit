@@ -13,8 +13,8 @@ import {
   validateWorkbenchLinks,
   resolutionKey,
 } from "../src/workbench-links.ts";
-import { configuration } from "../configuration.mjs";
-import { collaboration } from "../devices.mjs";
+import { configuration } from "../server/configuration.mjs";
+import { collaboration } from "../server/devices.mjs";
 
 const device = (label: string) => ({ label, revoked: false, token: uuid() });
 test("administrator requires explicit delegation and a manager account", () => {

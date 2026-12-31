@@ -3,9 +3,9 @@ import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import Excel from "exceljs";
 import { randomBytes } from "node:crypto";
-import { clientService } from "../portal.mjs";
-import { configuration } from "../configuration.mjs";
-import { makeAuthorizer } from "../access.mjs";
+import { clientService } from "../server/portal.mjs";
+import { configuration } from "../server/configuration.mjs";
+import { makeAuthorizer } from "../server/access.mjs";
 import {
   profiles,
   parseAccounts,

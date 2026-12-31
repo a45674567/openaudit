@@ -1,4 +1,4 @@
-import { componentService, reservedOrigin } from "./components.mjs";
+import { componentService, reservedOrigin } from "./server/components.mjs";
 import { programmeKey } from "./src/programme.ts";
 import {
   authorityKey,
@@ -15,7 +15,7 @@ import {
 import { hasSettlement, validateSettlements } from "./src/settlement.ts";
 import { permitted, verifyFiling } from "./src/filing.ts";
 import { filingId } from "./src/filing-schema.ts";
-import { firmService } from "./firm.mjs";
+import { firmService } from "./server/firm.mjs";
 import { reviewIssue, standards } from "./src/standards.ts";
 import { checkQuality, readiness } from "./src/audit.ts";
 import { canRecordQuality, identity } from "./src/quality.ts";
@@ -41,11 +41,11 @@ import { validateLead } from "./src/leads.ts";
 import { matchesRisk } from "./src/risk.ts";
 import { validateEvaluation } from "./src/sampling.ts";
 import { matchesLedger } from "./src/balance.ts";
-import { draftIndex } from "./merge.mjs";
-import { collaboration } from "./devices.mjs";
+import { draftIndex } from "./server/merge.mjs";
+import { collaboration } from "./server/devices.mjs";
 import { createServer } from "node:http";
 import { createReadStream, statSync } from "node:fs";
-import { openDatabase } from "./database.mjs";
+import { openDatabase } from "./server/database.mjs";
 import { resolve, extname } from "node:path";
 import { createHash } from "node:crypto";
 import { receiptKey, checkReceipt } from "./src/intake.ts";
@@ -58,12 +58,12 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.60.0");
+  console.log("OpenAudit 0.60.1");
   process.exit();
 }
-import { authorize, storage, settings } from "./access.mjs";
-import { transfers } from "./transfer.mjs";
-import { clientService } from "./portal.mjs";
+import { authorize, storage, settings } from "./server/access.mjs";
+import { transfers } from "./server/transfer.mjs";
+import { clientService } from "./server/portal.mjs";
 const { hardened, offlineHours, origins } = settings;
 if (process.argv.includes("--check-config")) {
   console.log(
@@ -151,6 +151,7 @@ const components = componentService(settings.components, {
 });
 const types = {
   ".txt": "text/plain",
+  ".png": "image/png",
   ".svg": "image/svg+xml",
   ".html": "text/html",
   ".js": "text/javascript",

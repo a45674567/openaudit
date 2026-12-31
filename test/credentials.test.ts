@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
-import { makeAuthorizer } from "../access.mjs";
+import { makeAuthorizer } from "../server/access.mjs";
 
 test("OIDC checks signature, issuer, audience, time and configured subject with local test keys", async () => {
   const issuer = "https://identity.example.test",
@@ -35,7 +35,7 @@ test("OIDC checks signature, issuer, audience, time and configured subject with 
   assert.equal(await strong(await sign({})), undefined);
   assert.equal(await strong(await sign({ acr: "pwd" })), undefined);
   assert.deepEqual(await strong(await sign({ acr: passkeyAcr })), account);
-  const { configuration } = await import("../configuration.mjs");
+  const { configuration } = await import("../server/configuration.mjs");
   assert.throws(() => configuration({ AUDIT_PASSKEY_ACR: passkeyAcr }), /OIDC/);
   for (const override of [
     { iss: issuer + "/other" },

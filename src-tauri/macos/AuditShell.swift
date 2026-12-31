@@ -58,8 +58,10 @@ struct AuditSidebar: View {
         let s = model.state
         VStack(spacing: 0) {
             HStack(spacing: 9) {
-                Image(systemName: "square.stack.3d.up.fill")
-                    .font(.title2).foregroundColor(.accentColor)
+                if let icon = NSApp.applicationIconImage {
+                    Image(nsImage: icon).resizable().frame(width: 28, height: 28)
+                        .accessibilityHidden(true)
+                }
                 Text("OpenAudit").font(.headline)
                 Spacer()
                 Button { model.send("Toggle") } label: {

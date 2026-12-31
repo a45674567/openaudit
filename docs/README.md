@@ -1,0 +1,32 @@
+# OpenAudit guides
+
+Use synthetic records throughout. The [roadmap](../ROADMAP.md) lists the checks still required before any use with client data.
+
+## Start here
+
+- [Run the browser or desktop app](SETUP.md) and [check a desktop download](../deployment/SIGNING.md).
+- [Match your first invoice](GUIDE.md#try-the-workflow), then [work through the inventory example](PRACTICE.md#try-the-inventory-case).
+- [Follow the engagement workflow](GUIDE.md#engagement-workflow) or choose a [step-by-step exercise](WORKFLOWS.md).
+
+## Audit work
+
+| Task | Guides |
+| --- | --- |
+| Inspect evidence | [Evidence workbench](EVIDENCE.md) · [Allocations](../analytics/ALLOCATIONS.md) · [Excel](../excel/README.md) |
+| Plan and test | [Risk responses](GUIDE.md#plan-and-review-risk-responses) · [Sampling](GUIDE.md#evaluate-a-sample) · [Analytics](ANALYTICS.md) · [Standalone ledger tools](LEDGER.md) |
+| Reconcile accounts | [Trial balance](GUIDE.md#reconcile-a-trial-balance) · [Lead schedules](GUIDE.md#prepare-lead-schedules) · [Differences](GUIDE.md#evaluate-differences) |
+| Review a group | [Group audit](GUIDE.md#group-audits-and-consolidation) · [Restricted workspaces](WORKFLOWS.md#058--restricted-component-workspaces) · [Reassessment](WORKFLOWS.md#059--component-reassessment) |
+| Prepare reports | [Financial statements](GUIDE.md#financial-statements-and-draft-reporting) · [Disclosure checks](WORKFLOWS.md#055--australian-disclosure-assessment) · [Digital comparison](WORKFLOWS.md#060--digital-statement-comparison) |
+| Review and retain | [Standards and limitations](STANDARDS.md) · [Quality review](GUIDE.md#engagement-quality-and-independent-review) · [Firm quality](GUIDE.md#firm-quality-management) · [File assembly](GUIDE.md#audit-file-assembly-and-retention) |
+
+## Firm administration
+
+- [Offline access and accounts](SERVER.md) · [Configure the firm server](../deployment/README.md)
+- [Security and access controls](../deployment/HARDENING.md) · [Backup and recovery](../deployment/RECOVERY.md)
+- [Portable format and readers](../specifications/README.md) · [Earlier upgrade notes](UPGRADING.md)
+
+## Development and evaluation
+
+- [Engineering decisions](ENGINEERING.md) · [Tests and limitations](TESTING.md) · [Pilot acceptance](PILOT.md)
+- [Training specification](TRAINING.md) · [Offline classification proposal](CLASSIFIER.md)
+- [Release history](HISTORY.md) · [Early engineering log](MILESTONES.md)

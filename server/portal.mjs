@@ -4,7 +4,7 @@ import {
   requestTitle as title,
   requestTitles,
   declaration,
-} from "./src/intake.ts";
+} from "../src/intake.ts";
 const assignment = {
   recipient: title,
   due: z.iso.date(),

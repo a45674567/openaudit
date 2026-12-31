@@ -1,3 +1,4 @@
+import appIcon from "../src-tauri/icons/64x64.png";
 import { useEffect, useState, type ReactNode } from "react";
 import { FluentProvider } from "@fluentui/react-provider";
 import { webLightTheme, webDarkTheme } from "@fluentui/react-theme";
@@ -116,9 +117,7 @@ export function Sidebar({ state: s, send }: Controls) {
       }}
     >
       <header>
-        <span className="winLogo">
-          <Layer />
-        </span>{" "}
+        <img src={appIcon} alt="" width="28" height="28" />{" "}
         OpenAudit
         <Button
           appearance="subtle"

@@ -1,3 +1,4 @@
+import appIcon from "../src-tauri/icons/64x64.png";
 import { disclosureKey } from "./disclosures";
 import { ReturnedAccounts } from "./returns-ui";
 import { returnedKey } from "./returned";
@@ -653,9 +654,7 @@ function App({ win }: { win?: WindowsUI }) {
         side && (
           <aside aria-label="Workspace">
             <header>
-              <div className="logo">
-                <Layers />
-              </div>
+              <img src={appIcon} alt="" width="28" height="28" />
               OpenAudit
               <button aria-label="Hide sidebar" onClick={toggleSide}>
                 <PanelLeft />
@@ -1801,7 +1800,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.60.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.60.1 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
