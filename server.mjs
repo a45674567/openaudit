@@ -1,3 +1,8 @@
+import {
+  digitalKey,
+  digitalRecord,
+  checkDigitalTaxonomies,
+} from "./src/digital-review.ts";
 import { componentService, reservedOrigin } from "./server/components.mjs";
 import { programmeKey } from "./src/programme.ts";
 import {
@@ -58,7 +63,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.60.1");
+  console.log("OpenAudit 0.61.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./server/access.mjs";
@@ -256,6 +261,7 @@ createServer(async (req, res) => {
             }
           : {}),
         componentChecks: true,
+        digitalReviews: true,
         contracts: true,
         programmes: true,
         methodologies: true,
@@ -669,6 +675,10 @@ async function dispatch(url, user, body, inspect) {
     const e = eventSchema.parse(raw),
       p = e.payload;
     if (e.eng !== eng) return reply(400);
+    if (e.extensions?.[digitalKey] !== undefined) {
+      if (body.digitalReviews !== true) return reply(426, { upgrade: true });
+      if (e.by !== user.name) return reply(403, { authorMismatch: true });
+    }
     if (reservedOrigin(e) || (component && p.kind === "eng")) return reply(403);
     if (
       e.extensions?.[programmeKey]?.basis?.edition?.period &&
@@ -707,6 +717,18 @@ async function dispatch(url, user, body, inspect) {
       !e.extensions?.[resolutionKey]
     )
       return reply(400, { resolutionRequired: true });
+    // A generic paper edit may not detach a protected comparison. Parent
+    // revisions in this same batch are checked by validateWorkbenchLinks.
+    if (p.kind === "paper" && e.extensions?.[digitalKey] === undefined) {
+      for (const parent of e.parents) {
+        const prior = await get(parent, eng);
+        if (
+          prior &&
+          JSON.parse(prior.event).extensions?.[digitalKey] !== undefined
+        )
+          return reply(400, { digitalRequired: true });
+      }
+    }
     // A firm-managed origin may only be created by the rollover transaction.
     if (
       e.extensions?.[authorityKey] !== undefined ||
@@ -797,6 +819,13 @@ async function dispatch(url, user, body, inspect) {
       const record = await get(p.revision, eng);
       if (!record || record.actor === user.name) return reply(403);
       const decision = JSON.parse(record.event);
+      if (
+        decision.extensions?.[digitalKey] !== undefined &&
+        (e.by !== user.name ||
+          reviewIssue(e, decision) ||
+          identity(digitalRecord(decision).checkedBy) === identity(e.by))
+      )
+        return reply(403, { invalidReview: true });
       if (decision.extensions?.[programmeKey] !== undefined) {
         if (e.by !== user.name) return reply(403, { authorMismatch: true });
         checkProgramme = true;
@@ -889,6 +918,11 @@ async function dispatch(url, user, body, inspect) {
         const history = [...(await historyFor(eng)), ...staged];
         validateSettlements(history, staged);
         validateWorkbenchLinks(history, staged);
+        if (staged.some((e) => e.extensions?.[digitalKey] !== undefined))
+          await checkDigitalTaxonomies(
+            staged,
+            new Map(history.map((e) => [e.id, e])),
+          );
       } catch {
         return reply(400);
       }
@@ -909,6 +943,8 @@ async function dispatch(url, user, body, inspect) {
     const change = JSON.parse(decrypt(row.event, eng + row.id + row.actor));
     const p = change.payload;
     if (
+      (body.digitalReviews !== true &&
+        change.extensions?.[digitalKey] !== undefined) ||
       (body.methodologyPeriods !== true &&
         change.extensions?.[programmeKey]?.basis?.edition?.period) ||
       (body.methodologies !== true &&

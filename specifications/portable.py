@@ -302,6 +302,67 @@ def check_revisions(events):
         raise ValueError("Cyclic revision history") from error
 
 
+def digital_cents(value):
+    if not isinstance(value, str) or len(value) > 64 or not re.fullmatch(r"-?[0-9]+(?:[.][0-9]{1,2})?", value):
+        raise ValueError("Invalid digital fact amount")
+    whole, _, part = value.lstrip("-").partition(".")
+    return (-1 if value.startswith("-") else 1) * int(whole + part.ljust(2, "0"))
+
+
+def check_digital(e, lookup, reviewed):
+    key = 'org.openaudit.digital-review'
+    def name(s):
+        return " ".join(unicodedata.normalize("NFKC", s).split()).lower()
+    def record(event):
+        return event.get('extensions', {}).get(key)
+    p = e['payload']
+    if p['kind'] == 'review':
+        source = lookup[p['revision']]
+        check = record(source)
+        if check and (not source['payload']['ready'] or not p['text'].strip() or not name(e['by'])
+                      or e['target'] != source['target']
+                      or name(e['by']) in (name(source['by']), name(check['checkedBy']))):
+            raise ValueError('Independent digital review required')
+    data = record(e)
+    parents = [lookup[v] for v in e['parents']] if p['kind'] == 'paper' else []
+    if key not in e.get('extensions', {}):
+        if any(record(v) for v in parents):
+            raise ValueError('Detached digital workpaper')
+        return
+    if (p['kind'] != 'paper' or not isinstance(data, dict)
+            or data['report'] not in reviewed or not name(data['checkedBy'])
+            or not all(re.fullmatch('[0-9a-f]{64}', data[k]) for k in ('taxonomyHash', 'instanceHash'))):
+        raise ValueError('Invalid digital workpaper')
+    report = lookup[data['report']]['payload']
+    if report['kind'] != 'report' or not report['ready']:
+        raise ValueError('Invalid digital report')
+    basis = [report['balance'], report['lead']]
+    if report.get('register'):
+        basis.append(report['register'])
+    if e['extensions'].get('org.openaudit.financial-source') != basis:
+        raise ValueError('Wrong digital financial revisions')
+    if not any(record(v) == data for v in parents):
+        prior = data['previous']
+        if (p['ready'] or name(e['by']) != name(data['checkedBy'])
+                or e['parents'] != ([] if prior is None else [prior])
+                or (prior is not None and not record(lookup[prior]))):
+            raise ValueError('Invalid digital comparison history')
+    rows = data['rows']
+    if not isinstance(rows, list) or not 2 <= len(rows) <= 2000 or len(rows) % 2:
+        raise ValueError('Invalid digital row count')
+    for i, r in enumerate(rows):
+        period = 'Prior' if i % 2 else 'Current'
+        mode = 'Instant' if r['statement'] == 'Financial position' else 'Duration'
+        delta = digital_cents(r['observed']) - digital_cents(r['expected'])
+        if (r['concept'] != 'Line' + str(1+i//2) or r['period'] != period
+                or r['periodType'] != mode or r['context'] != period + mode
+                or (i % 2 and any(r[k] != rows[i-1][k] for k in ('label', 'statement', 'note')))
+                or digital_cents(r['difference']) != delta or len(r['explanation']) > 500
+                or (delta and p['ready'] and not r['explanation'].strip())
+                or (not delta and r['explanation'].strip())):
+            raise ValueError('Invalid digital fact or unresolved explanation')
+
+
 def check_returns(e, lookup):
     p = e['payload']
     key = 'org.openaudit.component-recheck'
@@ -353,6 +414,7 @@ def check(engagement, events, blobs):
     roots = []
     ledgers = {e['id']:e['payload']['hash'] for e in events if e['payload']['kind']=='ledger'}
     lookup = {e['id']:e for e in events}
+    reviewed = {v['payload']['revision'] for v in events if v['payload']['kind'] == 'review'}
     checks = [e for e in events if e['payload']['kind']=='filing']
     chain = {e['payload']['previous']:e for e in checks}
     if len(chain)!=len(checks):
@@ -395,6 +457,7 @@ def check(engagement, events, blobs):
         p = e['payload']
         check_contracts(p, lookup)
         check_returns(e, lookup)
+        check_digital(e, lookup, reviewed)
         if p['kind'] == 'eng':
             roots.append(e['target'])
         if p['kind']=='balance' and ledgers.get(e['target'])!=p['ledgerHash']:

@@ -1,3 +1,4 @@
+import { digitalKey, digitalRecord } from "./digital-review";
 import { canUse, prepared, programmeKey } from "./programme";
 import { SavedDesign } from "./designer-ui";
 import { resolutionKey } from "./workbench-links";
@@ -171,6 +172,8 @@ export function Sign({
         ))
       ) : isFrozen(events) ? null : !identity(actor) ||
         identity(e.by) === identity(actor) ||
+        (e.extensions?.[digitalKey] !== undefined &&
+          identity(digitalRecord(e)!.checkedBy) === identity(actor)) ||
         (e.extensions?.[programmeKey] !== undefined &&
           prepared(events, e, actor)) ? (
         <p>Another auditor must review this revision.</p>
@@ -478,8 +481,9 @@ function PaperEditor(
       )}
       {invalid.has(target) && (
         <p role="alert">
-          Review changed evidence and programme links. Saving updates references
-          to current decisions.
+          {e?.extensions?.[digitalKey] !== undefined
+            ? "Resolve differences or refresh the reviewed statement sources in Reporting → Check returned XBRL."
+            : "Review changed evidence and programme links. Saving updates references to current decisions."}
         </p>
       )}
       {!p && !response && (
@@ -552,6 +556,14 @@ function PaperEditor(
           )
             return alert(
               "Complete the owner, risk, assertion, procedure, results and conclusion first.",
+            );
+          if (
+            ready &&
+            e?.extensions?.[digitalKey] !== undefined &&
+            invalid.has(target)
+          )
+            return alert(
+              "Resolve the digital comparison in Reporting before submitting this revision.",
             );
           if (
             ready &&

@@ -1,4 +1,5 @@
 import { programmeKey } from "./programme.ts";
+import { digitalKey } from "./digital-review.ts";
 import { changedBasis } from "./verification.ts";
 import { usage } from "./settlement.ts";
 import { assessmentState } from "./assessment.ts";
@@ -77,10 +78,6 @@ export function readiness(events: Event[]) {
       exposure += BigInt(Math.abs(p.adjustment));
       net += BigInt(p.adjustment);
     }
-    if (p.ready && !invalid.has(e.target) && approved.has(e.id)) {
-      reviewed++;
-      for (const l of p.evidence) addressed.add(l.row);
-    }
   }
   const evaluations = groups
     .filter((g) => g[0].payload.kind === "evaluation")
@@ -102,13 +99,6 @@ export function readiness(events: Event[]) {
       const p = group[0].payload;
       if (p.kind === "evaluation") for (const t of p.tests) scoped.add(t.row);
     }
-  // Explicit scope only excludes untouched rows. Every existing decision still needs review.
-  const outstanding = rows.filter(
-    (r) =>
-      (!samplingScope || scoped.has(r.id) || state(r.id).versions.length > 0) &&
-      (state(r.id).status !== "Reviewed" ||
-        (state(r.id).decision?.status !== "Matched" && !addressed.has(r.id))),
-  ).length;
   const issues: string[] = [];
   if (usage(events).problems.size)
     issues.push("Resolve conflicting invoice allocations in Analytics.");
@@ -326,6 +316,29 @@ export function readiness(events: Event[]) {
     issues.push(
       "Reconcile and independently review the financial statements and draft auditor’s report.",
     );
+  // The report ID alone can stay unchanged after a dependent source
+  // reopens (for example a revised group return). Its comparison cannot
+  // count as reviewed or be submitted while that report is under review.
+  for (const [e] of papers) {
+    const p = e.payload;
+    if (p.kind !== "paper") continue;
+    if (
+      reporting.status !== "Reviewed" &&
+      e.extensions?.[digitalKey] !== undefined
+    )
+      invalid.add(e.target);
+    if (p.ready && !invalid.has(e.target) && approved.has(e.id)) {
+      reviewed++;
+      for (const l of p.evidence) addressed.add(l.row);
+    }
+  }
+  // Explicit scope only excludes untouched rows. Every existing decision still needs review.
+  const outstanding = rows.filter(
+    (r) =>
+      (!samplingScope || scoped.has(r.id) || state(r.id).versions.length > 0) &&
+      (state(r.id).status !== "Reviewed" ||
+        (state(r.id).decision?.status !== "Matched" && !addressed.has(r.id))),
+  ).length;
   const risks = programme(groups, papers, invalid, approved);
   if (risks.some((r) => !["Reviewed", "Retired"].includes(r.status)))
     issues.push(

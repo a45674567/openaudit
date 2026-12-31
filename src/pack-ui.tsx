@@ -1,4 +1,4 @@
-import { DigitalCheck } from "./digital-ui";
+import { DigitalCheck, DigitalHistory } from "./digital-ui";
 import type { Append } from "./audit";
 import { digitalAccounts } from "./digital";
 import { DisclosureReview } from "./disclosures-ui";
@@ -131,7 +131,10 @@ export function AccountsPack(props: Props) {
         disclosures independently.
       </p>
       {typeof result === "string" ? (
-        <p>{result}</p>
+        <>
+          <p>{result}</p>
+          <DigitalHistory events={props.events} />
+        </>
       ) : (
         result && (
           <Editor key={result.report + props.actor} basis={result} {...props} />
@@ -318,7 +321,7 @@ function Editor({
         </button>
         {action === "export" && <p role="status">{msg}</p>}
       </form>
-      <DigitalCheck basis={basis} />
+      <DigitalCheck {...{ basis, events, actor, disabled, append }} />
       <DisclosureReview
         key={template}
         draft={active}

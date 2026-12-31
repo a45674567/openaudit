@@ -1,6 +1,11 @@
 import { statementRows } from "./group-statements";
 import { groupKey, groupPreparation, reviewGroup } from "./organisation";
 import { disclosureKey, disclosure, questions } from "./disclosures";
+import {
+  digitalKey,
+  digitalRecord,
+  previousDifferences,
+} from "./digital-review";
 import { returnedKey, returnRecord } from "./returned";
 import { decisions, programmeInfo, scenarios } from "./programme";
 import { addExchange } from "./exchange";
@@ -3127,6 +3132,70 @@ export async function workbook(events: Event[], exercise = false) {
           v.note?.caption,
         ]),
       );
+    }
+  }
+  const comparisons = events.filter(
+    (e) => e.extensions?.[digitalKey] !== undefined,
+  );
+  if (comparisons.length) {
+    const lookup = new Map(events.map((e) => [e.id, e]));
+    const log = tab("Digital facts", [
+      "Revision",
+      "Previous comparison",
+      "Report",
+      "Checked by",
+      "File",
+      "Instance SHA-256",
+      "Taxonomy SHA-256",
+      "Concept",
+      "Statement",
+      "Caption",
+      "Note",
+      "Period",
+      "Reviewed AUD",
+      "Returned AUD",
+      "Difference AUD",
+      "Status",
+      "Explanation",
+      "Context",
+    ]);
+    for (const e of comparisons) {
+      const d = digitalRecord(e)!;
+      const prior = d.previous ? lookup.get(d.previous) : undefined;
+      const earlier = new Map(
+        previousDifferences(d, prior).map((r) => [r.concept + r.context, r]),
+      );
+      if (log.rowCount + d.rows.length > 1048576)
+        throw Error("Digital fact history exceeds the Excel row limit.");
+      for (const r of d.rows) {
+        const old = earlier.get(r.concept + r.context);
+        log.addRow([
+          e.id,
+          d.previous,
+          d.report,
+          d.checkedBy,
+          d.file,
+          d.instanceHash,
+          d.taxonomyHash,
+          r.concept,
+          r.statement,
+          r.label,
+          r.note,
+          r.period,
+          r.expected,
+          r.observed,
+          r.difference,
+          old
+            ? "No longer seen"
+            : r.difference === "0.00"
+              ? "Agreed"
+              : r.explanation
+                ? "Explained"
+                : "Open",
+          old ? old.explanation : r.explanation,
+          r.context,
+        ]);
+      }
     }
   }
   const returns = events.filter(

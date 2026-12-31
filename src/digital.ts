@@ -1,7 +1,10 @@
 import type { AccountBasis } from "./accounts-pack.ts";
 import { toCents } from "./balance.ts";
 import { z } from "zod";
-type Pack = AccountBasis;
+export type Pack = Pick<
+  AccountBasis,
+  "engagement" | "period" | "unit" | "facts"
+>;
 type Fact = Pack["facts"][number];
 const ns = "urn:openaudit:training:2026";
 const encode = (s: string) =>

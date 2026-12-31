@@ -1,3 +1,4 @@
+import { digitalRecord } from "./digital-review";
 import {
   programmeKey,
   programmeInfo,
@@ -517,7 +518,7 @@ async function syncOne(
     });
     if (r.status === 426)
       throw Error(
-        "Update OpenAudit to sync contract evidence or tailored programmes.",
+        "Update OpenAudit to sync contract evidence, tailored programmes or digital reviews.",
       );
     if (r.status === 428) throw Error(vaultMessage);
     if (r.status === 409) {
@@ -600,6 +601,7 @@ async function syncOne(
       programmes: true,
       methodologies: true,
       methodologyPeriods: true,
+      digitalReviews: true,
     })) as {
       frozen?: boolean;
       grant: {
@@ -673,6 +675,17 @@ async function syncOne(
     throw Error(
       "Update the firm server to verify component snapshots before sync.",
     );
+  const digitalReports = new Set(
+    queue.flatMap((e) => {
+      const d = digitalRecord(e);
+      return d ? [d.report] : [];
+    }),
+  );
+  if (
+    digitalReports.size &&
+    (await post("profile", {})).digitalReviews !== true
+  )
+    throw Error("Update the firm server before syncing digital comparisons.");
   // Old servers strip unknown fields. Check before staging or acknowledging any contract.
   if (
     queue.some(
@@ -701,46 +714,47 @@ async function syncOne(
   for (const e of queue)
     if (e.payload.kind === "paper" && e.payload.response)
       programmes.add(e.payload.response.revision);
-  const order = (e: Event) =>
-    e.payload.kind === "review" && programmes.has(e.payload.revision)
-      ? 0.25
-      : e.payload.kind === "paper" &&
-          (e.extensions?.["org.openaudit.financial-source"] ||
-            e.extensions?.["org.openaudit.design"])
-        ? 3.5
-        : e.payload.kind === "decision" &&
-            e.extensions?.["org.openaudit.allocations"]
-          ? 0.5
-          : (e.payload.kind === "claims" || e.payload.kind === "laws") &&
-              e.payload.contracts
-            ? 2.5
-            : e.payload.kind === "quality"
-              ? 5
-              : e.payload.kind === "review"
-                ? 4
-                : e.payload.kind === "report"
-                  ? 3
-                  : [
-                        "lead",
-                        "register",
-                        "confirmation",
-                        "closing",
-                        "estimate",
-                        "group",
-                        "related",
-                        "representations",
-                        "laws",
-                        "claims",
-                        "services",
-                        "procedures",
-                        "governance",
-                      ].includes(e.payload.kind)
-                    ? 2
-                    : ["balance", "evaluation", "paper"].includes(
-                          e.payload.kind,
-                        )
-                      ? 1
-                      : 0;
+  // Keep an approval between its source and dependent workpapers, even
+  // when the initial push from an offline replica spans several batches.
+  function order({ payload: p, extensions }: Event) {
+    switch (p.kind) {
+      case "review":
+        if (digitalReports.has(p.revision)) return 3.25;
+        if (programmes.has(p.revision)) return 0.25;
+        return 4;
+      case "paper":
+        return extensions?.["org.openaudit.financial-source"] ||
+          extensions?.["org.openaudit.design"]
+          ? 3.5
+          : 1;
+      case "decision":
+        return extensions?.["org.openaudit.allocations"] ? 0.5 : 0;
+      case "balance":
+      case "evaluation":
+        return 1;
+      case "lead":
+      case "register":
+      case "confirmation":
+      case "closing":
+      case "estimate":
+      case "group":
+      case "related":
+      case "representations":
+      case "services":
+      case "procedures":
+      case "governance":
+        return 2;
+      case "laws":
+      case "claims":
+        return p.contracts ? 2.5 : 2;
+      case "report":
+        return 3;
+      case "quality":
+        return 5;
+      default:
+        return 0;
+    }
+  }
   queue.sort((a, b) => order(a) - order(b) || a.at.localeCompare(b.at));
   let more = true;
   while (queue.length || more) {

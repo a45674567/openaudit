@@ -1,3 +1,10 @@
+import {
+  digitalKey,
+  digitalRecord,
+  validateDigital,
+} from "./digital-review.ts";
+import { reviewIssue } from "./standards.ts";
+import { identity } from "./quality.ts";
 import { recheckKey, verifyRecheck } from "./group.ts";
 import { groupKey, reviewGroup } from "./organisation.ts";
 import { returned, returnedKey, returnRecord, retest } from "./returned.ts";
@@ -42,6 +49,7 @@ export function hasWorkbenchLinks(e: Event) {
     sourcesKey,
     checksKey,
     disclosureKey,
+    digitalKey,
     returnedKey,
     groupKey,
     recheckKey,
@@ -60,8 +68,48 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
   const documents = new Map(
     history.filter((e) => e.payload.kind === "doc").map((e) => [e.target, e]),
   );
+  const reviews = new Set<string>();
+  for (const v of history)
+    if (v.payload.kind === "review") {
+      const original = byId.get(v.payload.revision);
+      if (original?.payload.kind === "report" && !reviewIssue(v, original))
+        reviews.add(original.id);
+      if (
+        original?.extensions?.[digitalKey] !== undefined &&
+        (reviewIssue(v, original) ||
+          identity(v.by) === identity(digitalRecord(original)!.checkedBy))
+      )
+        throw Error("Obtain independent review of the digital comparison.");
+    }
   for (const e of batch) {
     const { extensions: info, payload: p } = e;
+    if (
+      p.kind === "paper" &&
+      info?.[digitalKey] === undefined &&
+      e.parents.some(
+        (id) => byId.get(id)?.extensions?.[digitalKey] !== undefined,
+      )
+    )
+      throw Error("Keep the linked digital comparison on the workpaper.");
+    if (info?.[digitalKey] !== undefined) {
+      const record = digitalRecord(e)!;
+      if (!reviews.has(record.report))
+        throw Error(
+          "Check the independently reviewed digital reporting source.",
+        );
+      const r = byId.get(record.report)?.payload;
+      if (
+        r?.kind !== "report" ||
+        JSON.stringify(info[sourcesKey]) !==
+          JSON.stringify([
+            r.balance,
+            r.lead,
+            ...(r.register ? [r.register] : []),
+          ])
+      )
+        throw Error("Check the digital financial revisions.");
+      validateDigital(e, byId);
+    }
     if (!info) continue;
     if (info[recheckKey] !== undefined) verifyRecheck(e, byId);
     if (info[groupKey] !== undefined) {

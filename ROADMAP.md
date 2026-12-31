@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.60 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.61 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.60 digital statement comparison](docs/WORKFLOWS.md#060--digital-statement-comparison) compares two periods of synthetic AUD facts against reviewed statements and the training definitions. The comparison file stays separate. Next, connect the differences to documented follow-up and review. External taxonomy conformance, real Australian reporting content, lodgement and assurance remain open.
+[0.61 digital workpaper review](docs/WORKFLOWS.md#061--digital-workpaper-review) connects both periods of a training XBRL comparison to exact report and financial revisions. It preserves explanations, records retests, requires independent review and exports the history. Next, check comparative continuity against a separately retained prior-period statement. External taxonomy validation and independent assessments remain open.
+
+[0.60 digital statement comparison](docs/WORKFLOWS.md#060--digital-statement-comparison) compares two periods of synthetic AUD facts against reviewed statements and the training definitions. The comparison file stays separate. External taxonomy conformance, real Australian reporting content, lodgement and assurance remain open.
 
 [0.59 component reassessment](docs/WORKFLOWS.md#059--component-reassessment) checks linked returns on group sync and before the firm server records the report date. Changed sources require fresh review. Previous snapshots remain in history and the evidence workbook. External lodgement and assurance are out of scope.
 

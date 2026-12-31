@@ -261,3 +261,11 @@ The server reserves the author Component return check and the reassessment exten
 The comparison accepts two local UTF-8 files of up to 5 MB each. It regenerates the training schema from reviewed statements and requires an exact match. It parses the instance as XML in memory, rejects declarations, directives and DTDs and compares the non-fact structure with the generated reference. It never resolves links or imports from the files. Reordered facts are supported, but keep the schema, namespace declarations and context structure as exported.
 
 Downloads are unencrypted and contain synthetic financial information and identifiers. Preserve the two inputs independently. Hashes identify the checked bytes and cannot authenticate a publisher. The result has no authority to alter a report, certify compliance or submit a filing.
+
+## Digital review records
+
+Upgrade clients and the firm server together. A connected device checks the digitalReviews capability before sending saved comparisons. Older clients cannot pull a digital workpaper through the updated sync endpoint. Preserve unsent work and update the affected device before retrying.
+
+The new workpaper stores the instance filename, file and schema fingerprints, report and financial revision IDs, comparison rows, responses and checker. All readers of that engagement can see them. Keep synthetic source files independently. A fingerprint alone cannot authenticate the sender or establish the original observed amount. The server and Node reader recompute reviewed amounts, differences and the expected taxonomy fingerprint. They cannot inspect a returned instance that was never attached.
+
+A reviewer must be distinct from both the checker and the author of the submitted revision. Use separate named accounts. A standalone profile name is self-declared. Preserve the original return, investigate each change and independently check the reviewer's authority.

@@ -1,3 +1,4 @@
+import { digitalKey, digitalRecord, openFacts } from "./digital-review.ts";
 import { returnedKey, returnRecord } from "./returned.ts";
 import { disclosure, disclosureKey, disclosureOpen } from "./disclosures.ts";
 import { z } from "zod";
@@ -37,6 +38,18 @@ export function changedBasis(
   heads: Map<string, Event[]>,
   byId: Map<string, Event>,
 ) {
+  if (e.extensions?.[digitalKey] !== undefined) {
+    const r = digitalRecord(e)!;
+    const report = byId.get(r.report);
+    const group = report && heads.get(report.target);
+    if (
+      openFacts(r).length ||
+      report?.payload.kind !== "report" ||
+      group?.length !== 1 ||
+      group[0].id !== r.report
+    )
+      return true;
+  }
   if (e.extensions?.[returnedKey] !== undefined) {
     const r = returnRecord(e);
     if (!r || r.findings.some((f) => !f.explanation)) return true;

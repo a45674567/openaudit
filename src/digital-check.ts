@@ -1,4 +1,5 @@
 import type { AccountBasis } from "./accounts-pack.ts";
+import type { Pack } from "./digital.ts";
 import { digitalAccounts } from "./digital.ts";
 import { decimal } from "./core.ts";
 import { toCents } from "./balance.ts";
@@ -8,7 +9,7 @@ type Fact = { concept: string; context: string; value: string };
 
 // Only accept the exact local schema generated from these reviewed lines.
 // Never load a schema, linkbase or other resource indicated by a returned file.
-export function checkTaxonomy(basis: AccountBasis, raw: string) {
+export function checkTaxonomy(basis: Pack, raw: string) {
   const expected = digitalAccounts(basis, basis.engagement);
   if (raw !== expected.taxonomy)
     throw Error(
@@ -16,7 +17,7 @@ export function checkTaxonomy(basis: AccountBasis, raw: string) {
     );
   return expected;
 }
-export function checkDigitalFacts(basis: AccountBasis, supplied: Fact[]) {
+export function checkDigitalFacts(basis: Pack, supplied: Fact[]) {
   const { dictionary } = digitalAccounts(basis, basis.engagement);
   const values = new Map<string, string>();
   for (const f of supplied) {

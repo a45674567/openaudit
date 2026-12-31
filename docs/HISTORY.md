@@ -1,6 +1,10 @@
 # Release history
 
-Feature notes from versions 0.25 to 0.60 are preserved below. See [GitHub Releases](https://github.com/a45674567/openaudit/releases) for the exact changes and downloads by version.
+This log covers changes since version 0.25. See [GitHub Releases](https://github.com/a45674567/openaudit/releases) for the exact changes and downloads by version.
+
+## 0.61 · Digital workpaper review
+
+Save a synthetic XBRL comparison as a draft, explain differences and retest against the same reviewed statements. A new revision needs fresh review. The Excel evidence pack records the complete comparison history. [Try the exercise](WORKFLOWS.md#061--digital-workpaper-review).
 
 ## 0.60.1 · Repository and application icon
 

@@ -316,3 +316,14 @@ Run `node test/components.test.ts` to check denied reads and writes, stale bindi
 5. Keep the comparison and both files separately. Document any investigation and review in the workpapers. No entries, approvals, statements or disclosure checks change when you run a comparison.
 
 The exercise assumes consecutive annual periods, the same synthetic entity, simple two-decimal AUD facts and the exact exported training definitions. Confirm period boundaries, labels, mappings and classifications separately. Real taxonomies, complex dimensions, inline XBRL and regulatory filing are outside this exercise.
+
+## 0.61 · Digital workpaper review
+
+1. Complete the [training comparison](#060--digital-statement-comparison) with one changed amount. Keep the original training.xsd and both instances. The comparison JSON is still a standalone download. **Save digital workpaper** adds a separate draft to the engagement.
+2. Under **Follow up in Workpapers**, explain what you investigated and how the difference affects the statements. An empty explanation leaves the item open. Save the draft. The **Saved XBRL** summary identifies the checker, revision and outstanding exceptions. Use **File fingerprints** to identify the exact inputs.
+3. Repeat the comparison with the same files. The explanation should return. Change the amount by one cent and it should be blank. Compare the unchanged original export. Confirm the previous difference appears under **Previous differences no longer seen**. Investigate why it disappeared. Save the retest.
+4. In **Workpapers**, open **Returned XBRL**, inspect the comparison, document the conclusion and submit. A different reviewer must check the originals, the reporting sources and the work performed. Record the review extent and outcome before approval. The comparison checker and submitting author cannot approve that revision.
+5. Export **Excel evidence pack** and inspect **Digital facts**. Each saved workpaper revision has one row per fact and period, including source file fingerprints and the related report ID. The prior explanation on a row marked **No longer seen** belongs to the preceding comparison. Export **Verified portable 2.0** to retain the event history.
+6. Save a new retest after approval. The earlier review stays with its original revision. A changed report requires a new baseline and a fresh investigation. Settle conflicting versions in Workpapers before comparing again. If the engagement changes while the form is open, compare again before saving.
+
+Only the synthetic OpenAudit training profile is supported. A saved check is limited to 2,000 facts and 500 characters per explanation. Check larger returns using the standalone download. This procedure does not change the reporting revision, authorise lodgement or decide whether evidence is sufficient.

@@ -16,7 +16,7 @@ Use synthetic records throughout. The [roadmap](../ROADMAP.md) lists the checks 
 | Plan and test | [Risk responses](GUIDE.md#plan-and-review-risk-responses) · [Sampling](GUIDE.md#evaluate-a-sample) · [Analytics](ANALYTICS.md) · [Standalone ledger tools](LEDGER.md) |
 | Reconcile accounts | [Trial balance](GUIDE.md#reconcile-a-trial-balance) · [Lead schedules](GUIDE.md#prepare-lead-schedules) · [Differences](GUIDE.md#evaluate-differences) |
 | Review a group | [Group audit](GUIDE.md#group-audits-and-consolidation) · [Restricted workspaces](WORKFLOWS.md#058--restricted-component-workspaces) · [Reassessment](WORKFLOWS.md#059--component-reassessment) |
-| Prepare reports | [Financial statements](GUIDE.md#financial-statements-and-draft-reporting) · [Disclosure checks](WORKFLOWS.md#055--australian-disclosure-assessment) · [Digital comparison](WORKFLOWS.md#060--digital-statement-comparison) |
+| Prepare reports | [Financial statements](GUIDE.md#financial-statements-and-draft-reporting) · [Disclosure checks](WORKFLOWS.md#055--australian-disclosure-assessment) · [Digital comparison](WORKFLOWS.md#060--digital-statement-comparison) · [Retest and review](WORKFLOWS.md#061--digital-workpaper-review) |
 | Review and retain | [Standards and limitations](STANDARDS.md) · [Quality review](GUIDE.md#engagement-quality-and-independent-review) · [Firm quality](GUIDE.md#firm-quality-management) · [File assembly](GUIDE.md#audit-file-assembly-and-retention) |
 
 ## Firm administration

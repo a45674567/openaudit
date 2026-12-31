@@ -3,7 +3,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as XML
 from zipfile import ZipFile
-import json, hashlib, re, os, shutil, subprocess
+import json, hashlib, re, os, shutil, subprocess, runpy
+from copy import deepcopy
 from io import BytesIO
 from openpyxl import load_workbook
 from playwright.sync_api import sync_playwright, expect
@@ -151,6 +152,24 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     assert len(comparison["rows"])==expected
     assert comparison["rows"][0]["expected"]==first[2].decode()
     assert comparison["rows"][0]["observed"]=="123456789.01"
+    digital_note="Agreed write-down to the revised working draft."
+    field=check.get_by_label("Explanation for Line1 · Current")
+    expect(check).to_contain_text("1 open · 0 no longer seen")
+    field.fill(digital_note)
+    expect(check).to_contain_text("0 open · 0 no longer seen")
+    check.evaluate("el=>el.scrollIntoView({block:'end'})")
+    capture("digital-review")
+    click("Save digital workpaper")
+    wait("Digital comparison saved in Workpapers")
+    wait("Saved XBRL · Draft")
+    digital(changed)
+    expect(field).to_have_value(digital_note)
+    digital(changed.replace(b"123456789.01",b"123456789.02"))
+    expect(field).to_have_value("")
+    digital(instance)
+    expect(check).to_contain_text("0 open · 1 no longer seen")
+    click("Save digital workpaper")
+    wait("Digital comparison saved in Workpapers")
     for raw,message in [
         (instance.replace(first[0],b""),"Missing fact"),
         (instance.replace(first[0],first[0]*2),"Duplicate fact"),
@@ -212,6 +231,12 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         log=list(evidence["Returned accounts"].values)[1:]
         assert sorted(row[10] for row in log)==sorted(["Open"]*3+["Explained","No differences"]+["No longer seen"]*4)
         assert len({row[7] for row in log})==2
+        facts_log=list(evidence["Digital facts"].values)[1:]
+        assert len(facts_log)==2*expected
+        flagged=[r for r in facts_log if r[15]!="Agreed"]
+        assert sorted(r[15] for r in flagged)==["Explained","No longer seen"]
+        assert all(r[16]==digital_note and r[7]=="Line1" for r in flagged)
+        assert next(r for r in flagged if r[15]=="Explained")[5]==comparison["instanceHash"]
     expand("Disclosure review")
     form=p.locator(".disclosureReview")
     expect(form.locator("fieldset")).to_have_count(21)
@@ -269,6 +294,21 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert len(checks_hash)==64
     click("Download draft accounts")
     wait("Resolve and independently review the disclosure record")
+    click("Workpapers")
+    p.get_by_role("button",name="Returned XBRL · returned.xbrl",exact=False).first.click()
+    p.locator('textarea[name=conclusion]').fill("Reperformed the retest and traced the change to the approved source.")
+    click("Submit for review")
+    wait("Another auditor must review")
+    click("Settings")
+    p.locator('dialog [name=name]').fill("Taylor")
+    click("Save")
+    p.locator('textarea[name=scope]').fill("Checked all amounts against the report and the revised instance.")
+    click("Approve revision")
+    wait("Reviewed by Taylor")
+    click("Reporting")
+    expand("Financial statement preparation")
+    expand("Check returned XBRL")
+    wait("Saved XBRL · Reviewed revision")
     click("Analytics")
     expand("Statement tie-out")
     p.get_by_label("Local instance").set_input_files(root/"training.xbrl")
@@ -425,12 +465,36 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     click("Save specialist results")
     wait("Results saved.")
     expect(p.get_by_role("button",name="Export reviewed observations")).to_be_disabled()
+    click("Reporting")
+    expand("Financial statement preparation")
+    # An independent group preparation draft leaves this report intact.
+    expand("Check returned XBRL")
+    wait("Saved XBRL · Reviewed revision")
     click("Export")
     save("Verified portable 2.0","expanded.audit")
     for cmd in [["node","validate.mjs"],["python","specifications/portable.py"]]:
         subprocess.run([*cmd,str(root/"expanded.audit")],check=True)
     with ZipFile(root/"expanded.audit") as z:
         history=list(map(json.loads,z.read("audit-trail.jsonl").splitlines()))
+        digital_revisions=[v for v in history if "org.openaudit.digital-review" in v.get("extensions",{})]
+        assert len(digital_revisions)==3 and len({v["target"] for v in digital_revisions})==1
+        submitted,=[v for v in digital_revisions if v["payload"]["ready"]]
+        approval,=[v for v in history if v["by"]=="Taylor" and v["payload"].get("revision")==submitted["id"]]
+        # Check semantic rejection independently of the ZIP integrity checks.
+        check_digital=runpy.run_path("specifications/portable.py")["check_digital"]
+        lookup={v["id"]:v for v in history}
+        reviews={v["payload"]["revision"] for v in history if v["payload"]["kind"]=="review"}
+        key="org.openaudit.digital-review"
+        altered=deepcopy(next(v for v in digital_revisions if v["extensions"][key]["previous"] is None))
+        altered["extensions"][key]["rows"][0]["difference"]="0.00"
+        self_review=dict(approval,by=submitted["extensions"][key]["checkedBy"])
+        for invalid,reason in [(altered,"Invalid digital fact"),(self_review,"Independent digital review")]:
+            try:
+                check_digital(invalid,lookup,reviews)
+            except ValueError as error:
+                assert reason in str(error),error
+            else:
+                raise AssertionError(reason)
         checks=[v for v in history if "org.openaudit.returned-accounts" in v.get("extensions",{})]
         assert len(checks)==2 and len({v["target"] for v in checks})==1
         assert sorted(len(v["extensions"]["org.openaudit.returned-accounts"]["cleared"]) for v in checks)==[0,4]
@@ -439,6 +503,9 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert len(review["items"])==21 and review["assessment"]["wording"]==checks_hash
         for key in ["disclosure","specialist","group-preparation"]:
             assert any("org.openaudit."+key in item.get("extensions",{}) for item in history)
+    click("Revise report")
+    click("Save report draft")
+    wait("Saved XBRL · Reassess")
     assert not errors,errors
     browser.close()
     print("Office checks, digital facts, disclosure gates, cycle replay, translation and specialist schedules passed")

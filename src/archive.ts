@@ -1,3 +1,4 @@
+import { checkDigitalTaxonomies } from "./digital-review.ts";
 import { validateWorkbenchLinks } from "./workbench-links.ts";
 import { validateSettlements } from "./settlement.ts";
 import { storedEntries } from "./archive-envelope.ts";
@@ -222,6 +223,7 @@ export async function inspectArchive(file: File, lossless = false) {
   validateSettlements(events);
   validateWorkbenchLinks(events);
   const byId = new Map(events.map((e) => [e.id, e]));
+  await checkDigitalTaxonomies(events, byId);
   const targets = new Map(events.map((e) => [e.id, e.target])),
     docs = new Set(
       events.filter((e) => e.payload.kind === "doc").map((e) => e.target),

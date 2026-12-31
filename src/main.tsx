@@ -1,3 +1,4 @@
+import { digitalKey } from "./digital-review";
 import appIcon from "../src-tauri/icons/64x64.png";
 import { disclosureKey } from "./disclosures";
 import { ReturnedAccounts } from "./returns-ui";
@@ -551,6 +552,7 @@ function App({ win }: { win?: WindowsUI }) {
         [...attachments, revision],
         extensions?.[groupKey] ||
           extensions?.[disclosureKey] ||
+          extensions?.[digitalKey] ||
           extensions?.[returnedKey] ||
           extensions?.[controlKey] ||
           (touchesProgramme(revision) &&
@@ -1800,7 +1802,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.60.1 · Evaluation build for synthetic data. This
+                  OpenAudit 0.61.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

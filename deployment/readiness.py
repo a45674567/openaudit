@@ -62,7 +62,7 @@ if __name__ == '__main__':
     parser.add_argument("directory", type=Path)
     parser.add_argument("--commit", required=True)
     parser.add_argument("-o", "--output", type=Path)
-    parser.add_argument("--version", action="version", version="openaudit-readiness 0.60.1")
+    parser.add_argument("--version", action="version", version="openaudit-readiness 0.61.0")
     args = parser.parse_args()
     report = assess(args.directory, args.commit)
     result = json.dumps(report, indent=2)
