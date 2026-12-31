@@ -1,3 +1,4 @@
+import { groupStatements } from "./group-statements.ts";
 import { z } from "zod";
 import { compareConsolidation } from "./group.ts";
 import { decimal } from "./core.ts";
@@ -470,7 +471,7 @@ const file = {
   source: z.string().trim().min(1).max(512),
   digest: z.string().regex(/^[a-f0-9]{64}$/),
 };
-export const groupPreparation = z.strictObject({
+const original = z.strictObject({
   version: z.literal(1),
   ...file,
   reserve: z.string().max(80),
@@ -479,8 +480,25 @@ export const groupPreparation = z.strictObject({
   period: z.iso.date(),
   rates: z.string().trim().min(1).max(1000),
 });
+const schedule = (width: number, limit: number) =>
+  z.strictObject({
+    ...file,
+    rows: z
+      .array(z.array(z.string().max(128)).max(width))
+      .min(2)
+      .max(limit),
+  });
+export const groupPreparation = z.discriminatedUnion("version", [
+  original,
+  original.extend({
+    version: z.literal(2),
+    baseline: original.shape.baseline.unwrap(),
+    captions: schedule(3, 10001),
+    flows: schedule(10, 203),
+  }),
+]);
 export type GroupPreparation = z.infer<typeof groupPreparation>;
-export function reviewGroup(raw: unknown) {
+export function calculateGroup(raw: unknown) {
   const record = groupPreparation.parse(raw);
   if (new TextEncoder().encode(JSON.stringify(record)).length > 15000000)
     throw Error("Limit the saved group preparation to 15 MB.");
@@ -489,6 +507,18 @@ export function reviewGroup(raw: unknown) {
     record.reserve,
     record.baseline?.rows,
   );
+  const statements =
+    record.version === 2 && !result.exceptions
+      ? groupStatements(record, result)
+      : undefined;
+  return {
+    ...result,
+    statements,
+    exceptions: result.exceptions + (statements?.exceptions ?? 0),
+  };
+}
+export function reviewGroup(raw: unknown) {
+  const result = calculateGroup(raw);
   if (result.exceptions)
     throw Error(
       "There are unresolved group differences. Correct the sources before saving.",

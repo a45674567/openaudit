@@ -363,7 +363,10 @@ export function mappedFigures(p: Report, src: Sources) {
   });
 }
 export type Figure = ReturnType<typeof mappedFigures>[number];
-export function statements(p: Report, figures: Figure[]) {
+export function statements(
+  p: Pick<Report, "current" | "prior">,
+  figures: Figure[],
+) {
   const lines: {
     statement: string;
     label: string;

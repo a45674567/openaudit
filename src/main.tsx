@@ -1791,7 +1791,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.56.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.57.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

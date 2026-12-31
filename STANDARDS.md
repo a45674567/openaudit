@@ -75,3 +75,9 @@ The preparation is a synthetic arithmetic exercise. It does not extend the versi
 - [AASB 121, paragraphs 39–41 and 45](https://standards.aasb.gov.au/node/3902) informs the currency exercise. Check rate sources and dates, whether any averages reasonably approximate transaction-date rates, and the treatment of monetary items and their exchange differences. A mechanically balanced reserve does not demonstrate appropriate classification. Determine profit or loss, other comprehensive income and tax consequences independently.
 
 The reserve schedule explains arithmetic movements under the supplied rates. It cannot certify that eliminations are complete or that a closing balance, historical basis or average is appropriate.
+
+## Comparative group statement exercise
+
+Extend the [group translation exercise](#group-translation-exercise) by checking each comparative statement column against the group trial and supporting schedules. Reperform the translation reserve movement, reconcile opening balances, and separately assess operating, investing, financing and exchange classifications. Inspect source evidence for the reporting perimeter and flow adjustments. Review the circumstances in which exchange differences belong in other comprehensive income before using this simplified assumption.
+
+The exercise assumes full aggregation, no ownership changes or reserve recycling and no non-controlling interest allocation. It omits complete financial statement notes and statutory presentation decisions. Arithmetic agreement alone cannot establish compliance with Australian reporting requirements or sufficiency of audit evidence. No AUASB coverage or report approval is granted by the preparation.

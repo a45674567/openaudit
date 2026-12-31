@@ -1,0 +1,8 @@
+account,caption,section
+1000,Cash at bank,Cash
+1200,Amounts receivable,Other current assets
+2100,Amounts payable,Current liabilities
+3000,Contributed and retained capital,Equity
+3999,Translation reserve,Equity
+4000,Sales,Revenue
+5000,Operating costs,Expenses

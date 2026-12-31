@@ -1,3 +1,4 @@
+import { statementRows } from "./group-statements";
 import { groupKey, groupPreparation, reviewGroup } from "./organisation";
 import { disclosureKey, disclosure, questions } from "./disclosures";
 import { returnedKey, returnRecord } from "./returned";
@@ -1049,6 +1050,9 @@ export async function workbook(events: Event[], exercise = false) {
       "Closing residual",
       "Status",
     ]);
+    let statements: Excel.Worksheet | undefined,
+      checks: Excel.Worksheet | undefined,
+      sources: Excel.Worksheet | undefined;
     for (const v of preparations) {
       const d = groupPreparation.parse(v.extensions![groupKey]),
         r = reviewGroup(d);
@@ -1057,6 +1061,84 @@ export async function workbook(events: Event[], exercise = false) {
         reserve.rowCount + r.translation.length > 1048576
       )
         throw Error("Group preparation history exceeds the Excel row limit.");
+      if (r.statements && d.version === 2) {
+        statements ??= tab("Group statements", [
+          "Revision",
+          "Period end",
+          "Statement",
+          "Caption",
+          "Code",
+          "Column",
+          "Prior AUD",
+          "Current AUD",
+        ]);
+        checks ??= tab("Group statement checks", [
+          "Revision",
+          "Code",
+          "Check",
+          "Prior difference AUD",
+          "Current difference AUD",
+          "Caption map",
+          "SHA-256",
+          "Movements",
+          "SHA-256",
+        ]);
+        sources ??= tab("Group statement sources", [
+          "Revision",
+          "Caption",
+          "Section",
+          "Entity",
+          "Local account",
+          "Group account",
+          "Journal",
+          "Basis",
+          "Signed prior AUD",
+          "Signed current AUD",
+        ]);
+        const rows = statementRows(r.statements);
+        if (
+          statements.rowCount + rows.length > 1048576 ||
+          checks.rowCount + r.statements.checks.length > 1048576 ||
+          sources.rowCount + r.statements.sources.length > 1048576
+        )
+          throw Error("Group statement history exceeds the Excel row limit.");
+        for (const l of rows)
+          statements.addRow([
+            v.id,
+            d.period,
+            l.statement,
+            l.label,
+            l.code,
+            l.entity,
+            l.prior,
+            l.current,
+          ]);
+        for (const l of r.statements.checks)
+          checks.addRow([
+            v.id,
+            l.code,
+            l.label,
+            l.prior,
+            l.current,
+            d.captions.source,
+            d.captions.digest,
+            d.flows.source,
+            d.flows.digest,
+          ]);
+        for (const l of r.statements.sources)
+          sources.addRow([
+            v.id,
+            l.caption,
+            l.section,
+            l.entity,
+            l.account,
+            l.group,
+            l.journal,
+            l.basis,
+            l.prior,
+            l.current,
+          ]);
+      }
       for (const t of r.translation)
         reserve.addRow([
           v.id,

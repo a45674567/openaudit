@@ -210,3 +210,25 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.groupResult .statementTable th button {
+  font-weight: 500;
+  text-align: start;
+  padding: 4px;
+  color: var(--accent);
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border: none;
+}
+.groupResult .statementTable th button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.groupResult .statementTable .selectedLine th {
+  background: var(--active);
+}
+.statementTitle.groupSwitch label:first-child {
+  flex: 3 1 365px;
+}
+.statementTitle.groupSwitch label:last-child {
+  flex: 1 1 130px;
+}

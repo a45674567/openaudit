@@ -1,8 +1,10 @@
 # OpenAudit pilot roadmap
 
-Version 0.56 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.57 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
+
+[0.57 comparative group statements](WORKFLOWS.md#057--comparative-group-statements) covers four AUD statement schedules, column reconciliation and drill-down from captions to source accounts. The next group control is component-specific access. Complex ownership, complete disclosure packages, statutory presentation and independent professional validation remain open.
 
 [0.56 group reconciliation](WORKFLOWS.md#056--group-reconciliation) checks declared reciprocal balances in both periods and separates rate effects from activity and rounding. A new group draft can start with the prepared component balances and journals. Component-level permissions, multi-entity statements, partial ownership, complex adjustments and independent validation remain open.
 

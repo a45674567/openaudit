@@ -1,8 +1,14 @@
+import {
+  captionFields,
+  flowFields,
+  type GroupStatements,
+} from "./group-statements";
+import { classes } from "./reporting";
 import { useState } from "react";
 import { current, type Event } from "./core";
 import { parseTrial } from "./balance";
 import {
-  combineEntities,
+  calculateGroup,
   extendedColumns,
   groupPreparation,
   groupKey,
@@ -98,12 +104,177 @@ function Table({
     </>
   );
 }
+function StatementPreview({
+  report,
+  periodEnd,
+  reserve,
+}: {
+  report: GroupStatements;
+  periodEnd: string;
+  reserve: string;
+}) {
+  const statements = [...new Set(report.lines.map((l) => l.statement))];
+  const [selected, select] = useState(statements[0]);
+  const [period, choose] = useState<"prior" | "current">("current");
+  const [caption, trace] = useState("");
+  const last = report.columns.length - 1;
+  const order = [last, ...report.columns.slice(0, last).map((_, i) => i)];
+  const errors = report.checks.filter(
+    (c) => c.current !== "0.00" || c.prior !== "0.00",
+  );
+  const sources = caption
+    ? report.sources.filter((r) =>
+        caption === "Translation movement"
+          ? r.group === reserve
+          : r.caption === caption,
+      )
+    : [];
+  return (
+    <section aria-label="Group statements" className="statementNote">
+      <h3>Group statements · AUD · {periodEnd}</h3>
+      {errors.length ? (
+        <>
+          <p role="alert">
+            Resolve {errors.length} statement differences. Cash and equity
+            checks show calculated less trial amounts. Opening checks show
+            supplied less prior closing.
+          </p>
+          <Table data={errors} label="Statement differences" />
+        </>
+      ) : (
+        <p role="status">
+          All four statements reconcile across both periods. Verify
+          classifications, cash flows and translation assumptions independently.
+        </p>
+      )}
+      <div className="statementTitle groupSwitch">
+        <label>
+          Group statement
+          <select
+            aria-label="Group statement"
+            value={selected}
+            onChange={(e) => {
+              select(e.target.value);
+              trace("");
+            }}
+          >
+            {statements.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Column period
+          <select
+            value={period}
+            onChange={(e) => choose(e.target.value as typeof period)}
+          >
+            <option value="current">Current</option>
+            <option value="prior">Prior</option>
+          </select>
+        </label>
+      </div>
+      <p>
+        Consolidated equals the sum of translated components and eliminations.
+        Select a caption to trace the signed trial amounts.
+      </p>
+      <div
+        className="statementTable"
+        tabIndex={0}
+        role="region"
+        aria-label="Statement columns"
+      >
+        <table aria-label={selected}>
+          <thead>
+            <tr>
+              <th scope="col">Caption</th>
+              {order.map((i) => (
+                <th scope="col" key={i}>
+                  {report.columns[i].entity}
+                  <br />
+                  <small>{report.columns[i].code}</small>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {report.lines
+              .filter((l) => l.statement === selected)
+              .map((l) => (
+                <tr
+                  key={l.label}
+                  className={
+                    l.total
+                      ? "subtotal"
+                      : caption === l.caption
+                        ? "selectedLine"
+                        : ""
+                  }
+                >
+                  <th scope="row">
+                    {l.caption ? (
+                      <button
+                        type="button"
+                        aria-pressed={l.caption === caption}
+                        onClick={() =>
+                          trace(l.caption === caption ? "" : l.label)
+                        }
+                      >
+                        {l.label}
+                      </button>
+                    ) : (
+                      l.label
+                    )}
+                  </th>
+                  {order.map((i) => (
+                    <td key={i}>{l.values[i][period]}</td>
+                  ))}
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
+      {caption && (
+        <>
+          <h3>{caption} · trial sources</h3>
+          <p>
+            Debit positive, credit negative. The translation reserve includes
+            the period movement. Only its opening amount stays in the equity
+            caption. The change is presented once in other comprehensive income.
+          </p>
+          {sources.length ? (
+            <Table key={caption} data={sources} label="Statement sources" />
+          ) : (
+            <p>No translation reserve was generated.</p>
+          )}
+        </>
+      )}
+      <details>
+        <summary>Cash and equity inputs by column</summary>
+        <p>
+          Signed AUD from the supplied schedule. GROUP is the sum of components
+          and eliminations.
+        </p>
+        <Table label="Statement movements" data={report.movements} />
+      </details>
+      <details>
+        <summary>Reconciliation checks and column codes</summary>
+        <p>
+          Check each component before relying on group totals. ELIM covers
+          eliminations and GROUP uses the independent trial. Opening checks
+          apply to the current period only.
+        </p>
+        <Table label="All statement checks" data={report.checks} />
+      </details>
+    </section>
+  );
+}
 function Results({ data }: { data: Result }) {
   const { record, result: r } = data;
   const [view, select] = useState<(typeof views)[number]>(
     r.matches.some((m) => m.status !== "Cleared")
       ? "Intercompany"
-      : r.exceptions
+      : r.comparison.some((m) => m.status !== "Agreed")
         ? "Group comparison"
         : "Trial balance",
   );
@@ -124,88 +295,103 @@ function Results({ data }: { data: Result }) {
       )
     : table;
   return (
-    <section className="statementNote" aria-label="Group reconciliation">
-      <h3>
-        {r.components} components · {r.journals} elimination{" "}
-        {r.journals === 1 ? "journal" : "journals"} · {r.rows.length} accounts
-      </h3>
-      <p>
-        {record.period} · {record.source} · {record.rates}
-      </p>
-      <strong role="status">
-        {r.exceptions} exceptions · {r.matches.length} intercompany accounts ·{" "}
-        {record.baseline
-          ? "Compared with " + record.baseline.source
-          : "No independent group trial supplied"}
-      </strong>
-      <p>
-        {r.declared
-          ? "Scope covers declared counterparties. Check the listing for omissions."
-          : "Counterparties inferred from journals. Untagged accounts without entries are outside this check."}
-      </p>
-      {r.exceptions > 0 && (
-        <p role="alert">
-          Investigate differences and rerun the corrected listing before using
-          the consolidated trial.
-        </p>
+    <>
+      {r.statements && (
+        <StatementPreview
+          periodEnd={record.period}
+          report={r.statements}
+          reserve={record.reserve}
+        />
       )}
-      <div className="statementTitle">
-        <label>
-          Reconciliation view
-          <select
-            value={view}
-            onChange={(e) => {
-              filter(false);
-              select(e.target.value as typeof view);
-            }}
-          >
-            {views.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-        {(view === "Intercompany" || view === "Group comparison") && (
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={issues}
-              onChange={(e) => filter(e.target.checked)}
-            />
-            Exceptions only
+      <section className="statementNote" aria-label="Group reconciliation">
+        <h3>
+          {r.components} components · {r.journals} elimination{" "}
+          {r.journals === 1 ? "journal" : "journals"} · {r.rows.length} accounts
+        </h3>
+        <p>
+          {record.period} · {record.source} · {record.rates}
+        </p>
+        <strong role="status">
+          {r.exceptions} exceptions · {r.matches.length} intercompany accounts ·{" "}
+          {record.baseline
+            ? "Compared with " + record.baseline.source
+            : "No independent group trial supplied"}
+        </strong>
+        <p>
+          {r.declared
+            ? "Scope covers declared counterparties. Check the listing for omissions."
+            : "Counterparties inferred from journals. Untagged accounts without entries are outside this check."}
+        </p>
+        {r.exceptions > 0 && (
+          <p role="alert">
+            Investigate differences and rerun the corrected listing before using
+            the consolidated trial.
+          </p>
+        )}
+        <div className="statementTitle">
+          <label>
+            Reconciliation view
+            <select
+              value={view}
+              onChange={(e) => {
+                filter(false);
+                select(e.target.value as typeof view);
+              }}
+            >
+              {views.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
           </label>
+          {(view === "Intercompany" || view === "Group comparison") && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={issues}
+                onChange={(e) => filter(e.target.checked)}
+              />
+              Exceptions only
+            </label>
+          )}
+        </div>
+        {view === "Reserve movements" && (
+          <p>
+            Opening reserve less translated activity, rate effect and rounding
+            equals closing reserve. All values use signed AUD.
+          </p>
         )}
-      </div>
-      {view === "Reserve movements" && (
-        <p>
-          Opening reserve less translated activity, rate effect and rounding
-          equals closing reserve. All values use signed AUD.
-        </p>
-      )}
-      {view === "Group comparison" && (
-        <p>
-          Differences are calculated balances less the supplied group trial,
-          including missing zero accounts.
-        </p>
-      )}
-      {view === "Conversion detail" && (
-        <p>
-          Local columns use the component currency. Remaining amounts are AUD.
-          Rates are AUD per local unit.
-        </p>
-      )}
-      {rows.length ? (
-        <Table key={view + issues} label={view} data={rows} />
-      ) : (
-        <p>No rows in this view.</p>
-      )}
-      <details>
-        <summary>Source fingerprints</summary>
-        <p>Listing SHA-256 · {record.digest}</p>
-        {record.baseline && (
-          <p>Comparison SHA-256 · {record.baseline.digest}</p>
+        {view === "Group comparison" && (
+          <p>
+            Differences are calculated balances less the supplied group trial,
+            including missing zero accounts.
+          </p>
         )}
-      </details>
-    </section>
+        {view === "Conversion detail" && (
+          <p>
+            Local columns use the component currency. Remaining amounts are AUD.
+            Rates are AUD per local unit.
+          </p>
+        )}
+        {rows.length ? (
+          <Table key={view + issues} label={view} data={rows} />
+        ) : (
+          <p>No rows in this view.</p>
+        )}
+        <details>
+          <summary>Source fingerprints</summary>
+          {record.version === 2 &&
+            [record.captions, record.flows].map((v, i) => (
+              <p key={i}>
+                {v.source} · SHA-256 {v.digest}
+              </p>
+            ))}
+          <p>Listing SHA-256 · {record.digest}</p>
+          {record.baseline && (
+            <p>Comparison SHA-256 · {record.baseline.digest}</p>
+          )}
+        </details>
+      </section>
+    </>
   );
 }
 export function Consolidation({
@@ -278,6 +464,7 @@ export function Consolidation({
                 }
               >
                 Replay {v.source} · {v.period} ·{" "}
+                {v.version === 2 ? "Statements · " : ""}
                 {heads.get(e.target)?.length !== 1
                   ? "Conflict · resolve in Workpapers"
                   : approved.has(e.id)
@@ -302,8 +489,24 @@ export function Consolidation({
             const source = await groupListing(f.get("listing") as File);
             const file = f.get("comparison") as File;
             const compare = file.name ? await groupListing(file) : undefined;
+            const mapping = f.get("captions") as File,
+              flows = f.get("flows") as File;
+            if (
+              (mapping.name || flows.name) &&
+              (!mapping.name || !flows.name || !compare)
+            )
+              throw Error(
+                "For statements supply the independent group trial, caption map and movement schedule together.",
+              );
+            const schedules = mapping.name
+              ? {
+                  version: 2,
+                  captions: await groupListing(mapping),
+                  flows: await groupListing(flows),
+                }
+              : { version: 1 };
             const record = groupPreparation.parse({
-              version: 1,
+              ...schedules,
               inputs: source.rows,
               source: source.source,
               digest: source.digest,
@@ -314,11 +517,7 @@ export function Consolidation({
                 ? { ...compare, rows: parseTrial(compare.rows) }
                 : null,
             });
-            const result = combineEntities(
-              record.inputs,
-              record.reserve,
-              record.baseline?.rows,
-            );
+            const result = calculateGroup(record);
             set({ record, result });
           });
         }}
@@ -352,6 +551,36 @@ export function Consolidation({
             Independent group trial (optional)
             <input type="file" name="comparison" accept=".csv,.xlsx" />
           </label>
+          <details>
+            <summary>Comparative statements (optional)</summary>
+            <p>
+              Use the eleven-column listing with declared counterparties and a
+              separate group trial. Opening represents the prior period and
+              closing represents the current period. Use pre-closing income and
+              expense accounts.
+            </p>
+            <label>
+              Group caption map
+              <input type="file" name="captions" accept=".csv,.xlsx" />
+            </label>
+            <code>{captionFields.join(",")}</code>
+            <p>
+              Assign every group account once, including zero balances. Use
+              Equity for the reserve. Sections include{" "}
+              {classes.slice(1).join(", ")}.
+            </p>
+            <label>
+              Cash and equity movements
+              <input type="file" name="flows" accept=".csv,.xlsx" />
+            </label>
+            <code>{flowFields.join(",")}</code>
+            <p>
+              Enter prior and current rows for each entity and * for
+              eliminations. Supply signed AUD flows and opening balances in
+              presentation signs, including explicit zeros. Retain both source
+              files separately.
+            </p>
+          </details>
           <button type="submit">Calculate group balances</button>
         </fieldset>
       </form>
@@ -364,7 +593,7 @@ export function Consolidation({
         data && (
           <div className="accountsEditor groupResult">
             <Results
-              key={data.record.digest + data.record.baseline?.digest}
+              key={data.previous?.id ?? data.record.digest}
               data={data}
             />
             <div className="oaTools">
@@ -384,7 +613,9 @@ export function Consolidation({
               >
                 {data.result.exceptions
                   ? "Download group exceptions"
-                  : "Download consolidated trial"}
+                  : data.result.statements
+                    ? "Download group statements"
+                    : "Download consolidated trial"}
               </button>
               {!data.previous && (
                 <button
@@ -407,6 +638,18 @@ export function Consolidation({
                             " · SHA-256 " +
                             record.digest,
                           record.rates,
+                          ...(record.version === 2
+                            ? [
+                                "Comparative statements · " +
+                                  record.captions.source +
+                                  " · SHA-256 " +
+                                  record.captions.digest,
+                                record.flows.source +
+                                  " · SHA-256 " +
+                                  record.flows.digest,
+                                "Recheck statement classifications, translation movements and both periods of cash flows and equity.",
+                              ]
+                            : []),
                           r.components +
                             " components · " +
                             r.journals +

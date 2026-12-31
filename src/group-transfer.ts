@@ -1,3 +1,4 @@
+import { statementRows, type GroupStatements } from "./group-statements.ts";
 import { hash } from "./bytes.ts";
 import { parseTrial } from "./balance.ts";
 import { parseAdjustments } from "./group.ts";
@@ -6,7 +7,9 @@ import { readWorkbook } from "./exchange.ts";
 import Papa from "papaparse";
 import JSZip from "jszip";
 
-export type Calculation = ReturnType<typeof combineEntities>;
+export type Calculation = ReturnType<typeof combineEntities> & {
+  statements?: GroupStatements;
+};
 // Avoid hidden or calculated rows and avoid converting exact decimal text
 // through the workbook's display format.
 export async function groupListing(file: File) {
@@ -105,7 +108,18 @@ export async function groupArchive(
   if (result.matches.length) zip.file("intercompany.csv", csv(result.matches));
   if (result.comparison.length)
     zip.file("comparison.csv", csv(result.comparison));
-  zip.file("group.json", JSON.stringify({ ...record, ...result }, null, 2));
+  const snapshot = { ...record, ...result };
+  if (result.exceptions) delete snapshot.statements;
+  zip.file("group.json", JSON.stringify(snapshot, null, 2));
+  if (result.statements) {
+    const s = result.statements;
+    zip.file("statement-checks.csv", csv(s.checks));
+    zip.file("statement-movements.csv", csv(s.movements));
+    if (!result.exceptions) {
+      zip.file("statements.csv", csv(statementRows(s)));
+      zip.file("statement-sources.csv", csv(s.sources));
+    }
+  }
   if (!result.exceptions) {
     const { components, adjustments, text } = await groupFiles(result);
     zip.file("trial.csv", csv(result.rows));
@@ -124,7 +138,7 @@ export async function groupArchive(
   } else
     zip.file(
       "Exceptions.txt",
-      "Unresolved group differences. Inspect the intercompany and trial comparisons and rerun with corrected sources.",
+      "Unresolved group differences. Inspect the intercompany, trial and applicable statement checks and rerun with corrected sources.",
     );
   return zip.generateAsync({ type: "uint8array" });
 }

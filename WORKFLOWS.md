@@ -264,3 +264,25 @@ Use a fictional engagement with no group draft to try the full exercise. The old
 7. **Start with prepared components** opens a new unsaved group audit if one does not already exist. Check C001 and C002 and the two adjustment lines. Select an independently reconciled balance in the engagement, document the procedures, assign responsible people and complete the existing review process. The optional comparison file cannot supply an approval. To update an existing plan, inspect its current components and use the separate imports intentionally.
 
 This workflow addresses simple full-account reciprocal eliminations. Ownership calculations, acquisition accounting, non-controlling interests, unrealised profit, tax effects, complex journals and determining where currency differences belong require separate work. Untagged accounts are outside the reciprocal check. See [professional assessment](STANDARDS.md#group-translation-exercise) and [file handling](deployment/HARDENING.md#group-preparation).
+
+## 0.57 · Comparative group statements
+
+Use synthetic data in a fresh profile. These schedules assume two consecutive pre-closing trial balances in a common chart. Supply prior income and expense amounts in the opening column and current amounts in closing. Keep prior accumulated profits in the current equity accounts. Confirm classification, rates, ownership and both period boundaries independently.
+
+1. Go to **Group audit → Prepare group trial balance**. Enter 30 June 2026 and account 3999. Record the illustrative NZD to AUD rates of 0.90 for the prior period and historical capital, 0.925 for current profit and loss, and 0.95 at current close. Choose [group-report.csv](examples/group-report.csv) and [group-comparatives.csv](examples/group-comparatives.csv).
+2. Expand **Comparative statements**. Select [group-captions.csv](examples/group-captions.csv) and [group-flows.csv](examples/group-flows.csv). Calculate group balances. The four schedules share the statement calculations used by Reporting. The group column uses the separate trial. Group flows come from summing the supplied movements including eliminations.
+3. Switch **Column period** between Current and Prior. Compare the following AUD results. Select **Translation movement** to see the signed reserve. In **Financial position**, select **Amounts receivable** to see Parent and the E1 elimination. Review the movement inputs and checks below the table.
+
+| Consolidated amount | Prior | Current |
+| --- | ---: | ---: |
+| Profit or loss | 72.00 | 71.00 |
+| Translation movement | 0.00 | 8.00 |
+| Total comprehensive income | 72.00 | 79.00 |
+| Total assets | 280.00 | 359.00 |
+| Total equity and closing equity | 280.00 | 359.00 |
+| Closing cash | 280.00 | 359.00 |
+
+4. In a copy of the movements, change Parent current operating flows from 50 to 50.01 and Subsidiary from 19 to 18.99. Recalculate. Despite the unchanged group cash total the two component differences block saving, transfer and usable statement CSVs. Inspect **Download group exceptions** and restore the original file.
+5. **Download group statements** includes the comparative CSVs, inputs and trial schedules. **Save group review draft** keeps the schedules in the engagement. Replay the draft after reloading. Export the Excel evidence pack and inspect **Group statements**, **Group statement checks** and **Group statement sources** by revision. Starting with prepared components passes the component trials and journal to the separate Group audit draft. It does not transfer the mapping, select the independent trial or grant approval.
+
+Check the [file rules](specifications/README.md#comparative-group-schedules) and [handling limits](deployment/HARDENING.md#group-statement-inputs). Run `node test/group-statements.test.ts` and the offline `test/advanced.py` exercise against the built server.

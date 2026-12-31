@@ -1,8 +1,12 @@
-# OpenAudit 0.56.0 · Evidence Workbench
+# OpenAudit 0.57.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.57 · Comparative group statements
+
+Open **Group audit → Prepare group trial balance → Comparative statements**. Compare translated components, eliminations and consolidated figures across four statements for two periods. Trace mapped captions back to accounts and journals. [Try the synthetic exercise](WORKFLOWS.md#057--comparative-group-statements) with [the listing](examples/group-report.csv), [separate trial](examples/group-comparatives.csv), [caption map](examples/group-captions.csv) and [movement schedule](examples/group-flows.csv). The workpaper supports preparation and arithmetic review. The reporting and approval workflows remain separate.
 
 ## 0.56 · Group reconciliation
 
