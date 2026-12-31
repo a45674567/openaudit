@@ -19,6 +19,7 @@ import {
 import { type Event } from "./core";
 import { sheet, download } from "./files";
 import { accountsWord, accountsWorkbook } from "./accounts-export";
+import { checkDraftFiles, checkCopies } from "./export-check";
 import { StatementEditor } from "./statement-ui";
 import { hash } from "./bytes";
 import Papa from "papaparse";
@@ -108,6 +109,53 @@ type Props = {
   actor: string;
   disabled: boolean;
 };
+function DraftCopies({ report }: { report: string }) {
+  const [message, say] = useState("");
+  const [busy, wait] = useState(false);
+  return (
+    <details className="group">
+      <summary>Check draft copies</summary>
+      <p>
+        Extract the draft ZIP. Select the original Draft checks.json you kept
+        separately, both Office files, Preparation.json and facts.json. Keep the
+        five original names. Each copy must be 64 MB or smaller.
+      </p>
+      <p>
+        This compares file contents locally. A match cannot authenticate the
+        receipt or establish who reviewed the draft.
+      </p>
+      <label>
+        Draft receipt and four copies
+        <input
+          type="file"
+          multiple
+          accept=".json,.xlsx,.docx"
+          disabled={busy}
+          onChange={async (e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            say("");
+            if (!files.length) return;
+            wait(true);
+            try {
+              const changed = await checkCopies(report, files);
+              say(
+                changed.length
+                  ? "Changed since export · " + changed.join(", ")
+                  : "All four copies match the supplied receipt for this reporting revision.",
+              );
+            } catch (error) {
+              say(error instanceof Error ? error.message : String(error));
+            } finally {
+              wait(false);
+            }
+          }}
+        />
+      </label>
+      <p role="status">{busy ? "Checking copies…" : message}</p>
+    </details>
+  );
+}
 export function AccountsPack(props: Props) {
   const [opened, open] = useState(false);
   const result = useMemo(() => {
@@ -275,16 +323,24 @@ function Editor({
               zip.file("concepts.json", JSON.stringify(dictionary, null, 2));
             }
 
-            zip.file("Draft accounts.docx", await accountsWord(draft));
-            zip.file("Draft accounts.xlsx", await accountsWorkbook(draft));
-            zip.file("Preparation.json", savePreparation(basis, active));
-            zip.file("facts.json", JSON.stringify(draft, null, 2));
+            const files = {
+              "Draft accounts.docx": await accountsWord(draft),
+              "Draft accounts.xlsx": await accountsWorkbook(draft),
+              "Preparation.json": savePreparation(basis, active),
+              "facts.json": new TextEncoder().encode(
+                JSON.stringify(draft, null, 2),
+              ),
+            };
+            const checks = await checkDraftFiles(events, draft, files);
+            for (const [name, data] of Object.entries(files))
+              zip.file(name, data);
+            zip.file("Draft checks.json", JSON.stringify(checks, null, 2));
             await download(
               "Draft accounts.zip",
               await zip.generateAsync({ type: "uint8array" }),
             );
             say(
-              "Draft prepared separately. The reviewed report has not changed.",
+              `${checks.lines} lines and ${checks.notes} notes checked across Word, Excel and JSON. See Draft checks.json. The reviewed report has not changed.`,
             );
           }, "export");
         }}
@@ -322,6 +378,7 @@ function Editor({
         </button>
         {action === "export" && <p role="status">{msg}</p>}
       </form>
+      <DraftCopies report={basis.report} />
       <Continuity {...{ events, actor, append, disabled }} />
       <DigitalCheck {...{ basis, events, actor, disabled, append }} />
       <DisclosureReview

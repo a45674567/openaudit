@@ -102,6 +102,12 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         XML.fromstring(schema)
         (root/"training.xsd").write_bytes(schema)
         facts=json.loads(z.read("facts.json"))
+        receipt=json.loads(z.read("Draft checks.json"))
+        assert receipt["report"]==facts["report"] and receipt["notes"]==len(facts["notes"])
+        assert receipt["lines"]==len(facts["facts"]) and receipt["excelChecks"]>0
+        assert receipt["files"]=={name:hashlib.sha256(z.read(name)).hexdigest() for name in
+            ["Preparation.json","facts.json","Draft accounts.docx","Draft accounts.xlsx"]}
+        wait("notes checked across Word, Excel and JSON")
         assert "Preliminary.txt" in z.namelist() and "disclosures.json" not in z.namelist()
         assert json.loads(z.read("Preparation.json")) == stored
         stock, = [n for n in facts["notes"] if n["caption"]=="Inventory"]
@@ -122,6 +128,14 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         assert len(XML.fromstring(instance).findall("{urn:openaudit:training:2026}*"))==expected
         (root/"training.xbrl").write_bytes(instance)
         (root/"Draft accounts.xlsx").write_bytes(z.read("Draft accounts.xlsx"))
+        returned=[{"name":name,"mimeType":"application/octet-stream","buffer":z.read(name)} for name in ["Draft checks.json",*receipt["files"]]]
+    expand("Check draft copies")
+    copies=p.get_by_label("Draft receipt and four copies")
+    copies.set_input_files(returned)
+    wait("All four copies match")
+    copies.set_input_files([dict(item,buffer=b"edited") if item["name"]=="Draft accounts.docx" else item for item in returned])
+    wait("Changed since export · Draft accounts.docx")
+    expect(p.get_by_text("All four copies match",exact=False)).to_have_count(0)
     expand("Check returned XBRL")
     check=p.get_by_role("region",name="Digital comparison")
     schema_file=p.get_by_label("Training schema",exact=True)

@@ -2,6 +2,10 @@
 
 This log covers changes since version 0.25. See [GitHub Releases](https://github.com/a45674567/openaudit/releases) for the exact changes and downloads by version.
 
+## 0.65 · Draft export checks
+
+Draft accounts now include a receipt for the Word, Excel and two JSON files. OpenAudit checks the generated content before download. Use [Check draft copies](WORKFLOWS.md#065--draft-export-checks) after extracting the files to find changes locally.
+
 ## 0.64 · Comparative review
 
 A completed local schedule can now be referenced in Workpapers. The independent reviewer selects the original prior snapshot and schedule to repeat the calculation. Excel records the check and review history. [Try the offline handoff](WORKFLOWS.md#064--comparative-review). Update the firm server and replicas together before sharing the new records.

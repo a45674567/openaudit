@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.64 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.65 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.64 comparative review](docs/WORKFLOWS.md#064--comparative-review) connects a completed local reconciliation to a reviewable workpaper. The reviewer replays both source files before approving the exact submitted revision. Next, check statement note consistency across draft exports. Independent assessment of the applicable accounting and auditing requirements remains open.
+[0.65 draft export checks](docs/WORKFLOWS.md#065--draft-export-checks) reads back Word, Excel and JSON before download. The original receipt lets a recipient identify changed copies offline. Next, extend the reporting exercise to returned Word drafts. Independent testing of rendering and reporting requirements remains open.
+
+[0.64 comparative review](docs/WORKFLOWS.md#064--comparative-review) connects a completed local reconciliation to a reviewable workpaper. The reviewer replays both source files before approving the exact submitted revision. Independent assessment of the applicable accounting and auditing requirements remains open.
 
 [0.63 comparative adjustments](docs/WORKFLOWS.md#063--comparative-adjustments) adds separate restatement and reclassification journals, signed account residuals and explicit links to changed lines. Resume a local schedule, replay it from the two files and inspect the Excel reconciliation. The original snapshots remain separate.
 

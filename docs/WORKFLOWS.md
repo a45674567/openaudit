@@ -372,3 +372,12 @@ Add `--json` for the recomputed lines, entries and remaining differences. Exit s
 5. A retest creates another draft. A previous approval remains with the original submission. A changed report or reopened source needs fresh review. Reconcile competing revisions in Workpapers before retesting.
 
 The workpaper includes an ASA 710 reference as a prompt. Confirm the applicable requirements, comparative information, disclosures, opinion implications and evidence independently. The [file checks](../deployment/HARDENING.md#comparative-review-records) cannot establish compliance or verify who authored an external schedule.
+
+## 0.65 · Draft export checks
+
+1. Follow the [inventory note exercise](#053--linked-statement-notes). In **Reporting → Financial statement preparation**, select **Download draft accounts**. The app rebuilds the figures from the saved wording and reviewed sources. It reads back the Word tables and text, checks the Excel links and calculations, and compares the JSON facts. A difference stops the download.
+2. Extract the ZIP. Keep **Draft checks.json** separately under your control. It lists the reporting revision, counts and SHA-256 fingerprints for exactly four files. Confirm the inventory explanation, policy 2 and $90 closing amount independently.
+3. In **Check draft copies**, select your retained receipt together with **Draft accounts.docx**, **Draft accounts.xlsx**, **Preparation.json** and **facts.json**. Keep all names unchanged. A complete set on the same reporting revision should match. The copy check works offline and accepts files up to 64 MB each.
+4. In a separate directory, edit the explanation in a copy of the Word document and save it with the original name. Repeat the comparison with this document. The result should name **Draft accounts.docx**. Any byte change can cause this result, including metadata from saving or converting a file. Keep the original and investigate separately.
+
+The receipt excludes training XBRL, disclosure records and any preliminary notice. Use the [returned Excel exercise](#054--returned-statement-checks) to examine individual workbook differences. Only freshly generated Word files receive a content check. Assess omissions, rendering, disclosure requirements and any signed version independently. See [receipt handling](../deployment/HARDENING.md#draft-export-receipts).

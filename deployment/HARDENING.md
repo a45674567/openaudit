@@ -291,3 +291,9 @@ Update the firm server and every replica before saving comparative workpapers. T
 The current engagement contains the two report IDs, count of changes, checker, snapshot and comparison fingerprints, and a digest of the schedule after validation and standard formatting. The prior engagement and adjustment file stay separate. Workpaper text, reviewer comments and the record itself are visible to people who can read this engagement. Avoid copying sensitive material between engagements.
 
 The reviewer needs authorised access to both separate files. The application replays them locally and checks the current report. The server and portable readers can compare the recorded references. They cannot prove the files were examined, authenticate an external author or independently recalculate unavailable inputs. A modified client could supply a matching receipt. Keep the source files under access control and reperform checks from the originals.
+
+## Draft export receipts
+
+Drafts and receipts are unencrypted. Protect all copies. OpenAudit reads the Office documents it creates in memory before download. This check uses only the built-in draft layout. It cannot validate arbitrary Office files or the appearance of rendered documents.
+
+Keep the original Draft checks.json independently of any returned documents. The return check reads only the bounded receipt as JSON and hashes the four other files locally, without parsing their contents. The receipt is unsigned. Substituting a receipt together with its files can produce a match. Verify the receipt's origin and the intended edition separately. Two drafts can share one reporting revision and use different wording. File equality does not establish authorship, approval, safety to open, or compliance.
