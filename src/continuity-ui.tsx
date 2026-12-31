@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { priorComparison } from "./continuity";
+import { Restatements } from "./restatement-ui";
+import { priorComparison, type Comparison } from "./continuity";
 import type { Event } from "./core";
 import { download } from "./files";
 
-type Comparison = Awaited<ReturnType<typeof priorComparison>>;
 function detail(v: Comparison["rows"][number]["previous"]) {
   if (!v) return "Missing";
   return [
@@ -16,7 +16,13 @@ function detail(v: Comparison["rows"][number]["previous"]) {
     .join(" · ");
 }
 
-function Results({ data }: { data: Comparison }) {
+function Results({
+  data,
+  onActive,
+}: {
+  data: Comparison;
+  onActive: (active: boolean) => void;
+}) {
   const [filter, select] = useState(data.exceptions ? "Exceptions" : "All");
   const [query, change] = useState("");
   const [offset, move] = useState(0);
@@ -159,6 +165,7 @@ function Results({ data }: { data: Comparison }) {
           Download all comparatives
         </button>
       </div>
+      <Restatements data={data} onActive={onActive} />
       <details>
         <summary>Source revisions</summary>
         <p>
@@ -181,6 +188,8 @@ export function Continuity({ events }: { events: Event[] }) {
   const [result, set] = useState<Comparison>();
   const [busy, wait] = useState(false);
   const [message, say] = useState("");
+  const [active, lock] = useState(false);
+  const [discard, confirm] = useState(false);
   return (
     <details className="group">
       <summary>Check prior-year comparatives</summary>
@@ -192,7 +201,7 @@ export function Continuity({ events }: { events: Event[] }) {
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          if (busy) return;
+          if (busy || active) return;
           const file = new FormData(e.currentTarget).get("previous");
           if (!(file instanceof File)) return;
           set(undefined);
@@ -214,7 +223,7 @@ export function Continuity({ events }: { events: Event[] }) {
         <label>
           Prior-year snapshot
           <input
-            disabled={busy}
+            disabled={busy || active}
             required
             type="file"
             name="previous"
@@ -225,12 +234,37 @@ export function Continuity({ events }: { events: Event[] }) {
             }}
           />
         </label>
-        <button disabled={busy}>
+        <button disabled={busy || active}>
           {busy ? "Checking prior year…" : "Compare prior year"}
         </button>
       </form>
       {message && <p role="alert">{message}</p>}
-      {result && <Results data={result} />}
+      {active &&
+        (discard ? (
+          <div className="statementNote">
+            <p>
+              Clear this comparison and any unsaved adjustments? Download your
+              schedule first to keep it.
+            </p>
+            <div className="statementTitle">
+              <button
+                onClick={() => {
+                  set(undefined);
+                  lock(false);
+                  confirm(false);
+                }}
+              >
+                Clear comparison
+              </button>
+              <button onClick={() => confirm(false)}>Keep comparison</button>
+            </div>
+          </div>
+        ) : (
+          <button onClick={() => confirm(true)}>
+            Start another comparison
+          </button>
+        ))}
+      {result && <Results data={result} onActive={lock} />}
     </details>
   );
 }

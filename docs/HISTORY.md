@@ -2,6 +2,10 @@
 
 This log covers changes since version 0.25. See [GitHub Releases](https://github.com/a45674567/openaudit/releases) for the exact changes and downloads by version.
 
+## 0.63 · Comparative adjustments
+
+Document restatements and reclassifications in a separate schedule. Check each signed account and explain the affected statement lines. [Reperform the comparison](WORKFLOWS.md#063--comparative-adjustments) from the retained files or inspect the Excel export. The engagement format is unchanged.
+
 ## 0.62 · Prior-year comparatives
 
 In Reporting, compare each comparative line and account with the preceding annual engagement. Check differences, mapping changes and missing items. Search the results and export the full comparison without importing the previous engagement. [Try the two-year exercise](WORKFLOWS.md#062--prior-year-comparatives).

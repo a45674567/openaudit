@@ -161,3 +161,5 @@ export async function priorComparison(events: Event[], file: File) {
     rows,
   };
 }
+
+export type Comparison = Awaited<ReturnType<typeof priorComparison>>;

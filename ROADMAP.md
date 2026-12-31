@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.62 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.63 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.62 prior-year comparatives](docs/WORKFLOWS.md#062--prior-year-comparatives) checks prior-year closing figures against comparatives in the current statements. Each file needs a reviewed and reconciled report. This standalone comparison leaves both files unchanged. Next, document restatements and reconcile reclassifications without changing the original amounts. Independent validation remains outstanding.
+[0.63 comparative adjustments](docs/WORKFLOWS.md#063--comparative-adjustments) adds separate restatement and reclassification journals, signed account residuals and explicit links to changed lines. Resume a local schedule, replay it from the two files and inspect the Excel reconciliation. Next, link the schedule to a workpaper and independent review. The original snapshots remain separate.
+
+[0.62 prior-year comparatives](docs/WORKFLOWS.md#062--prior-year-comparatives) checks prior-year closing figures against comparatives in the current statements. Each file needs a reviewed and reconciled report. This standalone comparison leaves both files unchanged. Independent validation remains outstanding.
 
 [0.61 digital workpaper review](docs/WORKFLOWS.md#061--digital-workpaper-review) connects both periods of a training XBRL comparison to exact report and financial revisions. It preserves explanations, records retests, requires independent review and exports the history. External taxonomy validation and independent assessments remain open.
 

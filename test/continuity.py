@@ -1,6 +1,7 @@
 """Prior-year review runs offline with two synthetic reporting profiles."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from openpyxl import load_workbook
 from playwright.sync_api import sync_playwright, expect
 import hashlib, json, os, shutil, subprocess
 
@@ -35,13 +36,14 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     box=p.get_by_role("region",name="Comparative results")
     expect(box).to_contain_text("22 lines checked · 11 exceptions · Entity name only")
     expect(box).to_contain_text("No rollover link")
-    expect(box.locator("tbody tr")).to_have_count(11)
+    table=box.get_by_role("region",name="Prior balances and statement lines")
+    expect(table.locator("tbody tr")).to_have_count(11)
     box.get_by_label("Show results").select_option("Account")
-    expect(box.locator("tbody tr")).to_have_count(2)
+    expect(table.locator("tbody tr")).to_have_count(2)
     box.get_by_label("Search comparatives").fill("Equity")
-    expect(box.locator("tbody tr")).to_have_count(1)
-    expect(box.locator("tbody td").last).to_have_text("-0.01")
-    box.locator("summary").first.click()
+    expect(table.locator("tbody tr")).to_have_count(1)
+    expect(table.locator("tbody td").last).to_have_text("-0.01")
+    table.locator("summary").first.click()
     expect(box).to_contain_text("Equity")
     box.get_by_label("Search comparatives").fill("")
     box.evaluate("el=>el.scrollIntoView({block:'center'})")
@@ -58,6 +60,87 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     assert data["fileHash"]==hashlib.sha256((root/"Previous.audit").read_bytes()).hexdigest()
     assert data["prior"]["report"]!=data["current"]["report"]
     assert data["prior"]["period"]=="2025-06-30"
+    def export(label, name):
+        with p.expect_download() as saved:
+            click(label)
+        saved.value.save_as(root/name)
+
+    def replay(name, status=0):
+        cmd=["node","validate.mjs","--json","--comparatives",str(root/name),
+             str(root/"Current.audit"),str(root/"Previous.audit")]
+        ran=subprocess.run(cmd, capture_output=True, text=True)
+        assert ran.returncode==status,ran.stderr
+        return json.loads(ran.stdout)
+
+    p.set_viewport_size({"width":1400,"height":950})
+    click("Show sidebar")
+    def open_schedule():
+        box.locator("summary").filter(has_text="Reconcile comparative changes").click()
+    open_schedule()
+    schedule=p.get_by_role("region",name="Comparative adjustments")
+    expect(schedule).to_contain_text("2 open accounts · 9 open statement lines")
+    click("Add comparative change")
+    schedule.get_by_label("Change reference").fill("R1")
+    schedule.get_by_label("Reason for change").fill("Synthetic correction of opening cash and equity.")
+    schedule.get_by_label("Evidence reference").fill("Workshop reconciliation 1")
+    click("Use outstanding amounts")
+    expect(schedule.get_by_label("Signed AUD 1")).to_have_value("-0.01")
+    amount=schedule.get_by_label("Signed AUD 2")
+    amount.fill("0.02")
+    click("Apply change")
+    expect(schedule.get_by_role("alert")).to_contain_text("Each journal must balance")
+    amount.fill("0.01")
+    click("Apply change")
+    expect(schedule).to_contain_text("0 open accounts · 9 open statement lines")
+    export("Save adjustments","Open.json")
+    assert replay("Open.json",1)["openStatements"]==9
+    schedule.locator("summary").filter(has_text="R1 · Restatement").click()
+    click("Edit change")
+    effects=schedule.get_by_role("checkbox")
+    expect(effects).to_have_count(9)
+    for effect in effects.all():
+        effect.check()
+    click("Update change")
+    expect(schedule).to_contain_text("0 open accounts · 0 open statement lines · 1 change")
+    schedule.evaluate("el=>el.scrollIntoView({block:'center'})")
+    if os.getenv("OA_COMPARATIVE_OUTPUT"):
+        p.screenshot(path=root/"reconciliation.png",animations="disabled")
+    export("Save adjustments","Adjustments.json")
+    finished=replay("Adjustments.json")
+    assert finished["open"]==0
+    assert [a["residual"] for a in finished["accounts"]]==["0.00","0.00"]
+    export("Export reconciliation","Reconciliation.xlsx")
+    book=load_workbook(root/"Reconciliation.xlsx")
+    assert book["Presentation"].max_row==10 and book["Postings"].max_row==3
+    assert book["Account reconciliation"]["G2"].value=="0.00"
+    assert book["Sources"]["B8"].value==data["fileHash"]
+    other=json.loads((root/"Adjustments.json").read_text())
+    other["snapshot"]="0"*64
+    (root/"Other.json").write_text(json.dumps(other))
+    assert "error" in replay("Other.json",1)
+    resume=schedule.get_by_label("Resume adjustments")
+    resume.set_input_files(root/"Other.json")
+    expect(schedule.get_by_role("alert")).to_contain_text("different comparison")
+    resume.set_input_files(root/"Open.json")
+    click("Keep current schedule")
+    expect(field).to_be_disabled()
+    click("Start another comparison")
+    click("Keep comparison")
+    expect(schedule).to_contain_text("0 open statement lines")
+    click("Start another comparison")
+    click("Clear comparison")
+    click("Compare prior year")
+    open_schedule()
+    expect(schedule).to_contain_text("2 open accounts")
+    resume.set_input_files(root/"Adjustments.json")
+    expect(schedule).to_contain_text("0 open accounts · 0 open statement lines")
+    click("Hide sidebar")
+    p.set_viewport_size({"width":410,"height":850})
+    assert schedule.evaluate("e=>e.scrollWidth<=e.clientWidth+1 && e.getBoundingClientRect().right<=innerWidth+1")
+    schedule.locator("summary").filter(has_text="R1 · Restatement").click()
+    click("Remove change")
+    click("Confirm removal")
+    expect(schedule).to_contain_text("2 open accounts · 9 open statement lines")
     field.set_input_files(root/"Current.audit")
     expect(box).to_have_count(0)
     click("Compare prior year")

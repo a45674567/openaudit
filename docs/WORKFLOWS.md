@@ -339,3 +339,26 @@ Use two synthetic annual reports. With Node 24 and dependencies installed, run `
 5. Download **Comparatives.json**. It contains all lines regardless of the filter, both report and financial revision references, and the SHA-256 digest of the previous file. Keep the two snapshots and this export together. Selecting another file clears the result. Choosing **Current.audit** as its own prior should fail.
 
 Both snapshots require a reconciled and independently reviewed reporting revision. Use verified portable 2.0 for the prior file. The comparison assumes consecutive annual period ends and uses 28 February for the year before a leap day. It cannot determine the correct reporting perimeter, actual period length, issued status, disclosure adequacy or whether a restatement is required. Investigate each change and document your judgement separately. See [handling limits](../deployment/HARDENING.md#prior-year-files).
+
+## 0.63 · Comparative adjustments
+
+Start with the [two-year exercise](#062--prior-year-comparatives). Keep both snapshots. Under the comparison, expand **Reconcile comparative changes**. The example has two open accounts and nine open statement lines. A single change can affect multiple totals.
+
+1. Choose **Add comparative change**. Enter a unique reference such as R1, choose **Restatement**, explain the simulated opening correction and identify its supporting workpaper. **Use outstanding amounts** fills the non-zero account residuals for inspection. For a split adjustment, enter the individual accounts and signed amounts with **Add posting**.
+2. Check the signed amounts. Debit A by 0.01 AUD and credit B by −0.01 AUD. Change the debit to 0.02 and try **Apply change**. A one-cent difference should prevent entry. Restore 0.01 and apply. The accounts reconcile while nine statement lines remain open.
+3. Expand R1 and select **Edit change**. Compare each effect with the retained evidence. In this exercise, select the nine affected lines and choose **Update change**. They are presentation references and do not add to the journal. A zero residual alone cannot explain a changed mapping.
+4. To test a split, change the postings in R1 to a balanced pair of 0.02 and −0.02 in a separate test schedule. This overstates both changes by one cent. Add a **Reclassification** with the two opposite one-cent residuals, a distinct reference, reason and evidence. Confirm that the separate columns explain the final amount. Each journal must balance independently. A presentation-only reclassification may instead identify affected lines without postings.
+5. Choose **Save adjustments** before leaving Reporting. To switch comparisons, choose **Start another comparison** and confirm that your changes can be cleared. To resume, compare the same snapshots again and select the saved Adjustments.json under **Resume adjustments**. A changed source or row order requires a new schedule. Keep the original adjustments file when revising it.
+6. **Export reconciliation** writes an Excel workbook with source revisions, signed accounts, changes, postings and presentation effects. Amounts and account codes are text to preserve exact values. Inspect open accounts and unreferenced effects separately. A presentation reference records the preparer’s explanation. Check the evidence, disclosures and issued report independently.
+
+The residual is the comparative amount less the previous amount and both kinds of signed adjustment. For a missing account the calculation stays open until you explicitly document the addition or removal. That action permits a zero on the missing side for the calculation only. The source amount remains missing. A missing statement line always retains its original status.
+
+### Replay from the command line
+
+Run the following in the repository using Node 24. Substitute the local paths to your files.
+
+```sh
+node validate.mjs --comparatives Adjustments.json Current.audit Previous.audit
+```
+
+Add `--json` for the recomputed lines, entries and remaining differences. Exit status 0 means no open accounts or statement effects, 1 indicates outstanding items or an invalid file and 2 indicates incorrect arguments. A successful replay cannot establish the authenticity or appropriateness of the adjustments. See [handling limits](../deployment/HARDENING.md#comparative-adjustments).

@@ -275,3 +275,11 @@ A reviewer must be distinct from both the checker and the author of the submitte
 Use only local synthetic snapshots that you are authorised to inspect. The comparative check validates the prior portable archive in memory. It does not add the prior engagement, send it to the server or refresh the result when an external file changes. A matching name or rollover link cannot prove ownership, completeness, approval authority or whether the file represents the issued statements.
 
 The downloaded JSON is unencrypted. It contains figures, account identifiers, names, revision references and a fingerprint of the selected archive. Protect it with the two original snapshots. Repeat the comparison after either report changes.
+
+## Comparative adjustments
+
+The JSON schedule and Excel workbook are unencrypted local exports. Anyone with access to the files can read and edit them. Use synthetic references only. The application does not modify or synchronise either engagement when you apply an adjustment. Keep the two snapshots, schedule and supporting evidence together. Save before leaving Reporting.
+
+On resume, OpenAudit checks both reporting revision IDs, the exact prior snapshot fingerprint and the comparison content. It recomputes journal balances and residuals. These checks detect a mismatched source but cannot authenticate the author or prevent deliberate edits to explanations and valid postings. A JSON schedule carries no review approval. Check authority, evidence, restatement policy and disclosure separately. Protect command-line JSON output as carefully as the workbook.
+
+The schedule accepts up to 10 MB, 500 changes and 50,000 combined postings and presentation links. The prior snapshot uses the existing portable archive limits.
