@@ -1,6 +1,9 @@
 """Prior-year review runs offline with two synthetic reporting profiles."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from io import BytesIO
+from zipfile import ZipFile
+import runpy
 from openpyxl import load_workbook
 from playwright.sync_api import sync_playwright, expect
 import hashlib, json, os, shutil, subprocess
@@ -92,6 +95,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     amount.fill("0.01")
     click("Apply change")
     expect(schedule).to_contain_text("0 open accounts · 9 open statement lines")
+    expect(p.get_by_role("button",name="Save comparative workpaper")).to_be_disabled()
     export("Save adjustments","Open.json")
     assert replay("Open.json",1)["openStatements"]==9
     schedule.locator("summary").filter(has_text="R1 · Restatement").click()
@@ -146,6 +150,93 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     click("Compare prior year")
     p.get_by_text("Choose a different engagement for the preceding year.").wait_for()
     expect(box).to_have_count(0)
+    p.set_viewport_size({"width":1400,"height":950})
+    click("Show sidebar")
+    field.set_input_files(root/"Previous.audit")
+    click("Compare prior year")
+    open_schedule()
+    resume.set_input_files(root/"Adjustments.json")
+    click("Save comparative workpaper")
+    p.get_by_text("Comparative draft saved",exact=False).wait_for()
+    def open_paper():
+        click("Workpapers")
+        p.get_by_role("button",name="Comparative reconciliation",exact=False).first.click()
+    open_paper()
+    p.locator('textarea[name=conclusion]').fill("Reconciled the synthetic opening difference.")
+    click("Submit for review")
+    p.get_by_text("Another auditor must review",exact=False).wait_for()
+    click("Export")
+    export("Verified portable 2.0","Submitted.audit")
+    p.close()
+
+    # Use a different browser storage partition for the reviewer.
+    p=browser.new_page(viewport={"width":1400,"height":950})
+    p.on("pageerror", lambda err: errors.append(str(err)))
+    p.set_default_timeout(15000)
+    p.goto("http://127.0.0.1:4173")
+    p.locator("mark").wait_for()
+    p.wait_for_function("!!navigator.serviceWorker.controller")
+    p.context.set_offline(True)
+    click("Import")
+    p.locator('dialog input[accept=".audit"]').set_input_files(root/"Submitted.audit")
+    p.locator("dialog").wait_for(state="hidden")
+    click("Settings")
+    p.locator('dialog [name=name]').fill("Taylor")
+    click("Save")
+    open_paper()
+    p.get_by_label("Review prior snapshot").set_input_files(root/"Previous.audit")
+    returned=json.loads((root/"Adjustments.json").read_text())
+    returned["changes"][0]["reason"]="Different explanation"
+    (root/"Edited.json").write_text(json.dumps(returned))
+    review=p.get_by_label("Review adjustments")
+    review.set_input_files(root/"Edited.json")
+    click("Replay comparison")
+    p.get_by_text("The files do not match",exact=False).wait_for()
+    expect(p.get_by_role("button",name="Approve comparative revision")).to_have_count(0)
+    review.set_input_files(root/"Adjustments.json")
+    click("Replay comparison")
+    details=p.get_by_role("region",name="Comparative replay")
+    expect(details).to_contain_text("Replay matched")
+    review.set_input_files(root/"Edited.json")
+    expect(details).to_have_count(0)
+    review.set_input_files(root/"Adjustments.json")
+    click("Replay comparison")
+    details.locator("summary").first.click()
+    expect(details).to_contain_text("Workshop reconciliation 1")
+    details.locator("summary").first.click()
+    p.locator('textarea[name=scope]').fill("Reperformed the signed accounts and checked all related statement disclosures.")
+    details.evaluate("el=>el.scrollIntoView({block:'center'})")
+    if os.getenv("OA_COMPARATIVE_OUTPUT"):
+        p.screenshot(path=root/"review.png",animations="disabled")
+    click("Approve comparative revision")
+    p.get_by_text("Reviewed by Taylor",exact=False).wait_for()
+    click("Export")
+    export("Excel evidence pack","Review.zip")
+    click("Export")
+    export("Verified portable 2.0","Reviewed.audit")
+    for cmd in [["node","validate.mjs"],["python","specifications/portable.py"]]:
+        subprocess.run([*cmd,str(root/"Reviewed.audit")],check=True)
+    key="org.openaudit.comparative-review"
+    receipt="org.openaudit.comparative-replay"
+    with ZipFile(root/"Reviewed.audit") as package:
+        history=list(map(json.loads,package.read("audit-trail.jsonl").splitlines()))
+        assert sum(key in v.get("extensions",{}) for v in history)==2
+        approval,=[v for v in history if receipt in v.get("extensions",{})]
+        assert approval["by"]=="Taylor" and approval["extensions"][receipt]["snapshot"]==data["fileHash"]
+        assert b"Synthetic correction of opening cash" not in package.read("audit-trail.jsonl")
+        verify=runpy.run_path("specifications/portable.py")["check_comparatives"]
+        lookup={e["id"]:e for e in history}
+        for bad in [dict(approval,extensions={}),dict(approval,by="Local auditor")]:
+            try:
+                verify(bad,lookup,set())
+            except ValueError as err:
+                assert "comparative replay" in str(err),err
+            else:
+                raise AssertionError("Missing replay or self-review accepted")
+    with ZipFile(root/"Review.zip") as package:
+        sheet=load_workbook(BytesIO(package.read("Working paper.xlsx")))["Comparative reviews"]
+        assert sheet.max_row==3 and sheet["M3"].value=="Taylor"
+        assert sheet["J3"].value==approval["extensions"][receipt]["schedule"]
     assert not errors,errors
     browser.close()
     print("Prior-year comparison, signed balances, filtering, download and invalidation passed offline")

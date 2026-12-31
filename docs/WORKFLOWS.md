@@ -362,3 +362,13 @@ node validate.mjs --comparatives Adjustments.json Current.audit Previous.audit
 ```
 
 Add `--json` for the recomputed lines, entries and remaining differences. Exit status 0 means no open accounts or statement effects, 1 indicates outstanding items or an invalid file and 2 indicates incorrect arguments. A successful replay cannot establish the authenticity or appropriateness of the adjustments. See [handling limits](../deployment/HARDENING.md#comparative-adjustments).
+
+## 0.64 · Comparative review
+
+1. Complete the [adjustments exercise](#063--comparative-adjustments) in a fresh profile. Keep Previous.audit and the exact Adjustments.json export. Confirm the entity, amount, classification and evidence. All accounts and presentation exceptions must be addressed before you can choose **Save comparative workpaper**. Save an empty schedule if no changes are needed.
+2. In **Workpapers → Comparative reconciliation**, inspect the original comparison details, document procedures and conclusion, and select **Submit for review**. Export a verified portable 2.0 copy of this engagement for the second profile. The submission contains check references only. Provide access to the separate source files through your authorised synthetic exercise process.
+3. As a separate reviewer, open the submitted copy in a new profile or use a named firm account and synchronise. In the submitted workpaper, select the prior snapshot and adjustment schedule and choose **Replay comparison**. Inspect the changes, postings, statement effects and evidence. Document the review extent and outcome, then choose **Approve comparative revision**. The checker and submitting author cannot approve their own revision. Standalone profile names are self-declared.
+4. Before approving, try a copy with a different adjustment reason. Even if the amounts agree, the review should stop. Select the original schedule and repeat. In the Excel evidence pack inspect **Comparative reviews** for the draft and submitted revisions, fingerprints, checker and reviewer.
+5. A retest creates another draft. A previous approval remains with the original submission. A changed report or reopened source needs fresh review. Reconcile competing revisions in Workpapers before retesting.
+
+The workpaper includes an ASA 710 reference as a prompt. Confirm the applicable requirements, comparative information, disclosures, opinion implications and evidence independently. The [file checks](../deployment/HARDENING.md#comparative-review-records) cannot establish compliance or verify who authored an external schedule.

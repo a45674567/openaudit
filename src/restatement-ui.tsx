@@ -1,3 +1,4 @@
+import { ComparativeDraft, type ReviewContext } from "./comparative-review-ui";
 import { useState, useMemo, useEffect } from "react";
 import type { Comparison } from "./continuity";
 import {
@@ -335,11 +336,18 @@ function ChangeEditor({
 
 export function Restatements({
   data,
+  context,
   onActive,
 }: {
   data: Comparison;
+  context: ReviewContext;
   onActive: (active: boolean) => void;
 }) {
+  const revision = JSON.stringify([
+    context.actor,
+    ...context.events.map((e) => e.id).sort(),
+  ]);
+  const [base] = useState(revision);
   const [entries, set] = useState<Change[]>([]);
   const [edit, choose] = useState<number>();
   const [message, say] = useState("");
@@ -525,6 +533,15 @@ export function Restatements({
               />
             </label>
             {message && <p role="alert">{message}</p>}
+            <ComparativeDraft
+              data={data}
+              entries={entries}
+              context={context}
+              blocked={
+                busy || !!report.open || !!pending || remove !== undefined
+              }
+              stale={base !== revision}
+            />
           </>
         )}
       </section>

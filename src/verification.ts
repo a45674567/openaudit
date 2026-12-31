@@ -1,3 +1,4 @@
+import { comparativeRecord } from "./comparative-review.ts";
 import { digitalKey, digitalRecord, openFacts } from "./digital-review.ts";
 import { returnedKey, returnRecord } from "./returned.ts";
 import { disclosure, disclosureKey, disclosureOpen } from "./disclosures.ts";
@@ -38,6 +39,17 @@ export function changedBasis(
   heads: Map<string, Event[]>,
   byId: Map<string, Event>,
 ) {
+  const comparative = comparativeRecord(e);
+  if (comparative) {
+    const source = byId.get(comparative.report),
+      group = source && heads.get(source.target);
+    if (
+      source?.payload.kind !== "report" ||
+      group?.length !== 1 ||
+      group[0].id !== source.id
+    )
+      return true;
+  }
   if (e.extensions?.[digitalKey] !== undefined) {
     const r = digitalRecord(e)!;
     const report = byId.get(r.report);

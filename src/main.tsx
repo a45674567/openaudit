@@ -1,3 +1,4 @@
+import { comparativeEvent } from "./comparative-review";
 import { digitalKey } from "./digital-review";
 import appIcon from "../src-tauri/icons/64x64.png";
 import { disclosureKey } from "./disclosures";
@@ -553,6 +554,7 @@ function App({ win }: { win?: WindowsUI }) {
         extensions?.[groupKey] ||
           extensions?.[disclosureKey] ||
           extensions?.[digitalKey] ||
+          comparativeEvent(revision) ||
           extensions?.[returnedKey] ||
           extensions?.[controlKey] ||
           (touchesProgramme(revision) &&
@@ -1802,7 +1804,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.63.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.64.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

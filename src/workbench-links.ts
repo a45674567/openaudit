@@ -1,4 +1,11 @@
 import {
+  comparativeKey,
+  replayKey,
+  comparativeRecord,
+  replayMatches,
+  validateComparative,
+} from "./comparative-review.ts";
+import {
   digitalKey,
   digitalRecord,
   validateDigital,
@@ -50,6 +57,8 @@ export function hasWorkbenchLinks(e: Event) {
     checksKey,
     disclosureKey,
     digitalKey,
+    comparativeKey,
+    replayKey,
     returnedKey,
     groupKey,
     recheckKey,
@@ -72,6 +81,13 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
   for (const v of history)
     if (v.payload.kind === "review") {
       const original = byId.get(v.payload.revision);
+      if (
+        original?.extensions?.[comparativeKey] !== undefined &&
+        (reviewIssue(v, original) || !replayMatches(v, original))
+      )
+        throw Error(
+          "Independently replay the comparative schedule before approval.",
+        );
       if (original?.payload.kind === "report" && !reviewIssue(v, original))
         reviews.add(original.id);
       if (
@@ -91,24 +107,26 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
       )
     )
       throw Error("Keep the linked digital comparison on the workpaper.");
-    if (info?.[digitalKey] !== undefined) {
-      const record = digitalRecord(e)!;
+    validateComparative(e, byId);
+    const check = comparativeRecord(e);
+    if (check && info?.[digitalKey] !== undefined)
+      throw Error("Use separate digital and comparative workpapers.");
+    if (check || info?.[digitalKey] !== undefined) {
+      const record = check ?? digitalRecord(e)!;
       if (!reviews.has(record.report))
-        throw Error(
-          "Check the independently reviewed digital reporting source.",
-        );
+        throw Error("Check the independently reviewed reporting source.");
       const r = byId.get(record.report)?.payload;
       if (
         r?.kind !== "report" ||
-        JSON.stringify(info[sourcesKey]) !==
+        JSON.stringify(info?.[sourcesKey]) !==
           JSON.stringify([
             r.balance,
             r.lead,
             ...(r.register ? [r.register] : []),
           ])
       )
-        throw Error("Check the digital financial revisions.");
-      validateDigital(e, byId);
+        throw Error("Check the financial revisions for this comparison.");
+      if (!check) validateDigital(e, byId);
     }
     if (!info) continue;
     if (info[recheckKey] !== undefined) verifyRecheck(e, byId);

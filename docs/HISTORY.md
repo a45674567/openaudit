@@ -2,6 +2,10 @@
 
 This log covers changes since version 0.25. See [GitHub Releases](https://github.com/a45674567/openaudit/releases) for the exact changes and downloads by version.
 
+## 0.64 · Comparative review
+
+A completed local schedule can now be referenced in Workpapers. The independent reviewer selects the original prior snapshot and schedule to repeat the calculation. Excel records the check and review history. [Try the offline handoff](WORKFLOWS.md#064--comparative-review). Update the firm server and replicas together before sharing the new records.
+
 ## 0.63 · Comparative adjustments
 
 Document restatements and reclassifications in a separate schedule. Check each signed account and explain the affected statement lines. [Reperform the comparison](WORKFLOWS.md#063--comparative-adjustments) from the retained files or inspect the Excel export. The engagement format is unchanged.

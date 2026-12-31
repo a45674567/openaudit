@@ -1,3 +1,4 @@
+import { comparativeKey, comparativeRecord } from "./comparative-review";
 import { statementRows } from "./group-statements";
 import { groupKey, groupPreparation, reviewGroup } from "./organisation";
 import { disclosureKey, disclosure, questions } from "./disclosures";
@@ -3132,6 +3133,55 @@ export async function workbook(events: Event[], exercise = false) {
           v.note?.caption,
         ]),
       );
+    }
+  }
+  const comparativePapers = events.filter(
+    (e) => e.extensions?.[comparativeKey] !== undefined,
+  );
+  if (comparativePapers.length) {
+    const sheet = tab("Comparative reviews", [
+      "Workpaper",
+      "Revision",
+      "Previous check",
+      "Report",
+      "Prior report",
+      "Checked by",
+      "Changes",
+      "Prior snapshot SHA-256",
+      "Comparison SHA-256",
+      "Canonical schedule SHA-256",
+      "Prepared by",
+      "Stage",
+      "Reviewer",
+      "Reviewed at",
+      "Extent and outcome",
+    ]);
+    const reviews = new Map<string, Event[]>();
+    for (const e of events)
+      if (e.payload.kind === "review") {
+        const key = e.payload.revision;
+        reviews.set(key, [...(reviews.get(key) ?? []), e]);
+      }
+    for (const e of comparativePapers) {
+      const r = comparativeRecord(e)!;
+      for (const v of reviews.get(e.id) ?? [undefined])
+        sheet.addRow([
+          e.target,
+          e.id,
+          r.previous,
+          r.report,
+          r.prior,
+          r.checkedBy,
+          r.changes,
+          r.snapshot,
+          r.comparison,
+          r.schedule,
+          e.by,
+          e.payload.kind === "paper" && e.payload.ready ? "Submitted" : "Draft",
+          v?.by,
+          v?.at,
+          v?.payload.kind === "review" ? v.payload.text : "",
+        ]);
     }
   }
   const comparisons = events.filter(

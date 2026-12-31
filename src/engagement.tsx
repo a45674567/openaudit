@@ -1,3 +1,5 @@
+import { comparativeKey, comparativeRecord } from "./comparative-review";
+import { CheckDetails, ComparativeApproval } from "./comparative-review-ui";
 import { digitalKey, digitalRecord } from "./digital-review";
 import { canUse, prepared, programmeKey } from "./programme";
 import { SavedDesign } from "./designer-ui";
@@ -154,6 +156,7 @@ export function Sign({
   events,
   append,
 }: { e: Event } & Omit<Props, "pick">) {
+  const comparative = comparativeRecord(e);
   const reviews = events.filter(
     (x) => x.payload.kind === "review" && x.payload.revision === e.id,
   );
@@ -172,11 +175,14 @@ export function Sign({
         ))
       ) : isFrozen(events) ? null : !identity(actor) ||
         identity(e.by) === identity(actor) ||
+        (comparative && identity(comparative.checkedBy) === identity(actor)) ||
         (e.extensions?.[digitalKey] !== undefined &&
           identity(digitalRecord(e)!.checkedBy) === identity(actor)) ||
         (e.extensions?.[programmeKey] !== undefined &&
           prepared(events, e, actor)) ? (
         <p>Another auditor must review this revision.</p>
+      ) : comparative ? (
+        <ComparativeApproval key={e.id + actor} {...{ events, e, append }} />
       ) : (
         <form
           onSubmit={(f) => {
@@ -479,11 +485,16 @@ function PaperEditor(
           ))}
         </div>
       )}
+      {e?.extensions?.[comparativeKey] !== undefined && (
+        <CheckDetails record={comparativeRecord(e)!} />
+      )}
       {invalid.has(target) && (
         <p role="alert">
-          {e?.extensions?.[digitalKey] !== undefined
-            ? "Resolve differences or refresh the reviewed statement sources in Reporting → Check returned XBRL."
-            : "Review changed evidence and programme links. Saving updates references to current decisions."}
+          {e?.extensions?.[comparativeKey] !== undefined
+            ? "Repeat the comparison in Reporting against the reviewed sources."
+            : e?.extensions?.[digitalKey] !== undefined
+              ? "Resolve differences or refresh the reviewed statement sources in Reporting → Check returned XBRL."
+              : "Review changed evidence and programme links. Saving updates references to current decisions."}
         </p>
       )}
       {!p && !response && (
@@ -559,11 +570,12 @@ function PaperEditor(
             );
           if (
             ready &&
-            e?.extensions?.[digitalKey] !== undefined &&
+            (e?.extensions?.[digitalKey] !== undefined ||
+              e?.extensions?.[comparativeKey] !== undefined) &&
             invalid.has(target)
           )
             return alert(
-              "Resolve the digital comparison in Reporting before submitting this revision.",
+              "Resolve the comparison in Reporting before submitting this revision.",
             );
           if (
             ready &&

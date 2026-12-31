@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Restatements } from "./restatement-ui";
 import { priorComparison, type Comparison } from "./continuity";
-import type { Event } from "./core";
+import type { ReviewContext } from "./comparative-review-ui";
 import { download } from "./files";
 
 function detail(v: Comparison["rows"][number]["previous"]) {
@@ -18,9 +18,11 @@ function detail(v: Comparison["rows"][number]["previous"]) {
 
 function Results({
   data,
+  context,
   onActive,
 }: {
   data: Comparison;
+  context: ReviewContext;
   onActive: (active: boolean) => void;
 }) {
   const [filter, select] = useState(data.exceptions ? "Exceptions" : "All");
@@ -165,7 +167,7 @@ function Results({
           Download all comparatives
         </button>
       </div>
-      <Restatements data={data} onActive={onActive} />
+      <Restatements context={context} data={data} onActive={onActive} />
       <details>
         <summary>Source revisions</summary>
         <p>
@@ -184,7 +186,8 @@ function Results({
   );
 }
 
-export function Continuity({ events }: { events: Event[] }) {
+export function Continuity(context: ReviewContext) {
+  const { events } = context;
   const [result, set] = useState<Comparison>();
   const [busy, wait] = useState(false);
   const [message, say] = useState("");
@@ -264,7 +267,7 @@ export function Continuity({ events }: { events: Event[] }) {
             Start another comparison
           </button>
         ))}
-      {result && <Results data={result} onActive={lock} />}
+      {result && <Results context={context} data={result} onActive={lock} />}
     </details>
   );
 }

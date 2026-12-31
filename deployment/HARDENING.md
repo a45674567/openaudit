@@ -283,3 +283,11 @@ The JSON schedule and Excel workbook are unencrypted local exports. Anyone with 
 On resume, OpenAudit checks both reporting revision IDs, the exact prior snapshot fingerprint and the comparison content. It recomputes journal balances and residuals. These checks detect a mismatched source but cannot authenticate the author or prevent deliberate edits to explanations and valid postings. A JSON schedule carries no review approval. Check authority, evidence, restatement policy and disclosure separately. Protect command-line JSON output as carefully as the workbook.
 
 The schedule accepts up to 10 MB, 500 changes and 50,000 combined postings and presentation links. The prior snapshot uses the existing portable archive limits.
+
+## Comparative review records
+
+Update the firm server and every replica before saving comparative workpapers. The comparativeReviews capability protects upload and download. The firm server checks the signed-in author, source references, independent review identity and matching replay record. Preserve unsynchronised work before updating.
+
+The current engagement contains the two report IDs, count of changes, checker, snapshot and comparison fingerprints, and a digest of the schedule after validation and standard formatting. The prior engagement and adjustment file stay separate. Workpaper text, reviewer comments and the record itself are visible to people who can read this engagement. Avoid copying sensitive material between engagements.
+
+The reviewer needs authorised access to both separate files. The application replays them locally and checks the current report. The server and portable readers can compare the recorded references. They cannot prove the files were examined, authenticate an external author or independently recalculate unavailable inputs. A modified client could supply a matching receipt. Keep the source files under access control and reperform checks from the originals.

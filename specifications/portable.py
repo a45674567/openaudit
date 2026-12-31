@@ -309,6 +309,54 @@ def digital_cents(value):
     return (-1 if value.startswith("-") else 1) * int(whole + part.ljust(2, "0"))
 
 
+def check_comparatives(e, lookup, reviewed):
+    work = 'org.openaudit.comparative-review'
+    replay = 'org.openaudit.comparative-replay'
+    fields = {'report', 'prior', 'snapshot', 'comparison', 'schedule', 'changes'}
+
+    def name(text):
+        return " ".join(unicodedata.normalize("NFKC", text).split()).lower()
+    def record(event):
+        return event.get('extensions', {}).get(work)
+
+    ext, p = e.get('extensions', {}), e['payload']
+    original = lookup[p['revision']] if p['kind'] == 'review' else None
+    checked = record(original) if original else None
+    if checked is not None or replay in ext:
+        if (not checked or not original['payload']['ready'] or not p['text'].strip()
+                or not name(e['by']) or name(e['by']) in (name(checked['checkedBy']), name(original['by']))
+                or e['target'] != original['target'] or e['eng'] != original['eng']
+                or ext.get(replay) != {k: checked[k] for k in fields}
+                or type(ext[replay]['changes']) is not int):
+            raise ValueError('Invalid comparative replay or reviewer')
+    parents = [lookup[i] for i in e['parents']] if p['kind'] == 'paper' else []
+    if work not in ext:
+        if any(record(parent) for parent in parents):
+            raise ValueError('Detached comparative workpaper')
+        return
+    data = record(e)
+    if (p['kind'] != 'paper' or 'org.openaudit.digital-review' in ext
+            or not isinstance(data, dict) or set(data) != fields | {'checkedBy', 'previous'}
+            or data['report'] not in reviewed or data['prior'] == data['report']
+            or str(UUID(data['prior'])) != data['prior'].lower()
+            or not name(e['by']) or not name(data['checkedBy'])
+            or type(data['changes']) is not int or not 0 <= data['changes'] <= 500
+            or not all(re.fullmatch('[0-9a-f]{64}', data[k]) for k in ('snapshot', 'comparison', 'schedule'))):
+        raise ValueError('Invalid comparative check')
+    report = lookup[data['report']]['payload']
+    if report['kind'] != 'report' or not report['ready']:
+        raise ValueError('Invalid comparative report')
+    ids = [report['balance'], report['lead']] + ([report['register']] if report.get('register') else [])
+    if ext.get('org.openaudit.financial-source') != ids:
+        raise ValueError('Wrong comparative financial revisions')
+    if not any(record(v) == data for v in parents):
+        prior = data['previous']
+        if (p['ready'] or name(e['by']) != name(data['checkedBy'])
+                or e['parents'] != ([] if prior is None else [prior])
+                or (prior is not None and not record(lookup[prior]))):
+            raise ValueError('Invalid comparative check history')
+
+
 def check_digital(e, lookup, reviewed):
     key = 'org.openaudit.digital-review'
     def name(s):
@@ -458,6 +506,7 @@ def check(engagement, events, blobs):
         check_contracts(p, lookup)
         check_returns(e, lookup)
         check_digital(e, lookup, reviewed)
+        check_comparatives(e, lookup, reviewed)
         if p['kind'] == 'eng':
             roots.append(e['target'])
         if p['kind']=='balance' and ledgers.get(e['target'])!=p['ledgerHash']:

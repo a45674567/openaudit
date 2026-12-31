@@ -1,3 +1,4 @@
+import { comparativeEvent, comparativeRecord } from "./comparative-review";
 import { digitalRecord } from "./digital-review";
 import {
   programmeKey,
@@ -602,6 +603,7 @@ async function syncOne(
       methodologies: true,
       methodologyPeriods: true,
       digitalReviews: true,
+      comparativeReviews: true,
     })) as {
       frozen?: boolean;
       grant: {
@@ -675,6 +677,11 @@ async function syncOne(
     throw Error(
       "Update the firm server to verify component snapshots before sync.",
     );
+  if (
+    queue.some(comparativeEvent) &&
+    (await post("profile", {})).comparativeReviews !== true
+  )
+    throw Error("Update the firm server before syncing comparative reviews.");
   const digitalReports = new Set(
     queue.flatMap((e) => {
       const d = digitalRecord(e);
@@ -686,6 +693,11 @@ async function syncOne(
     (await post("profile", {})).digitalReviews !== true
   )
     throw Error("Update the firm server before syncing digital comparisons.");
+  const checkedReports = new Set(digitalReports);
+  for (const e of queue) {
+    const check = comparativeRecord(e);
+    if (check) checkedReports.add(check.report);
+  }
   // Old servers strip unknown fields. Check before staging or acknowledging any contract.
   if (
     queue.some(
@@ -719,7 +731,7 @@ async function syncOne(
   function order({ payload: p, extensions }: Event) {
     switch (p.kind) {
       case "review":
-        if (digitalReports.has(p.revision)) return 3.25;
+        if (checkedReports.has(p.revision)) return 3.25;
         if (programmes.has(p.revision)) return 0.25;
         return 4;
       case "paper":

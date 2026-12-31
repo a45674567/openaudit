@@ -322,7 +322,7 @@ function Editor({
         </button>
         {action === "export" && <p role="status">{msg}</p>}
       </form>
-      <Continuity events={events} />
+      <Continuity {...{ events, actor, append, disabled }} />
       <DigitalCheck {...{ basis, events, actor, disabled, append }} />
       <DisclosureReview
         key={template}

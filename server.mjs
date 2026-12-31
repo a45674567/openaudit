@@ -1,4 +1,9 @@
 import {
+  comparativeKey,
+  comparativeEvent,
+  replayMatches,
+} from "./src/comparative-review.ts";
+import {
   digitalKey,
   digitalRecord,
   checkDigitalTaxonomies,
@@ -63,7 +68,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.63.0");
+  console.log("OpenAudit 0.64.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./server/access.mjs";
@@ -262,6 +267,7 @@ createServer(async (req, res) => {
           : {}),
         componentChecks: true,
         digitalReviews: true,
+        comparativeReviews: true,
         contracts: true,
         programmes: true,
         methodologies: true,
@@ -675,6 +681,11 @@ async function dispatch(url, user, body, inspect) {
     const e = eventSchema.parse(raw),
       p = e.payload;
     if (e.eng !== eng) return reply(400);
+    if (comparativeEvent(e)) {
+      if (body.comparativeReviews !== true)
+        return reply(426, { upgrade: true });
+      if (e.by !== user.name) return reply(403, { authorMismatch: true });
+    }
     if (e.extensions?.[digitalKey] !== undefined) {
       if (body.digitalReviews !== true) return reply(426, { upgrade: true });
       if (e.by !== user.name) return reply(403, { authorMismatch: true });
@@ -719,14 +730,20 @@ async function dispatch(url, user, body, inspect) {
       return reply(400, { resolutionRequired: true });
     // A generic paper edit may not detach a protected comparison. Parent
     // revisions in this same batch are checked by validateWorkbenchLinks.
-    if (p.kind === "paper" && e.extensions?.[digitalKey] === undefined) {
+    if (p.kind === "paper") {
       for (const parent of e.parents) {
         const prior = await get(parent, eng);
-        if (
-          prior &&
-          JSON.parse(prior.event).extensions?.[digitalKey] !== undefined
-        )
-          return reply(400, { digitalRequired: true });
+        if (prior) {
+          const links = JSON.parse(prior.event).extensions;
+          for (const key of [digitalKey, comparativeKey])
+            if (links?.[key] !== undefined && e.extensions?.[key] === undefined)
+              return reply(
+                400,
+                key === digitalKey
+                  ? { digitalRequired: true }
+                  : { comparativeRequired: true },
+              );
+        }
       }
     }
     // A firm-managed origin may only be created by the rollover transaction.
@@ -819,6 +836,13 @@ async function dispatch(url, user, body, inspect) {
       const record = await get(p.revision, eng);
       if (!record || record.actor === user.name) return reply(403);
       const decision = JSON.parse(record.event);
+      if (
+        decision.extensions?.[comparativeKey] !== undefined &&
+        (e.by !== user.name ||
+          reviewIssue(e, decision) ||
+          !replayMatches(e, decision))
+      )
+        return reply(403, { invalidReview: true });
       if (
         decision.extensions?.[digitalKey] !== undefined &&
         (e.by !== user.name ||
@@ -943,6 +967,7 @@ async function dispatch(url, user, body, inspect) {
     const change = JSON.parse(decrypt(row.event, eng + row.id + row.actor));
     const p = change.payload;
     if (
+      (body.comparativeReviews !== true && comparativeEvent(change)) ||
       (body.digitalReviews !== true &&
         change.extensions?.[digitalKey] !== undefined) ||
       (body.methodologyPeriods !== true &&

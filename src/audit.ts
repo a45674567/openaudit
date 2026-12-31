@@ -1,3 +1,4 @@
+import { comparativeKey } from "./comparative-review.ts";
 import { programmeKey } from "./programme.ts";
 import { digitalKey } from "./digital-review.ts";
 import { changedBasis } from "./verification.ts";
@@ -324,7 +325,8 @@ export function readiness(events: Event[]) {
     if (p.kind !== "paper") continue;
     if (
       reporting.status !== "Reviewed" &&
-      e.extensions?.[digitalKey] !== undefined
+      (e.extensions?.[digitalKey] !== undefined ||
+        e.extensions?.[comparativeKey] !== undefined)
     )
       invalid.add(e.target);
     if (p.ready && !invalid.has(e.target) && approved.has(e.id)) {
