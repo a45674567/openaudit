@@ -9,7 +9,7 @@ import json
 import re
 import unicodedata
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 from zipfile import ZipFile, ZIP_STORED
 
 SECTIONS = {
@@ -302,6 +302,48 @@ def check_revisions(events):
         raise ValueError("Cyclic revision history") from error
 
 
+def check_returns(e, lookup):
+    p = e['payload']
+    key = 'org.openaudit.component-recheck'
+    if key in e.get('extensions', {}):
+        detail = e['extensions'][key]
+        if (p['kind'] != 'group' or e['by'] != 'Component return check'
+                or len(e['parents']) != 1 or not isinstance(detail, dict)
+                or set(detail) != {'version', 'codes'} or type(detail['version']) is not int
+                or detail['version'] != 1):
+            raise ValueError('Invalid component reassessment')
+        parent = lookup[e['parents'][0]]
+        prior = parent['payload']
+        codes = detail['codes']
+        if (parent['target'] != e['target'] or prior['kind'] != 'group'
+                or not isinstance(codes, list) or not 1 <= len(codes) <= 100
+                or not all(isinstance(c, str) for c in codes)
+                or len(set(codes)) != len(codes)
+                or not set(codes) <= {c['code'] for c in prior['components'] if c['data']}):
+            raise ValueError('Invalid component references')
+        rows = [dict(c, data=None, received=None, paper=None, review='', findings='')
+                if c['code'] in codes else c for c in prior['components']]
+        expected = dict(prior, ready=False, conclusion='', resolution='', components=rows)
+        if p != expected:
+            raise ValueError('Unexpected changes in component reassessment')
+    if p['kind'] != 'group':
+        return
+    for c in p['components']:
+        data = c['data']
+        if not data or 'snapshot' not in data:
+            continue
+        ref = data['snapshot']
+        if (not isinstance(ref, dict) or set(ref) != {'workspace', 'revision', 'review', 'period'}
+                or not isinstance(ref['period'], str) or not 1 <= len(ref['period'].strip()) <= 160
+                or any(not isinstance(v, str) or str(UUID(v)) != v.lower()
+                       for v in [ref['workspace'], ref['revision'], ref['review']])):
+            raise ValueError('Invalid component snapshot')
+        label = ' · '.join(['Reviewed component', c['code'], ref['period'], ref['workspace'],
+                            'balance ' + ref['revision'], 'review ' + ref['review']])
+        if data['source'] != label:
+            raise ValueError('Invalid component source label')
+
+
 def check(engagement, events, blobs):
     check_receipts(events)
     if not events or len({e['id'] for e in events}) != len(events):
@@ -352,6 +394,7 @@ def check(engagement, events, blobs):
             raise ValueError('Foreign engagement')
         p = e['payload']
         check_contracts(p, lookup)
+        check_returns(e, lookup)
         if p['kind'] == 'eng':
             roots.append(e['target'])
         if p['kind']=='balance' and ledgers.get(e['target'])!=p['ledgerHash']:

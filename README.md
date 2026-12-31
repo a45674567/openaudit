@@ -1,8 +1,12 @@
-# OpenAudit 0.58.0 · Evidence Workbench
+# OpenAudit 0.59.0 · Evidence Workbench
 
 An experimental local-first audit workbench for Australian external auditors. The desktop and browser apps share an offline audit workspace with platform-specific controls. This is a prototype for **synthetic data only**. Do not use it for real client records, statutory retention, assurance conclusions or formal sign-off.
 
 See the [roadmap and verification guide](ROADMAP.md) for the five pilot stages, standards coverage and remaining production risks.
+
+## 0.59 · Component reassessment
+
+In **Group audit**, check the last successful comparison of each linked return on the firm server. If a source changes, the next group sync names the components needing review and opens a draft. The earlier balances and approvals stay in history. See **Component returns** in the Excel evidence pack and [try the offline reassessment exercise](WORKFLOWS.md#059--component-reassessment). Upgrade clients and the server together. Offline and portable copies cannot check the latest component file.
 
 ## 0.58 · Restricted component workspaces
 

@@ -8,6 +8,8 @@ import { join } from "node:path";
 import { configuration } from "../configuration.mjs";
 import { event, uuid } from "../src/core.ts";
 import { paper } from "../src/pilot.ts";
+import { filingId } from "../src/filing-schema.ts";
+import { groupTarget, returnLabel, recheckKey } from "../src/group.ts";
 import { fixture } from "./quality-fixture.ts";
 import { readyPort } from "./server-start.ts";
 
@@ -205,9 +207,114 @@ test("isolated component workspaces deny siblings and parent access and release 
       JSON.stringify(result),
       /Private details|ledger.csv|Inspect local revenue/,
     );
+    const snap = {
+      workspace: work,
+      period: "2026",
+      revision: balance.id,
+      review: sign.id,
+    };
+    const data = {
+      source: returnLabel("NORTH", snap),
+      trial: result.trial,
+      hash: result.sourceHash,
+    };
+    const row = {
+      code: "NORTH",
+      name: "North",
+      team: "Group team" as const,
+      auditor: "Alex",
+      performance: null,
+      reporting: null,
+      instructions: "Inspect",
+      competence: "",
+      sent: null,
+      due: null,
+      acknowledged: null,
+      received: "2026-06-30",
+      findings: "Before",
+      review: "Checked",
+      paper: null,
+      data,
+    };
+    const groupDraft = {
+      kind: "group" as const,
+      ready: false,
+      threshold: null,
+      balance: null,
+      trivial: null,
+      scope: "Whole group",
+      risks: "",
+      testing: "",
+      communication: "",
+      conclusion: "Before",
+      resolution: "",
+      components: [
+        row,
+        { ...row, code: "HQ", data: { ...data, source: "local.csv" } },
+      ],
+      adjustments: null,
+    };
+    const imported = event(group, groupDraft, groupTarget(group), [], "Group");
+    const parent = { ...pull, eng: group };
+    const synced = await api(0, "sync", { ...parent, events: [imported] });
+    assert.equal(synced.grant.checkedGroup, imported.id);
+    assert.equal(synced.events.length, 1);
+    await api(1, "sync", {
+      ...pull,
+      events: [{ ...draft, id: uuid(), parents: [draft.id] }],
+    });
+    assert.equal(
+      (await api(4, "sync", parent)).grant.checkedGroup,
+      imported.id,
+    );
     const changed = { ...balance, id: uuid(), parents: [balance.id] };
     await api(1, "sync", { ...pull, events: [changed] });
     await api(0, "component", trial, 409);
+    const [x, y] = await Promise.all([
+      api(4, "sync", parent),
+      api(0, "sync", parent),
+    ]);
+    assert.deepEqual(x.events, y.events);
+    assert.equal(x.events.length, 2);
+    const reopened = x.events[1];
+    assert.deepEqual(reopened.parents, [imported.id]);
+    assert.equal(reopened.extensions[recheckKey].codes[0], "NORTH");
+    assert.equal(reopened.payload.components[0].data, null);
+    assert.equal(reopened.payload.components[0].received, null);
+    assert.equal(reopened.payload.components[0].review, "");
+    assert.deepEqual(reopened.payload.components[1], groupDraft.components[1]);
+    assert.ok(!JSON.stringify(x).includes(changed.id));
+    await api(
+      0,
+      "sync",
+      { ...parent, events: [{ ...reopened, id: uuid(), by: "Group" }] },
+      403,
+    );
+    const signed = { ...review(changed), eng: work };
+    await api(2, "sync", { ...pull, events: [signed] });
+    const next = { ...snap, revision: changed.id, review: signed.id };
+    const replacement = event(
+      group,
+      {
+        ...groupDraft,
+        components: [
+          {
+            ...row,
+            data: {
+              ...data,
+              source: returnLabel("NORTH", next),
+              snapshot: next,
+            },
+          },
+        ],
+      },
+      imported.target,
+      [reopened.id],
+      "Group",
+    );
+    const restored = await api(0, "sync", { ...parent, events: [replacement] });
+    assert.equal(restored.events.length, 3);
+    assert.equal(restored.grant.checkedGroup, replacement.id);
     const disputed = {
       ...balance,
       id: uuid(),
@@ -227,6 +334,41 @@ test("isolated component workspaces deny siblings and parent access and release 
       events: [{ ...review(disputed), eng: work }],
     });
     await api(0, "component", trial, 409);
+    // A component update between sync and report date must reach the
+    // parent even when the manager tries to file without another pull.
+    const opening = event(
+      group,
+      {
+        kind: "filing",
+        date: "2026-06-30",
+        previous: null,
+        digest: "a".repeat(64),
+        record: {
+          stage: "Report",
+          report: uuid(),
+          checkpoint: uuid(),
+          clearance: uuid(),
+          reference: "Synthetic",
+          corporations: false,
+          groupDate: null,
+          days: 60,
+          retainUntil: "2031-06-30",
+          policy: "Synthetic",
+        },
+      },
+      group,
+      [],
+      "Group",
+    );
+    opening.id = filingId(group);
+    assert.equal(
+      (await api(0, "sync", { ...parent, events: [opening] }, 409))
+        .componentChanged,
+      true,
+    );
+    const stale = await api(0, "sync", parent);
+    assert.equal(stale.events.length, 4);
+    assert.deepEqual(stale.events.at(-1).parents, [replacement.id]);
     if (!process.env.AUDIT_POSTGRES) {
       await stop();
       links[0].code = "WEST";

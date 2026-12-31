@@ -85,3 +85,7 @@ The exercise assumes full aggregation, no ownership changes or reserve recycling
 ## Component team exercise
 
 For the ASA 600 workflow, independently assess group scope, access to relevant personnel and records, component auditor competence, direction and supervision, and the sufficiency of evidence obtained. Inspect the actual assignment and period before relying on instructions. Reconcile returned figures to the reviewed component file and independently assess any work outstanding or changes since receipt. Software access and a reviewed reconciliation do not establish compliance or grant an audit conclusion.
+
+## ASA 600 component reassessment
+
+For synthetic group trials, the firm server compares the saved balance, review, source and rows to the linked component file. A reassessment draft makes the original approval historical and requires the auditor to revisit the group and dependent report. The Excel history identifies affected sources. Reperform the [reassessment exercise](WORKFLOWS.md#059--component-reassessment) after upgrades. This narrow consistency check cannot assess component auditor competence, sufficiency of direction and supervision, unrecorded changes or the appropriateness of audit evidence. Group auditors remain responsible for those judgements and subsequent information.

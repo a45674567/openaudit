@@ -1,3 +1,4 @@
+import { recheckActor } from "./src/group.ts";
 import { componentAssignments } from "./components.mjs";
 import { z } from "zod";
 import { identity } from "./src/quality.ts";
@@ -32,6 +33,7 @@ function validName(value) {
     !!value &&
     value.length <= 160 &&
     !/[\p{Cc}\p{Cf}]/u.test(value) &&
+    identity(value) !== identity(recheckActor) &&
     identity(value) !== identity("Automatic draft merge")
   );
 }

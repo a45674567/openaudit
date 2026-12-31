@@ -1,3 +1,4 @@
+import { recheckKey, verifyRecheck } from "./group.ts";
 import { groupKey, reviewGroup } from "./organisation.ts";
 import { returned, returnedKey, returnRecord, retest } from "./returned.ts";
 import {
@@ -43,6 +44,7 @@ export function hasWorkbenchLinks(e: Event) {
     disclosureKey,
     returnedKey,
     groupKey,
+    recheckKey,
     specialistKey,
   ].some((key) => e.extensions?.[key] !== undefined);
 }
@@ -61,6 +63,7 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
   for (const e of batch) {
     const { extensions: info, payload: p } = e;
     if (!info) continue;
+    if (info[recheckKey] !== undefined) verifyRecheck(e, byId);
     if (info[groupKey] !== undefined) {
       if (p.kind !== "paper")
         throw Error("Expected a group preparation workpaper.");

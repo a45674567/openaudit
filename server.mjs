@@ -58,7 +58,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.58.0");
+  console.log("OpenAudit 0.59.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./access.mjs";
@@ -139,6 +139,10 @@ const changes = db.prepare(
 );
 const components = componentService(settings.components, {
   firstChange,
+  checkpoint,
+  latestChange: db.prepare(
+    "SELECT seq,id FROM changes WHERE eng=? ORDER BY seq DESC LIMIT 1",
+  ),
   get,
   put,
   merge,
@@ -250,6 +254,7 @@ createServer(async (req, res) => {
               }),
             }
           : {}),
+        componentChecks: true,
         contracts: true,
         programmes: true,
         methodologies: true,
@@ -341,9 +346,15 @@ createServer(async (req, res) => {
       );
       return reply(result.status, result.data);
     }
-    const result = await db.transaction(body.eng, user, () =>
-      dispatch(req.url, user, body),
-    );
+    const result = await db
+      .transaction(body.eng, user, (inspect) =>
+        dispatch(req.url, user, body, inspect),
+      )
+      .catch((err) => {
+        // A projection made inside a rolled-back transaction is not reusable.
+        components.invalidate(body.eng);
+        throw err;
+      });
     reply(result.status, result.data);
   } catch {
     reply(400);
@@ -486,9 +497,8 @@ async function checkQualityAction(e, user) {
 
 // Filing commands run inside the engagement's serialised transaction. Never
 // trust the caller's snapshot or report date without replaying the stored work.
-async function historyFor(eng) {
+async function historyFor(eng, cursor = 0) {
   const history = [];
-  let cursor = 0;
   for (;;) {
     let count = 0;
     for await (const row of changes.iterate(eng, cursor)) {
@@ -598,7 +608,7 @@ async function validateFilingCommand(e) {
   )
     throw Error("Resolve outstanding documentation checks before filing.");
 }
-async function dispatch(url, user, body) {
+async function dispatch(url, user, body, inspect) {
   const reply = (status, data = {}) => ({ status, data });
   if (await devices.blocked(user))
     return reply(403, { denied: true, credential: true });
@@ -723,6 +733,11 @@ async function dispatch(url, user, body) {
       if (events.length !== 1) return reply(400);
       if (e.by !== user.name || !permitted(user.role, p.record.stage))
         return reply(403);
+      if (
+        p.record.stage === "Report" &&
+        (await components.recheck(eng, inspect))?.reopened
+      )
+        return reply(409, { stale: true, componentChanged: true });
       try {
         await validateFilingCommand(e);
       } catch {
@@ -882,6 +897,7 @@ async function dispatch(url, user, body) {
     for (const row of pending) await put.run(...row);
     if (drafts.length) await merge(eng, drafts);
   }
+  const checked = await components.recheck(eng, inspect);
   for (const bucket of buckets) await files.discard(bucket);
   const blobs = {},
     out = [],
@@ -916,6 +932,7 @@ async function dispatch(url, user, body) {
     blobs,
     grant: {
       ...(component ? { component: component.code } : {}),
+      ...(checked?.checkedGroup ? { checkedGroup: checked.checkedGroup } : {}),
       role: user.role,
       device: user.device,
       name: user.name,

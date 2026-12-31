@@ -18,7 +18,7 @@ import { claimFields, totalProvision, cents, limited } from "./claims";
 import { lawFields, matterFields, matterIssue } from "./laws";
 import { disclaimer, outstanding } from "./representations";
 import { procedures, listingEvents, exposure, testAmount } from "./related";
-import { consolidate } from "./group";
+import { consolidate, linkedReturn, recheckCodes } from "./group";
 import { filingState, verifyFiling } from "./filing";
 import {
   reportSections,
@@ -1176,6 +1176,44 @@ export async function workbook(events: Event[], exercise = false) {
     }
   }
   if (audit.groupAudit.versions.length) {
+    let returns: Excel.Worksheet | undefined;
+    const historyById = new Map(events.map((e) => [e.id, e]));
+    for (const e of events) {
+      if (e.payload.kind !== "group") continue;
+      const codes = recheckCodes(e);
+      const source = codes.length ? historyById.get(e.parents[0]) : e;
+      if (source?.payload.kind !== "group") continue;
+      for (const c of source.payload.components) {
+        const ref = linkedReturn(c);
+        if (codes.length ? !codes.includes(c.code) : !ref) continue;
+        returns ??= tab("Component returns", [
+          "Group revision",
+          "Recorded at",
+          "Action",
+          "Prior group revision",
+          "Component",
+          "Workspace",
+          "Period",
+          "Balance revision",
+          "Review revision",
+          "Trial SHA-256",
+        ]);
+        if (returns.rowCount >= 1048576)
+          throw Error("Component return history exceeds the Excel row limit.");
+        returns.addRow([
+          e.id,
+          e.at,
+          codes.length ? "Reassessment required" : "Snapshot recorded",
+          codes.length ? source.id : "",
+          c.code,
+          ref?.workspace,
+          ref?.period,
+          ref?.revision,
+          ref?.review,
+          c.data?.hash,
+        ]);
+      }
+    }
     const summary = tab("Group audit", [
       "Revision",
       "Status",

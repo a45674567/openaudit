@@ -1,4 +1,7 @@
 """Isolated manager and assigned auditor profiles, offline work and reviewed trial handoff."""
+from io import BytesIO
+from zipfile import ZipFile
+from openpyxl import load_workbook
 import json, os, secrets, shutil, subprocess, uuid
 from tempfile import TemporaryDirectory
 from pathlib import Path
@@ -110,6 +113,42 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         parent=send(manager,group,[])
         assert len(parent)==2 and parent[-1]["payload"]["components"][0]["data"]["trial"]==balance["payload"]["trial"]
         assert "Reperformed June sales tie-out" not in json.dumps(parent)
+        lead.get_by_text("Last matched on sync",exact=False).wait_for()
+        assert parent[-1]["payload"]["components"][0]["data"]["snapshot"]["revision"]==balance["id"]
+        lead.context.set_offline(True)
+        changed={**balance,"id":str(uuid.uuid4()),"parents":[balance["id"]]}
+        send(alex,north,[changed])
+        expect(lead.locator(".quality .riskStatus").first).to_have_text("Draft")
+        lead.context.set_offline(False)
+        notice=lead.get_by_text("Component returns need review · NORTH",exact=False)
+        notice.wait_for(timeout=24000)
+        expect(lead.locator(".quality .riskStatus").first).to_have_text("Reassess")
+        notice.evaluate("el=>el.scrollIntoView({block:'center'})")
+        if os.getenv("OA58_OUTPUT"): lead.screenshot(path=root/"recheck.png")
+        for label,name in [("Excel evidence pack","recheck.zip"),("Verified portable 2.0","recheck.audit")]:
+            click(lead,"Export")
+            with lead.expect_download() as dl:
+                click(lead,label)
+            dl.value.save_as(root/name)
+        with ZipFile(root/"recheck.zip") as z:
+            evidence=load_workbook(BytesIO(z.read("Working paper.xlsx")))
+            rows=list(evidence["Component returns"].values)
+            assert [r[2] for r in rows[1:]]==["Snapshot recorded","Reassessment required"],rows
+            assert rows[2][3]==rows[1][0] and rows[2][7:9]==(balance["id"],sign["id"])
+        for cmd in [["node","validate.mjs"],["python","specifications/portable.py"]]:
+            subprocess.run([*cmd,str(root/"recheck.audit")],check=True)
+        click(lead,"Group audit")
+        click(lead,"Revise group audit")
+        click(lead,"Import reviewed trial · NORTH")
+        lead.get_by_text("A single reconciled trial",exact=False).wait_for()
+        newSign={**sign,"id":str(uuid.uuid4()),"payload":{**sign["payload"],"revision":changed["id"]}}
+        send(reviewer,north,[newSign])
+        click(lead,"Import reviewed trial · NORTH")
+        expect(result).to_contain_text(changed["id"])
+        expect(result).to_contain_text(newSign["id"])
+        click(lead,"Save group draft")
+        lead.get_by_text("Last matched on sync",exact=False).wait_for(timeout=24000)
+        lead.get_by_text("Component reassessments · 1",exact=True).wait_for()
         assert not errors,errors
         browser.close()
         print("Component workspaces, isolated offline work and reviewed trial import passed.")

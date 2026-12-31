@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { api, identity } from "./requests";
 import { db, expired, type Connection } from "./store";
+import { returnLabel } from "./group";
 import { trial } from "./balance";
 import type { Component } from "./group";
 
@@ -236,15 +237,16 @@ export async function reviewedTrial(
       sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
     })
     .parse(await command(s, l, "trial"));
+  const snapshot = {
+    workspace: r.workspace,
+    period: l.period,
+    revision: r.revision,
+    review: r.review,
+  };
   return {
     trial: r.trial,
-    source: [
-      "Reviewed component · " + code,
-      l.period,
-      r.workspace,
-      "balance " + r.revision,
-      "review " + r.review,
-    ].join(" · "),
+    snapshot,
+    source: returnLabel(code, snapshot),
     hash: r.sourceHash,
   };
 }

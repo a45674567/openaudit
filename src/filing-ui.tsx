@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { CalendarDays, Archive, ShieldCheck, LockKeyhole } from "lucide-react";
 import { ZodError } from "zod";
 import type { Event } from "./core";
+import { linkedReturn } from "./group";
 import { readiness } from "./audit";
 import { identity } from "./quality";
 import {
@@ -602,6 +603,17 @@ export function FilingDesk({ events, actor, role, connection, open }: Args) {
       ) : !s.first ? (
         <div className="group">
           <h3>Prepare for assembly</h3>
+          {a.groupAudit.versions.some(
+            (e) =>
+              e.payload.kind === "group" &&
+              e.payload.components.some((c) => linkedReturn(c)),
+          ) && (
+            <p role="status">
+              {role
+                ? "Recording the report date will recheck linked component returns on the firm server."
+                : "Standalone copy · No firm server check of current component returns is available. Verify them independently."}
+            </p>
+          )}
           <p>
             Complete the work and record the reviewed report date before
             administrative assembly. No report is signed or issued here.

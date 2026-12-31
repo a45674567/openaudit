@@ -522,6 +522,10 @@ async function syncOne(
     if (r.status === 428) throw Error(vaultMessage);
     if (r.status === 409) {
       const problem = await r.json();
+      if (problem.componentChanged)
+        throw Error(
+          "A component return changed. Sync the reassessment draft and review the group again.",
+        );
       if (problem.occupied)
         throw Error(
           "Destination already in use. Reconnect to that period or choose another ID.",
@@ -600,6 +604,7 @@ async function syncOne(
       frozen?: boolean;
       grant: {
         component?: string;
+        checkedGroup?: string;
         name: string;
         seconds: number;
         role: string;
@@ -657,6 +662,16 @@ async function syncOne(
   if (c.hardened && queue.some((e) => e.by !== c.name))
     throw Error(
       "This server requires every pending record to match the connected account. Keep the original work and connect from its author’s workspace.",
+    );
+  if (
+    queue.some(
+      ({ payload: p }) =>
+        p.kind === "group" && p.components.some((c) => c.data?.snapshot),
+    ) &&
+    (await post("profile", {})).componentChecks !== true
+  )
+    throw Error(
+      "Update the firm server to verify component snapshots before sync.",
     );
   // Old servers strip unknown fields. Check before staging or acknowledging any contract.
   if (
@@ -801,6 +816,7 @@ async function syncOne(
           origin: url.origin,
           role: res.grant.role,
           component: res.grant.component,
+          checkedGroup: res.grant.checkedGroup,
           device: res.grant.device,
           name: res.grant.name,
           expires: Date.now() + 1000 * res.grant.seconds,

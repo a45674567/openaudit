@@ -11,6 +11,8 @@ import { download, sheet } from "./files";
 import { hash } from "./bytes";
 import {
   groupNotes,
+  linkedReturn,
+  recheckCodes,
   componentNotes,
   groupSchema,
   groupTarget,
@@ -24,6 +26,8 @@ import {
 
 type Desk = Props & {
   scope?: Scope;
+  checkedGroup?: string;
+  checkedAt?: number;
   canPrepare: boolean;
   canReview: boolean;
   open: (v: "Analytics" | "Planning" | "Workpapers") => void;
@@ -615,8 +619,8 @@ function Editor({
                 <div key={l.workspace}>
                   <p>
                     {l.name} · {l.period} · Import replaces the trial in this
-                    draft. This snapshot cannot refresh offline. Check for
-                    changes before signing.
+                    draft. Sync to check for a later revision. Import clears
+                    prior findings, receipt date, workpaper link and review.
                   </p>
                   <button
                     type="button"
@@ -627,6 +631,7 @@ function Editor({
                         const data = await reviewedTrial(desk.scope!, c.code);
                         update(i, {
                           data,
+                          findings: "",
                           review: "",
                           paper: null,
                           received: null,
@@ -751,6 +756,11 @@ export function GroupDesk(desk: Desk & { canImport: boolean }) {
     versions.length === 1 && versions[0]?.payload.kind === "group"
       ? versions[0].payload
       : undefined;
+  const linked = p?.components.filter((c) => linkedReturn(c));
+  const checkLog = events.filter(
+    (e) => e.payload.kind === "group" && recheckCodes(e).length,
+  );
+  const affected = versions.flatMap(recheckCodes);
   const history = events.filter(
     (e) => e.payload.kind === "group" && !versions.includes(e),
   );
@@ -797,6 +807,44 @@ export function GroupDesk(desk: Desk & { canImport: boolean }) {
         <h2>Group audit</h2>
         <b className="riskStatus">{draft ? "Editing" : status}</b>
       </div>
+      {affected.length > 0 && (
+        <section className="group" role="alert">
+          <h3>Component returns need review · {affected.join(", ")}</h3>
+          <p>
+            The firm server could not confirm these returns. The previous
+            balances and review remain in history. Ask the assigned manager to
+            import the current reviewed trials, repeat testing and obtain fresh
+            group and report reviews.
+          </p>
+        </section>
+      )}
+      {!draft && versions.length === 1 && !!linked?.length && (
+        <section className="group" aria-label="Linked component returns">
+          <h3>Linked returns · {linked.map((c) => c.code).join(", ")}</h3>
+          <p role="status">
+            {desk.checkedGroup === versions[0].id && desk.checkedAt
+              ? "Last matched on sync · " +
+                new Date(desk.checkedAt).toLocaleString()
+              : "No current server check on this device."}
+          </p>
+          <p>
+            Changes are detected when the group syncs. Reconnect before relying
+            on an offline or exported copy. The firm server checks again before
+            recording the report date.
+          </p>
+        </section>
+      )}
+      {!draft && checkLog.length > 0 && (
+        <details className="group">
+          <summary>Component reassessments · {checkLog.length}</summary>
+          {checkLog.map((e) => (
+            <p key={e.id}>
+              {new Date(e.at).toLocaleString()} · {recheckCodes(e).join(", ")} ·
+              Reopened {e.parents[0].slice(0, 8)} as {e.id.slice(0, 8)}
+            </p>
+          ))}
+        </details>
+      )}
       {draft?.preparation && <p role="status">{draft.preparation}</p>}
       {draft ? (
         <Editor

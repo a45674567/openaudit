@@ -1,3 +1,4 @@
+import { reopenGroup, returnLabel, recheckKey } from "../src/group.ts";
 import { readyPort } from "./server-start.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -261,3 +262,44 @@ test(
     }
   },
 );
+
+test("superseded returns reopen group and report review, preserving the earlier evidence and history", async () => {
+  const { work, group, eng, g, review } = await scenario();
+  const snapshot = {
+    workspace: uuid(),
+    period: "June 2026",
+    revision: uuid(),
+    review: uuid(),
+  };
+  const sub = g.components[1];
+  sub.data = { ...sub.data!, source: returnLabel("SUB", snapshot), snapshot };
+  group.payload = g;
+  assert.equal(readiness(work).groupAudit.status, "Reviewed");
+  const replacement = event(
+    eng,
+    reopenGroup(g, ["SUB"]),
+    group.target,
+    [group.id],
+    "Component return check",
+  );
+  replacement.extensions = { [recheckKey]: { version: 1, codes: ["SUB"] } };
+  const restored = await roundTrip([...work, replacement]);
+  const state = readiness(restored);
+  assert.equal(state.groupAudit.status, "Reassess");
+  assert.equal(state.reporting.status, "Reassess");
+  assert.ok(state.groupAudit.blocked);
+  assert.equal(g.components[1].data!.snapshot!.revision, snapshot.revision);
+  assert.equal(g.components[1].review, "Reviewed component file");
+  const next = event(eng, g, group.target, [replacement.id], "Alex");
+  assert.equal(
+    readiness([...restored, next]).groupAudit.status,
+    "Awaiting review",
+  );
+  assert.equal(
+    readiness([...restored, next, review(next)]).reporting.status,
+    "Reassess",
+  );
+  const altered = structuredClone(replacement);
+  altered.payload.scope = "Unrelated replacement";
+  await assert.rejects(roundTrip([...work, altered]), /recheck/i);
+});

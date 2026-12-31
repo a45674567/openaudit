@@ -15,7 +15,7 @@ function sqlite(path) {
       const next = tail.then(async () => {
         db.exec("BEGIN IMMEDIATE");
         try {
-          const result = await work();
+          const result = await work((_workspace, inspect) => inspect());
           db.exec("COMMIT");
           return result;
         } catch (err) {
@@ -79,7 +79,19 @@ export async function openDatabase() {
         // Serialize writers within one engagement. Allocating sequence numbers
         // out of commit order could otherwise skip an unseen event at a cursor.
         await tx`SELECT pg_advisory_xact_lock(hashtextextended(${eng},0))`;
-        return scope.run(tx, work);
+        // The parent is already locked. A component can never be a parent or
+        // rollover destination. Only the server's return comparison switches
+        // scope, one component at a time. Restore it before writing the result.
+        async function inspectComponent(workspace, inspect) {
+          await tx`SELECT pg_advisory_xact_lock(hashtextextended(${workspace},0))`;
+          await tx`SELECT set_config('audit.eng',${workspace},true),set_config('audit.role','reviewer',true)`;
+          try {
+            return await inspect();
+          } finally {
+            await tx`SELECT set_config('audit.eng',${eng},true),set_config('audit.role',${user.role},true)`;
+          }
+        }
+        return scope.run(tx, () => work(inspectComponent));
       });
     },
   };

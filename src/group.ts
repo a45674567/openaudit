@@ -20,6 +20,28 @@ const amount = z
   .string()
   .regex(/^(0|[1-9]\d{0,15})$/)
   .nullable();
+export const snapshotRef = z.strictObject({
+  workspace: z.uuid(),
+  period: name.min(1),
+  revision: z.uuid(),
+  review: z.uuid(),
+});
+type Snapshot = z.infer<typeof snapshotRef>;
+export const recheckKey = "org.openaudit.component-recheck";
+export const recheckActor = "Component return check";
+const recheck = z.strictObject({
+  version: z.literal(1),
+  codes: z.array(code).min(1).max(100),
+});
+export function returnLabel(code: string, s: Snapshot) {
+  return [
+    "Reviewed component · " + code,
+    s.period,
+    s.workspace,
+    "balance " + s.revision,
+    "review " + s.review,
+  ].join(" · ");
+}
 const component = z.object({
   code,
   name: name.min(1, "Name each component."),
@@ -36,7 +58,9 @@ const component = z.object({
   findings: note,
   review: note,
   paper: z.uuid().nullable(),
-  data: z.object({ ...source, trial }).nullable(),
+  data: z
+    .object({ ...source, trial, snapshot: snapshotRef.optional() })
+    .nullable(),
 });
 const line = z.object({
   journal: name.min(1),
@@ -65,6 +89,65 @@ const record = z.object({
 });
 export type Group = z.infer<typeof record>;
 export type Component = z.infer<typeof component>;
+// Version 0.58 encoded the same identifiers in the display label.
+// Parse from the right since a period label can itself contain a separator.
+export function linkedReturn(c: Component) {
+  const data = c.data;
+  if (!data) return;
+  if (data.snapshot) return data.snapshot;
+  if (!data.source.startsWith("Reviewed component · ")) return;
+  const fields = data.source.split(" · ");
+  const parsed = snapshotRef.safeParse({
+    period: fields.slice(2, -3).join(" · "),
+    workspace: fields.at(-3),
+    revision: fields.at(-2)?.slice(8),
+    review: fields.at(-1)?.slice(7),
+  });
+  if (parsed.success && returnLabel(c.code, parsed.data) === data.source)
+    return parsed.data;
+}
+export function reopenGroup(p: Group, codes: string[]): Group {
+  const affected = new Set(codes);
+  return {
+    ...p,
+    ready: false,
+    conclusion: "",
+    resolution: "",
+    components: p.components.map((c) =>
+      affected.has(c.code)
+        ? {
+            ...c,
+            data: null,
+            received: null,
+            paper: null,
+            review: "",
+            findings: "",
+          }
+        : c,
+    ),
+  };
+}
+export function recheckCodes(e: Event) {
+  const detail = e.extensions?.[recheckKey];
+  return detail === undefined ? [] : recheck.parse(detail).codes;
+}
+export function verifyRecheck(e: Event, byId: Map<string, Event>) {
+  const codes = recheckCodes(e);
+  if (!codes.length) return;
+  const parent = byId.get(e.parents[0]);
+  const p = parent?.payload;
+  if (
+    e.by !== recheckActor ||
+    e.parents.length !== 1 ||
+    parent?.eng !== e.eng ||
+    parent.target !== e.target ||
+    p?.kind !== "group" ||
+    new Set(codes).size !== codes.length ||
+    codes.some((code) => !p.components.find((c) => c.code === code)?.data) ||
+    JSON.stringify(e.payload) !== JSON.stringify(reopenGroup(p, codes))
+  )
+    throw Error("Invalid group recheck revision.");
+}
 type Lines = z.infer<typeof line>[];
 export const groupNotes = {
   scope: "Group structure, component selection, access and aggregation risk",
@@ -221,6 +304,12 @@ function problem(p: Group) {
     return "Component codes must be unique.";
   if (p.components.reduce((n, c) => n + (c.data?.trial.length ?? 0), 0) > 50000)
     return "Limit component imports to 50,000 accounts in total.";
+  for (const c of p.components)
+    if (
+      c.data?.snapshot &&
+      returnLabel(c.code, c.data.snapshot) !== c.data.source
+    )
+      return "Check the component snapshot and source label.";
   if (!p.ready) return "";
   if (p.components.length < 2) return "Include at least two components.";
   if (!p.threshold || !p.balance || p.trivial === null)
@@ -345,6 +434,7 @@ export function groupState(
   function statusOf() {
     if (!p) return "Not started";
     if (versions.length !== 1) return "Conflict";
+    if (recheckCodes(e).length) return "Reassess";
     if (!p.ready) return "Draft";
     if (groups.filter((g) => g[0].payload.kind === "threshold").length !== 1)
       return "Reassess";

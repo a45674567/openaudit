@@ -1,3 +1,11 @@
+import {
+  groupTarget,
+  linkedReturn,
+  recheckKey,
+  recheckActor,
+  reopenGroup,
+} from "./src/group.ts";
+import { filingId } from "./src/filing-schema.ts";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { event, current, uuid } from "./src/core.ts";
@@ -69,7 +77,16 @@ const binding = (link) =>
   createHash("sha256").update(JSON.stringify(link)).digest("hex");
 export function componentService(
   links,
-  { firstChange, get, put, merge, encrypt, historyFor },
+  {
+    firstChange,
+    get,
+    put,
+    merge,
+    encrypt,
+    historyFor,
+    latestChange,
+    checkpoint,
+  },
 ) {
   async function root(eng) {
     const row = await firstChange.get(eng);
@@ -121,13 +138,17 @@ export function componentService(
       return reply(201, { workspace: l.workspace, code: l.code });
     }
     if (!(await permitted(c.eng))) return reply(409, { unavailable: true });
-    const history = await historyFor(c.eng);
+    const result = await reviewed(l);
+    if (!result) return reply(409, { pending: true });
+    return reply(200, result);
+  }
+  async function reviewed(l) {
+    const history = await historyFor(l.workspace);
     const { heads } = current(history);
     const balances = [...heads.values()].filter((g) =>
       g.some((e) => e.payload.kind === "balance"),
     );
-    if (balances.length !== 1 || balances[0].length !== 1)
-      return reply(409, { pending: true });
+    if (balances.length !== 1 || balances[0].length !== 1) return;
     const balance = balances[0][0];
     const review = history.find(
       (e) =>
@@ -143,17 +164,126 @@ export function componentService(
       ledger.imbalances ||
       compare(balance.payload).exceptions
     )
-      return reply(409, { pending: true });
+      return;
     const { trial, sourceHash } = balance.payload;
-    return reply(200, {
+    return {
       code: l.code,
-      workspace: c.eng,
+      workspace: l.workspace,
       revision: balance.id,
       review: review.id,
       sourceHash,
       trial,
-    });
+    };
   }
-  return { permitted, act };
+
+  // Cache only identifiers and fingerprints. A new journal tip, including
+  // after a restore or rollback, forces a fresh projection.
+  const cache = new Map();
+  async function projection(eng, read) {
+    const tip = await latestChange.get(eng);
+    if (!tip) return;
+    const entry = cache.get(eng);
+    if (entry?.id === tip.id && entry.seq === tip.seq) return entry.value;
+    const value = await read(entry);
+    if (cache.size >= 256) cache.delete(cache.keys().next().value);
+    cache.set(eng, { id: tip.id, seq: tip.seq, value });
+    return value;
+  }
+  function fingerprint({ workspace, revision, review, sourceHash, trial }) {
+    return binding([
+      workspace,
+      revision,
+      review,
+      sourceHash,
+      trial.map((r) => [r.account, r.opening, r.closing]),
+    ]);
+  }
+  // Derive the workspace only from validated server configuration. Never
+  // open an arbitrary engagement supplied by a parent event.
+  const byCode = new Map(
+    [...links.values()].map((l) => [l.group + "/" + l.code, l]),
+  );
+  async function recheck(eng, inspect) {
+    if (links.has(eng) || (await get(filingId(eng), eng))) return;
+    const group = await projection(eng, async (entry) => {
+      // Avoid replaying the entire parent file for every unrelated edit.
+      // Only a write to the group target can change its current heads.
+      if (entry && (await checkpoint.get(eng, entry.seq))?.id === entry.id) {
+        const added = await historyFor(eng, entry.seq);
+        if (!added.some((e) => e.target === groupTarget(eng)))
+          return entry.value;
+      }
+      const history = await historyFor(eng);
+      const versions = current(history).heads.get(groupTarget(eng));
+      if (versions?.length !== 1 || versions[0].payload.kind !== "group")
+        return;
+      const e = versions[0];
+      const returns = [];
+      for (const c of e.payload.components) {
+        if (!c.data) continue;
+        const link = byCode.get(eng + "/" + c.code);
+        const pin = linkedReturn(c);
+        if (
+          !pin &&
+          !c.data.source.startsWith("Reviewed component · ") &&
+          !(link && e.payload.ready)
+        )
+          continue;
+        returns.push({
+          code: c.code,
+          expected:
+            pin &&
+            link &&
+            pin.workspace === link.workspace &&
+            pin.period === link.period
+              ? fingerprint({
+                  ...pin,
+                  trial: c.data.trial,
+                  sourceHash: c.data.hash,
+                })
+              : null,
+        });
+      }
+      if (returns.length) return { revision: e.id, returns };
+    });
+    if (!group) return;
+    const codes = [];
+    for (const r of group.returns) {
+      const link = byCode.get(eng + "/" + r.code);
+      if (!link || !r.expected) {
+        codes.push(r.code);
+        continue;
+      }
+      const actual = await inspect(link.workspace, async () =>
+        projection(link.workspace, async () => {
+          if (!(await permitted(link.workspace))) return;
+          const value = await reviewed(link);
+          return value && fingerprint(value);
+        }),
+      );
+      if (r.expected !== actual) codes.push(r.code);
+    }
+    if (!codes.length) return { checkedGroup: group.revision };
+    const previous = JSON.parse((await get(group.revision, eng)).event);
+    const draft = event(
+      eng,
+      reopenGroup(previous.payload, codes),
+      previous.target,
+      [previous.id],
+      recheckActor,
+    );
+    draft.extensions = { [recheckKey]: { version: 1, codes } };
+    await put.run(
+      eng,
+      draft.id,
+      draft.by,
+      encrypt(JSON.stringify(draft), eng + draft.id + draft.by),
+    );
+    return { reopened: true };
+  }
+  return { permitted, act, recheck, invalidate: (eng) => cache.delete(eng) };
 }
-export const reservedOrigin = (e) => e.extensions?.[workspaceKey] !== undefined;
+export const reservedOrigin = (e) =>
+  e.extensions?.[workspaceKey] !== undefined ||
+  e.extensions?.[recheckKey] !== undefined ||
+  e.by === recheckActor;

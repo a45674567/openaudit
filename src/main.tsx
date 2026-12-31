@@ -1137,6 +1137,8 @@ function App({ win }: { win?: WindowsUI }) {
                   <Currency key={"currency-" + eng} />
                   <GroupDesk
                     scope={scopeFor(eng, connect(eng))}
+                    checkedGroup={grant?.checkedGroup}
+                    checkedAt={grant?.renewed}
                     canImport={controls.state.canImport}
                     key={eng}
                     {...context}
@@ -1799,7 +1801,7 @@ function App({ win }: { win?: WindowsUI }) {
                   <input name="name" required defaultValue={profile()} />
                 </label>
                 <p>
-                  OpenAudit 0.58.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.59.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
