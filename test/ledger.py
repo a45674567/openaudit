@@ -19,7 +19,7 @@ with TemporaryDirectory() as folder,sync_playwright() as pw:
     go()
     f=Path(folder)/'source.csv'
     f.write_text('journal,account,posting_date,debit,credit,entered_by,entry_type\n1,101,2026-06-06,1000.13,0,Pat,manual\n1,201,2026-06-06,0,1000.13,Pat,manual\n2,301,2026-06-06,1.234,0,Pat,manual\n')
-    p.locator('input[accept=".csv"]').set_input_files(f)
+    p.get_by_label("Run full-population tests",exact=True).set_input_files(f)
     p.locator('.ledger,[role=alert]').first.wait_for()
     print(p.locator('.content').inner_text()[:900],flush=True)
     assert 'Debits 1000.13' in p.locator('.content').inner_text()

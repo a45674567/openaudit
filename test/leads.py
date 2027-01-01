@@ -52,7 +52,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     page = workspace()
     click("Lead schedules")
     click("Open Analytics")
-    page.locator('input[accept=".csv"]').set_input_files("examples/ledger.csv")
+    page.get_by_label("Run full-population tests",exact=True).set_input_files("examples/ledger.csv")
     page.locator('.balance input[type=file]').set_input_files("examples/trial-balance.csv")
     fill("conclusion", "Agreed")
     click("Submit reconciliation for review")

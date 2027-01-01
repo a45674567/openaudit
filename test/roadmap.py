@@ -26,7 +26,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         if os.environ.get("OA_NEXT_OUTPUT"):
             p.screenshot(path=root/(name+".png"),animations="disabled")
     click("Analytics")
-    p.locator('[accept=".csv"]').set_input_files("examples/ledger.csv")
+    p.get_by_label("Run full-population tests",exact=True).set_input_files("examples/ledger.csv")
     sample=root/"balances.csv"
     sample.write_text("Account Code,Opening Balance,Debit,Credit,Last Year\n1000,800,845.10,0,800\n3000,-800,0,800,-800\n4000,0,0,100,0\n6100,0,54.90,0,0\n6200,0,0.111,0,0\n")
     p.get_by_label("Balance export format").select_option("Xero")

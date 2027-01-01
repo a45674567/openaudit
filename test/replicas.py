@@ -11,7 +11,7 @@ with sync_playwright() as pw:
         page.wait_for_function("!!navigator.serviceWorker.controller", timeout=12000)
         if page is a:
             page.get_by_role('button', name="Analytics").click()
-            page.locator('input[accept=".csv"]').set_input_files("examples/ledger.csv")
+            page.get_by_label("Run full-population tests",exact=True).set_input_files("examples/ledger.csv")
             page.locator(".balance").wait_for()
             page.get_by_role('button', name="Sampling").click()
             page.locator('[name=size]').fill("1")

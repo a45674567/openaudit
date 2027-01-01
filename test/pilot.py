@@ -46,7 +46,7 @@ with sync_playwright() as pw, TemporaryDirectory() as d:
     assert any(g['reason']=='Opposite signs' and g['totalCents']=='0' for g in report['groups'])
     src=root/'review.csv'
     src.write_text('journal,account,posting_date,debit,credit,entered_by,entry_type,posting_time,privileged,bank_reference\nJ1,100,2026-06-01,5,0,A,system,21:40,yes,abc\nJ2,100,2026-06-02,0,5,B,system,12:00,no,abc\n')
-    p.locator('[accept=".csv"]').set_input_files(src)
+    p.get_by_label("Run full-population tests",exact=True).set_input_files(src)
     p.get_by_label('Preview up to 100 rows').select_option('journal_review')
     p.get_by_text('Outside hours',exact=True).wait_for()
     assert p.locator('.ledger tbody tr').count()==2

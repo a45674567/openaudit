@@ -35,7 +35,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         assert message in p.locator('.content').inner_text(),p.locator('.content').inner_text()[:2000]
 
     click("Analytics")
-    p.locator('[accept=".csv"]').set_input_files('examples/indicators.csv')
+    p.get_by_label("Run full-population tests",exact=True).set_input_files('examples/indicators.csv')
     p.get_by_label('At least (AUD)').fill('10000.01')
     p.get_by_label('Conditions required').select_option('3')
     click('Run journal rules')
@@ -110,7 +110,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         for j in range(506):
             for a in range(33 if j==505 else 32):
                 f.write(f"J{j},A{a},2028-02-29,{j+1},0,,manual\n")
-    p.locator('[accept=".csv"]').set_input_files(wide)
+    p.get_by_label("Run full-population tests",exact=True).set_input_files(wide)
     p.get_by_label('Benford population').select_option('both')
     click('Run journal rules')
     wait_for_count("Account relationships omitted")

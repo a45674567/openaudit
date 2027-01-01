@@ -44,7 +44,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
                       "".join(f"1,{i:04},2026-05-18,0.01,0,Pat,auto\n" for i in range(101)) +
                       "1,9999,2026-05-18,0,1.01,Pat,auto\n")
     click("Analytics")
-    page.locator('input[accept=".csv"]').set_input_files(ledger)
+    page.get_by_label("Run full-population tests",exact=True).set_input_files(ledger)
     field = page.locator('.balance input[type=file]')
     trial = directory/"bad.csv"
     trial.write_text("account,opening,closing\n0001,0,1\n0001,0,1\n")
