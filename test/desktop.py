@@ -15,8 +15,11 @@ with sync_playwright() as pw:
             page.add_init_script(bridge)
         page.goto("http://127.0.0.1:4173")
         page.locator("mark").wait_for()
-        if not bridge:
-            page.wait_for_function("!!navigator.serviceWorker.controller")
+        if bridge:
+            # Tauri serves bundled workflow chunks from disk. This simulated
+            # bridge runs over HTTP, so give it the same local files offline.
+            page.evaluate("navigator.serviceWorker.register('/sw.js')")
+        page.wait_for_function("!!navigator.serviceWorker.controller")
         page.context.set_offline(True)
         return page
 
@@ -155,6 +158,7 @@ with sync_playwright() as pw:
     mac.get_by_role("button",name="Close").click()
     mac.wait_for_function("!window.shell.blocked")
     send("Invalid command")
+    mac.locator(".estimates").wait_for()
     assert mac.locator(".estimates").count()==1
     mac.close()
     fallback = workspace("Macintosh; Intel Mac OS X 14_6",
