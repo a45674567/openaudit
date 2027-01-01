@@ -4,6 +4,7 @@ The standard library is sufficient for structural and integrity checks. Use the
 published JSON Schemas and Node validator for additional semantic validation.
 """
 import argparse
+from datetime import datetime
 from hashlib import sha256
 import json
 import re
@@ -309,6 +310,74 @@ def digital_cents(value):
     return (-1 if value.startswith("-") else 1) * int(whole + part.ljust(2, "0"))
 
 
+def check_disclosure_returns(e, lookup):
+    """Check historic references. Later retests only affect current readiness."""
+    key = 'org.openaudit.disclosure'
+    returned = 'org.openaudit.returned-accounts'
+
+    def assessed(event):
+        record = event.get('extensions', {}).get(key, {})
+        if 'evidence' in record.get('assessment', {}):
+            return record
+
+    def name(text):
+        return ' '.join(unicodedata.normalize('NFKC', text).split()).lower()
+
+    def valid_review(review, source, others):
+        r = review['payload']
+        return (r['kind'] == 'review' and r['revision'] == source['id']
+                and review['eng'] == source['eng'] and review['target'] == source['target']
+                and source['payload']['kind'] == 'paper' and source['payload']['ready']
+                and r['text'].strip() and name(review['by']) and name(source['by'])
+                and name(review['by']) not in {name(x) for x in [source['by'], *others]}
+                and datetime.fromisoformat(review['at'].replace('Z','+00:00')) >=
+                    datetime.fromisoformat(source['at'].replace('Z','+00:00')))
+
+    p = e['payload']
+    if p['kind'] == 'review':
+        source = lookup[p['revision']]
+        record = assessed(source)
+        if record and not valid_review(e, source, [
+                record['preparer'], record['assessment']['evidence']['accountsBy']]):
+            raise ValueError('Invalid disclosure reviewer')
+    parents = [assessed(lookup[i]) for i in e['parents']] if p['kind'] == 'paper' else []
+    d = assessed(e)
+    if d is None:
+        if any(parents):
+            raise ValueError('Detached disclosure record')
+        return
+    refs = d['assessment']['evidence']
+    if (p['kind'] != 'paper' or returned in e['extensions']
+            or d['assessment']['edition'] != 'AU-1' or len(d['items']) != 21
+            or set(refs) != {'accountsBy', 'returns'} or not name(refs['accountsBy'])
+            or not name(d['preparer']) or not isinstance(refs['returns'], list)
+            or len(refs['returns']) > 500
+            or any(parent and parent['template'] != d['template'] for parent in parents)
+            or (d not in parents and name(e['by']) != name(d['preparer']))):
+        raise ValueError('Invalid disclosure reassessment')
+    report = lookup[d['report']]['payload']
+    if report['kind'] != 'report' or not report['ready']:
+        raise ValueError('Invalid disclosure reporting revision')
+    ids = [report['balance'], report['lead']] + ([report['register']] if report.get('register') else [])
+    if e['extensions'].get('org.openaudit.financial-source') != ids:
+        raise ValueError('Invalid disclosure financial sources')
+    targets = {e['target']}
+    for ref in refs['returns']:
+        source = lookup.get(ref.get('revision'))
+        review = lookup.get(ref.get('review'))
+        record = source and source.get('extensions', {}).get(returned)
+        if (set(ref) != {'revision', 'review', 'topic', 'conclusion'}
+                or not record or not review or source['eng'] != e['eng'] or source['target'] in targets
+                or type(ref['topic']) != int or not 1 <= ref['topic'] <= 21
+                or not isinstance(ref['conclusion'], str) or not 1 <= len(ref['conclusion'].strip()) <= 1000
+                or record['report'] != d['report'] or record['template'] != d['template']
+                or any(not f['explanation'].strip() for f in record['findings'])
+                or source['extensions'].get('org.openaudit.financial-source') != ids
+                or not valid_review(review, source, [record['checkedBy']])):
+            raise ValueError('Invalid disclosure return reference')
+        targets.add(source['target'])
+
+
 def check_word_return(e, lookup, reviewed):
     key = 'org.openaudit.returned-accounts'
 
@@ -581,6 +650,7 @@ def check(engagement, events, blobs):
         check_digital(e, lookup, reviewed)
         check_comparatives(e, lookup, reviewed)
         check_word_return(e, lookup, reviewed)
+        check_disclosure_returns(e, lookup)
         if p['kind'] == 'eng':
             roots.append(e['target'])
         if p['kind']=='balance' and ledgers.get(e['target'])!=p['ledgerHash']:

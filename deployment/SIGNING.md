@@ -58,4 +58,4 @@ Before installation, stop edits, synchronise permitted changes, preserve each of
 
 ## 0.66 distribution
 
-The extra OpenAudit-0.66.0-Excel.zip contains an optional unsigned Excel add-in with its source, build script and instructions. The public release job covers this ZIP with a detached Sigstore bundle and checksum. This does not establish a trusted Office publisher or native installer identity.
+The extra OpenAudit-0.69.0-Excel.zip contains an optional unsigned Excel add-in with its source, build script and instructions. The public release job covers this ZIP with a detached Sigstore bundle and checksum. This does not establish a trusted Office publisher or native installer identity.

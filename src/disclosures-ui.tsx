@@ -1,3 +1,9 @@
+import {
+  currentReturns,
+  needsReassessment,
+  affectedNotes,
+  type Impact,
+} from "./disclosure-impact";
 import { useEffect, useState } from "react";
 import { current, type Event } from "./core";
 import {
@@ -46,6 +52,9 @@ export function DisclosureReview({
     );
   const prior = versions[0],
     data = disclosure.safeParse(prior?.extensions?.[disclosureKey]).data;
+  const byId = new Map(events.map((e) => [e.id, e]));
+  const impacts = currentReturns(heads, byId, report.id, template);
+  const stale = !!data && needsReassessment(data, impacts, byId);
   const conflict =
     versions.length > 1 || (prior && heads.get(prior.target)?.length !== 1);
   return (
@@ -56,7 +65,7 @@ export function DisclosureReview({
           ? "Conflict"
           : !data
             ? "Not started"
-            : data.report !== report.id || !data.assessment
+            : data.report !== report.id || !data.assessment || stale
               ? "Reassess"
               : approved.has(prior.id)
                 ? "Reviewed revision"
@@ -69,7 +78,7 @@ export function DisclosureReview({
       ) : (
         <Checklist
           key={prior?.id || template}
-          {...{ data, draft, disabled, actor }}
+          {...{ data, draft, disabled, actor, impacts, stale }}
           framework={report.payload.framework}
           save={async (record) => {
             const p = paper(
@@ -104,12 +113,118 @@ export function DisclosureReview({
   );
 }
 
+function ReturnImpact({
+  impact,
+  draft,
+  items,
+  previous,
+}: {
+  impact: Impact;
+  draft: Preparation;
+  items: Disclosure["items"];
+  previous?: NonNullable<
+    NonNullable<Disclosure["assessment"]>["evidence"]
+  >["returns"][number];
+}) {
+  const { entry, record: r, approval, blocked } = impact;
+  const changes = [...r.findings, ...r.cleared];
+  const notes = new Set(changes.flatMap((f) => affectedNotes(f, draft.notes)));
+  const linked = items.filter(
+    (item) => item.note && notes.has(item.note.number),
+  );
+  return (
+    <section
+      className="statementNote returnImpact"
+      aria-label={"Disclosure impact of " + r.file}
+    >
+      <h3>
+        {r.word ? "Word" : "Excel"} · {r.file}
+      </h3>
+      <p>
+        {r.findings.length} differences · {r.cleared.length} no longer seen ·
+        Checked by {r.checkedBy}
+      </p>
+      <small>Revision {entry.id}</small>
+      {r.restart && (
+        <p role="alert">
+          The comparison baseline changed. Check the earlier findings
+          separately.
+        </p>
+      )}
+      {changes.length > 0 && (
+        <details>
+          <summary>Inspect returned changes ({changes.length})</summary>
+          <ol>
+            {changes.map((f, i) => (
+              <li key={i}>
+                <strong>
+                  {i >= r.findings.length ? "No longer seen · " : ""}
+                  {f.cell} · {f.label}
+                </strong>
+                <p>Expected · {f.expected || "(blank)"}</p>
+                <p>Returned · {f.observed || "(blank)"}</p>
+                <p>{f.explanation || "Unresolved"}</p>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {linked.length > 0 && (
+        <p>
+          Check these links in the active draft ·{" "}
+          {linked
+            .map((v) => "Note " + v.note!.number + " · " + v.topic)
+            .join(", ")}
+        </p>
+      )}
+      {blocked || !approval ? (
+        <p role="alert">
+          {blocked} Save partial work now and return after review.
+        </p>
+      ) : (
+        <>
+          <p>
+            Reviewed by {approval.by}. Check the original files, any omitted
+            disclosures and the effect on other topics.
+          </p>
+          <label>
+            Primary topic for {r.file}
+            <select
+              name={"impact-" + entry.id}
+              defaultValue={previous?.topic ?? ""}
+            >
+              <option value="">Choose after inspection</option>
+              {items.map((item, i) => (
+                <option key={item.topic} value={i + 1}>
+                  {i + 1}. {item.topic}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Disclosure conclusion for {r.file}
+            <textarea
+              name={"effect-" + entry.id}
+              maxLength={1000}
+              rows={3}
+              defaultValue={previous?.conclusion}
+              placeholder="Explain the effect, any further work or why no change is needed."
+            />
+          </label>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Checklist({
   data,
   draft,
   disabled,
   actor,
   framework,
+  impacts,
+  stale,
   save,
 }: {
   data?: Disclosure;
@@ -117,6 +232,8 @@ function Checklist({
   disabled: boolean;
   actor: string;
   framework: string;
+  impacts: Impact[];
+  stale: boolean;
   save: (v: Disclosure) => Promise<void>;
 }) {
   const { template } = draft,
@@ -189,12 +306,28 @@ function Checklist({
             throw Error(
               "Choose a documented profile before marking the template applicable.",
             );
+          const responses = impacts.flatMap(({ entry, approval, blocked }) => {
+            if (blocked || !approval) return [];
+            const topic = Number(form.get("impact-" + entry.id));
+            const conclusion = String(
+              form.get("effect-" + entry.id) ?? "",
+            ).trim();
+            if (!topic && !conclusion) return [];
+            if (!topic || !conclusion)
+              throw Error(
+                "Choose a primary topic and record a conclusion for each response you start.",
+              );
+            return [
+              { revision: entry.id, review: approval.id, topic, conclusion },
+            ];
+          });
           const parsed = disclosure.safeParse({
             report: draft.report,
             template,
             preparer: actor,
             items,
             assessment: {
+              evidence: { accountsBy: draft.preparer, returns: responses },
               edition: "AU-1",
               start: form.get("start"),
               end: draft.period,
@@ -300,6 +433,37 @@ function Checklist({
           accompany a draft. Saving a revision requires fresh approval.
         </p>
       </section>
+      {impacts.length > 0 && (
+        <>
+          <h3>Returned draft reassessment</h3>
+          <p>
+            Account for every saved return for this template and reporting
+            revision before submission. A retest requires a fresh conclusion
+            even when no changes remain.
+          </p>
+          {stale && (
+            <p role="alert">
+              Reassess returned drafts before submitting the checklist or
+              exporting reviewed accounts.
+            </p>
+          )}
+          {impacts.map((impact) => (
+            <ReturnImpact
+              key={impact.entry.id + "-" + (changed ? "new" : "saved")}
+              impact={impact}
+              draft={draft}
+              items={items}
+              previous={
+                !changed
+                  ? a?.evidence?.returns.find(
+                      (x) => x.revision === impact.entry.id,
+                    )
+                  : undefined
+              }
+            />
+          ))}
+        </>
+      )}
       <div className="statementTitle">
         <strong aria-live="polite">
           {outstanding} of {items.length} outstanding

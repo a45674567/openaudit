@@ -1,3 +1,4 @@
+import { disclosureAuthor } from "./disclosure-impact";
 import { comparativeKey, comparativeRecord } from "./comparative-review";
 import { CheckDetails, ComparativeApproval } from "./comparative-review-ui";
 import { wordEvent, returnRecord } from "./returned";
@@ -176,6 +177,7 @@ export function Sign({
         ))
       ) : isFrozen(events) ? null : !identity(actor) ||
         identity(e.by) === identity(actor) ||
+        disclosureAuthor(e, actor) ||
         (comparative && identity(comparative.checkedBy) === identity(actor)) ||
         (wordEvent(e) &&
           identity(returnRecord(e)!.checkedBy) === identity(actor)) ||

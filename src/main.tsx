@@ -1908,7 +1908,7 @@ function App({ win }: { win?: WindowsUI }) {
                   </select>
                 </label>
                 <p>
-                  OpenAudit 0.66.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.69.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

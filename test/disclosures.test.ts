@@ -1,3 +1,13 @@
+import { spawn } from "node:child_process";
+import { readyPort } from "./server-start.ts";
+import type { Event } from "../src/core.ts";
+import { affectedNotes } from "../src/disclosure-impact.ts";
+import { returnedKey, returned, retest } from "../src/returned.ts";
+import { snapshot, restore } from "../src/archive.ts";
+import { accountsWord, accountsWorkbook } from "../src/accounts-export.ts";
+import { draftAccounts, savePreparation } from "../src/accounts-pack.ts";
+import { checkCopies, checkDraftFiles } from "../src/export-check.ts";
+
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixture } from "./quality-fixture.ts";
@@ -164,3 +174,319 @@ test("excluded templates allow a separate review of the exclusion but never qual
     /excluded/,
   );
 });
+
+async function impactFixture(word = true) {
+  const fx = await setup();
+  const { log, e, record, review } = fx;
+  const p = paper("Return", "Compare");
+  Object.assign(p, {
+    ready: true,
+    owner: "Pat",
+    result: "Change in Note 2",
+    risk: "Disclosure",
+    assertion: "Presentation",
+    conclusion: "Follow up.",
+  });
+  const source = event(e.eng, p, uuid(), [], "Pat");
+  const data = returned.parse({
+    template: record.template,
+    report: record.report,
+    checkedBy: "Pat",
+    file: word ? "copy.docx" : "copy.xlsx",
+    preparation: "2".repeat(64),
+    [word ? "word" : "workbook"]: "1".repeat(64),
+    checks: 40,
+    previous: null,
+    restart: false,
+    cleared: [],
+    findings: [
+      {
+        cell: word ? "Word!P12" : "Notes!I3",
+        check: word ? "Word comparison" : "Draft comparison",
+        label: "Note 2 · Cash",
+        expected: "Cash and deposits",
+        observed: "Cash",
+        explanation: "Changed after review.",
+      },
+    ],
+  });
+  source.extensions = {
+    [sourcesKey]: e.extensions![sourcesKey],
+    [returnedKey]: data,
+  };
+  const first = {
+    ...source,
+    id: uuid(),
+    payload: { ...source.payload, ready: false },
+  };
+  source.parents = [first.id];
+  const approval = review(source);
+  const response = {
+    revision: source.id,
+    review: approval.id,
+    topic: 16,
+    conclusion: "Confirmed note 2 includes deposits.",
+  };
+  const linked = structuredClone(e);
+  linked.extensions![disclosureKey] = disclosure.parse({
+    ...record,
+    assessment: {
+      ...record.assessment,
+      evidence: { accountsBy: "Alex", returns: [response] },
+    },
+  });
+  return {
+    ...fx,
+    linked,
+    source,
+    approval,
+    data,
+    response,
+    events: [...log, first, source, approval, linked, review(linked)],
+  };
+}
+
+test("new returns reopen an approved disclosure even before anyone starts a reassessment", async () => {
+  const { e, log, draft, review, record } = await setup();
+  const saved = event(e.eng, paper("Excel", "Compare"), uuid(), [], "Pat");
+  saved.extensions = {
+    [sourcesKey]: e.extensions![sourcesKey],
+    [returnedKey]: {
+      template: record.template,
+      report: record.report,
+      checkedBy: "Pat",
+      file: "copy.xlsx",
+      preparation: "1".repeat(64),
+      workbook: "2".repeat(64),
+      checks: 20,
+      previous: null,
+      restart: false,
+      cleared: [],
+      findings: [],
+    },
+  };
+  const history = [...log, e, review(e), saved];
+  assert.ok(readiness(history).invalid.has(e.target));
+  await assert.rejects(reviewedDisclosures(history, draft));
+  saved.extensions[returnedKey].template = "Charity";
+  assert.ok(!readiness(history).invalid.has(e.target));
+});
+
+test("both formats require the exact reviewed return, including clean retests, conflicts and archive replay", async () => {
+  for (const word of [true, false]) {
+    const { events, source, linked, draft, review, data } =
+      await impactFixture(word);
+    validateWorkbenchLinks(events);
+    assert.equal(
+      (await reviewedDisclosures(events, draft))?.revision,
+      linked.id,
+    );
+    const restored = await restore(
+      new File([await snapshot(events, true)], "Reassessed.audit"),
+    );
+    assert.equal(
+      (await reviewedDisclosures(restored, draft))?.revision,
+      linked.id,
+    );
+    const newer = event(
+      source.eng,
+      { ...source.payload, ready: false },
+      source.target,
+      [source.id],
+      "Pat",
+    );
+    newer.extensions = {
+      ...source.extensions,
+      [returnedKey]: retest({ ...data, findings: [] }, source),
+    };
+    const later = [...events, newer];
+    validateWorkbenchLinks(later);
+    assert.ok(readiness(later).invalid.has(linked.target));
+    await assert.rejects(reviewedDisclosures(later, draft));
+    const conflict = { ...source, id: uuid() };
+    assert.ok(readiness([...events, conflict]).invalid.has(linked.target));
+    const detached = {
+      ...linked,
+      id: uuid(),
+      parents: [linked.id],
+      extensions: undefined,
+    };
+    assert.throws(
+      () => validateWorkbenchLinks([...events, detached]),
+      /disclosure/i,
+    );
+    assert.throws(
+      () => validateWorkbenchLinks([...events, review(linked, "Ａlex ")]),
+      /disclosure/i,
+    );
+    const approvedByWriter = events.map((v) =>
+      v === linked ? { ...linked, by: "Jordan" } : v,
+    );
+    assert.throws(() => validateWorkbenchLinks(approvedByWriter), /author/i);
+  }
+});
+
+test("missing, duplicated, wrong or self-reviewed disclosure evidence is refused", async () => {
+  const { linked, events, approval, response, source } = await impactFixture();
+  for (const change of [
+    { review: uuid() },
+    { revision: linked.id },
+    { topic: 0 },
+    { topic: 22 },
+    { conclusion: "  " },
+    {},
+  ]) {
+    const copy = structuredClone(linked);
+    copy.extensions![disclosureKey].assessment.evidence.returns = [
+      { ...response, ...change },
+      ...(!Object.keys(change).length ? [response] : []),
+    ];
+    assert.throws(() =>
+      validateWorkbenchLinks(events.map((e) => (e === linked ? copy : e))),
+    );
+  }
+  assert.throws(() =>
+    validateWorkbenchLinks(
+      events.map((e) => (e === approval ? { ...e, by: source.by } : e)),
+    ),
+  );
+});
+
+test("an assessed receipt binds the reviewed disclosure file and detects stale handoffs", async () => {
+  const { events, linked, draft, source } = await impactFixture();
+  const basis = accountBasis(events);
+  const d = draftAccounts(events, draft);
+  const record = await reviewedDisclosures(events, draft);
+  const files = {
+    "Draft accounts.docx": await accountsWord(d),
+    "Draft accounts.xlsx": await accountsWorkbook(d),
+    "Preparation.json": savePreparation(basis, draft),
+    "facts.json": new TextEncoder().encode(JSON.stringify(d)),
+    "disclosures.json": new TextEncoder().encode(
+      JSON.stringify(record, null, 2),
+    ),
+  };
+  const receipt = await checkDraftFiles(events, d, files);
+  assert.equal(receipt.format, "OpenAudit draft checks 2");
+  const selection = [
+    new File([JSON.stringify(receipt)], "Draft checks.json"),
+    ...Object.entries(files).map(([name, b]) => new File([b], name)),
+  ];
+  assert.deepEqual(await checkCopies(d.report, selection, events), []);
+  await assert.rejects(
+    checkCopies(d.report, selection.slice(0, -1), events),
+    /exactly/,
+  );
+  const edited = new File(["{}"], "disclosures.json");
+  assert.deepEqual(
+    await checkCopies(d.report, [...selection.slice(0, -1), edited], events),
+    ["disclosures.json"],
+  );
+  await assert.rejects(
+    checkDraftFiles(events, d, {
+      ...files,
+      "disclosures.json": new TextEncoder().encode("{}"),
+    }),
+    /disclosure/i,
+  );
+  await assert.rejects(
+    checkCopies(d.report, selection, [
+      ...events,
+      { ...source, id: uuid(), parents: [source.id] },
+    ]),
+    /review|reassess/i,
+  );
+  await assert.rejects(
+    checkCopies(
+      d.report,
+      selection,
+      events.filter((e) => e.target !== linked.target),
+    ),
+    /disclosure/i,
+  );
+});
+
+test("affected note hints use the original note order and shared policy links", async () => {
+  const { data } = await impactFixture();
+  const hints = (cell: string, label = "") =>
+    affectedNotes({ ...data.findings[0], cell, label }, [
+      { policy: 2 },
+      { policy: null },
+      { policy: 2 },
+    ]);
+  assert.deepEqual(hints("Notes!I3"), [2]);
+  assert.deepEqual(hints("Policies!B3"), [1, 3]);
+  assert.deepEqual(hints("Word!P23", "Policy 2 · Cost"), [1, 3]);
+  assert.deepEqual(hints("Word!P24", "Note 2 · Inventory"), [2]);
+  assert.deepEqual(hints("Other!I3", "Note 2 · Inventory"), []);
+  assert.deepEqual(hints("Notes!A1"), []);
+});
+
+test(
+  "firm sync requires current disclosure clients, linked evidence and separate reviewers",
+  { timeout: 45000 },
+  async () => {
+    const { events, linked, review } = await impactFixture(false);
+    const eng = linked.eng;
+    const users = ["Alex", "Manager", "Pat"].map((name, i) => ({
+      name,
+      token: uuid(),
+      role: i === 1 ? "reviewer" : "manager",
+      engagements: [eng],
+    }));
+    const proc = spawn(process.execPath, ["server.mjs"], {
+      env: {
+        ...process.env,
+        HOST: "127.0.0.1",
+        PORT: "0",
+        AUDIT_DB: ":memory:",
+        AUDIT_USERS: JSON.stringify(users),
+      },
+    });
+    try {
+      const port = await readyPort(proc);
+      async function send(
+        e?: Event,
+        i = e?.payload.kind === "review" ? 1 : 0,
+        disclosureReturns = true,
+      ) {
+        const res = await fetch("http://127.0.0.1:" + port + "/api/sync", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + users[i].token },
+          body: JSON.stringify({
+            eng,
+            cursor: 0,
+            events: e ? [e] : [],
+            disclosureReturns,
+          }),
+        });
+        await res.text();
+        return res.status;
+      }
+
+      for (const e of events.slice(0, -2))
+        assert.equal(
+          await send(
+            e,
+            e.by === "Pat" ? 2 : e.payload.kind === "review" ? 1 : 0,
+          ),
+          200,
+        );
+      assert.equal(await send(linked, 0, false), 426);
+      assert.equal(await send(linked, 2), 403);
+      const broken = structuredClone(linked);
+      broken.extensions![disclosureKey].assessment.evidence.returns[0].review =
+        uuid();
+      assert.equal(await send(broken), 400);
+      assert.equal(await send(linked), 200);
+      assert.equal(await send(undefined, 0, false), 426);
+      const submit = { ...linked, id: uuid(), by: "Pat", parents: [linked.id] };
+      assert.equal(await send({ ...submit, extensions: undefined }, 2), 400);
+      assert.equal(await send(submit, 2), 200);
+      assert.equal(await send(review(submit, "Alex"), 0), 403);
+      assert.equal(await send(review(submit)), 200);
+    } finally {
+      proc.kill();
+    }
+  },
+);

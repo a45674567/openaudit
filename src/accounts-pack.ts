@@ -1,3 +1,6 @@
+import { reviewIssue } from "./standards.ts";
+import { identity } from "./quality.ts";
+import { disclosureAuthor } from "./disclosure-impact.ts";
 import { current } from "./core.ts";
 import {
   disclosure,
@@ -361,5 +364,36 @@ export async function reviewedDisclosures(events: Event[], input: Preparation) {
     throw Error(
       "Policy wording, explanations or note links changed. Reassess and review the disclosure draft before exporting.",
     );
-  return { ...record, revision: entry.id };
+  const approval = events
+    .filter(
+      (e) =>
+        e.payload.kind === "review" &&
+        e.payload.revision === entry.id &&
+        !reviewIssue(e, entry) &&
+        !disclosureAuthor(entry, e.by) &&
+        identity(e.by) !== identity(input.preparer) &&
+        identity(e.by) !== identity(record.preparer),
+    )
+    .sort((a, b) => a.id.localeCompare(b.id))[0];
+  if (!approval || approval.payload.kind !== "review")
+    throw Error(
+      "Obtain independent disclosure review from someone other than the accounts and disclosure preparers.",
+    );
+  if (
+    record.assessment.evidence &&
+    identity(record.assessment.evidence.accountsBy) !== identity(input.preparer)
+  )
+    throw Error(
+      "Accounts preparer changed. Reassess and review the disclosure draft before export.",
+    );
+  return {
+    ...record,
+    revision: entry.id,
+    approval: {
+      id: approval.id,
+      by: approval.by,
+      at: approval.at,
+      scope: approval.payload.text,
+    },
+  };
 }

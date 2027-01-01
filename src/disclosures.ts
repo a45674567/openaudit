@@ -155,6 +155,22 @@ export const decisions = z.enum([
   "Outside template",
 ]);
 const assessment = z.strictObject({
+  evidence: z
+    .strictObject({
+      accountsBy: z.string().trim().min(1).max(160),
+      returns: z
+        .array(
+          z.strictObject({
+            revision: z.uuid(),
+            review: z.uuid(),
+            topic: z.int().min(1).max(21),
+            conclusion: z.string().trim().min(1).max(1000),
+          }),
+        )
+        .max(500)
+        .refine((v) => new Set(v.map((r) => r.revision)).size === v.length),
+    })
+    .optional(),
   edition: z.literal("AU-1"),
   start: z.iso.date(),
   end: z.iso.date(),
@@ -271,6 +287,20 @@ export function disclosureText(d: Disclosure) {
       a.rationale,
       "Wording SHA-256 " + a.wording,
     );
+  if (a?.evidence) {
+    lines.push("Accounts prepared by " + a.evidence.accountsBy);
+    for (const r of a.evidence.returns)
+      lines.push(
+        "Return " +
+          r.revision +
+          " · Review " +
+          r.review +
+          " · " +
+          d.items[r.topic - 1].topic +
+          " · " +
+          r.conclusion,
+      );
+  }
   const full = lines.join("\n");
   return full.length <= 10000
     ? full

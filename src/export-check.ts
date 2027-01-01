@@ -7,6 +7,7 @@ import {
   accountBasis,
   draftAccounts,
   readPreparation,
+  reviewedDisclosures,
   type AccountsDraft,
 } from "./accounts-pack.ts";
 import { compareAccounts } from "./accounts-check.ts";
@@ -20,7 +21,11 @@ const names = [
   "Draft accounts.docx",
   "Draft accounts.xlsx",
 ] as const;
-type DraftFiles = Record<(typeof names)[number], Uint8Array<ArrayBufferLike>>;
+const assessedNames = [...names, "disclosures.json"] as const;
+type DraftFiles = Record<
+  (typeof names)[number],
+  Uint8Array<ArrayBufferLike>
+> & { "disclosures.json"?: Uint8Array };
 async function checkWord(d: AccountsDraft, bytes: Uint8Array) {
   const zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
   const part = zip.file("word/document.xml");
@@ -86,11 +91,29 @@ export async function checkDraftFiles(
     cell("Policies", "B" + (i + 2), p.title);
     cell("Policies", "C" + (i + 2), p.text);
   });
+  const record = await reviewedDisclosures(events, preparation);
+  const checklist = files["disclosures.json"];
+  if (
+    record
+      ? !checklist ||
+        new TextDecoder("utf-8", { fatal: true }).decode(checklist) !==
+          JSON.stringify(record, null, 2)
+      : checklist !== undefined
+  )
+    throw Error(
+      "Draft disclosure file does not match the current independent review.",
+    );
   const digests: Record<string, string> = {};
   for (const [name, bytes] of Object.entries(files))
     digests[name] = await hash(Uint8Array.from(bytes));
   return receiptSchema.parse({
-    format: "OpenAudit draft checks 1",
+    ...(record
+      ? {
+          format: "OpenAudit draft checks 2",
+          disclosure: record.revision,
+          approval: record.approval.id,
+        }
+      : { format: "OpenAudit draft checks 1" }),
     report: draft.report,
     lines: draft.facts.length,
     notes: draft.notes.length,
@@ -102,7 +125,7 @@ export async function checkDraftFiles(
   });
 }
 
-const receiptSchema = z.strictObject({
+const preliminary = z.strictObject({
   format: z.literal("OpenAudit draft checks 1"),
   report: z.uuid(),
   lines: z.int().positive(),
@@ -113,17 +136,31 @@ const receiptSchema = z.strictObject({
   scope: z.string().max(500),
 });
 
-// Only inspect the receipt and opaque bytes on return. A digest match is
-// meaningful only if the original receipt has been retained independently.
-export async function checkCopies(report: string, selection: File[]) {
+const receiptSchema = z.discriminatedUnion("format", [
+  preliminary,
+  preliminary.extend({
+    format: z.literal("OpenAudit draft checks 2"),
+    disclosure: z.uuid(),
+    approval: z.uuid(),
+    files: z.record(z.enum(assessedNames), z.string().regex(/^[0-9a-f]{64}$/)),
+  }),
+]);
+
+// Hash opaque files first. For reviewed packs, bind the checklist to the
+// current local approval and preparation without opening either Office copy.
+export async function checkCopies(
+  report: string,
+  selection: File[],
+  events?: Event[],
+) {
   const receipt = "Draft checks.json";
   const files = new Map(selection.map((f) => [f.name, f]));
   if (
-    selection.length !== names.length + 1 ||
+    selection.length !== files.size ||
     ![receipt, ...names].every((n) => files.has(n))
   )
     throw Error(
-      "Select exactly Draft checks.json, Preparation.json, facts.json, Draft accounts.docx and Draft accounts.xlsx.",
+      "Select Draft checks.json and each listed file exactly once. Include disclosures.json for a version 2 receipt.",
     );
   const file = files.get(receipt)!;
   if (file.size > 8192)
@@ -143,16 +180,47 @@ export async function checkCopies(report: string, selection: File[]) {
     throw Error("Choose a complete OpenAudit draft receipt.");
   if (parsed.data.report !== report)
     throw Error("This receipt belongs to a different reporting revision.");
+  const data = parsed.data;
+  const required = Object.keys(data.files);
+  if (
+    files.size !== required.length + 1 ||
+    !required.every((name) => files.has(name))
+  )
+    throw Error(
+      "Select exactly the receipt and every listed copy, including disclosures.json for assessed packs.",
+    );
   const changed: string[] = [];
-  for (const name of names) {
+  for (const name of required) {
     const selected = files.get(name)!;
     if (selected.size > 64000000)
       throw Error(name + " exceeds the 64 MB copy check limit.");
     if (
       (await hash(new Uint8Array(await selected.arrayBuffer()))) !==
-      parsed.data.files[name]
+      (data.files as Record<string, string>)[name]
     )
       changed.push(name);
+  }
+  if (!changed.length && data.format === "OpenAudit draft checks 2") {
+    if (!events)
+      throw Error(
+        "Recheck the disclosure approval in the original engagement.",
+      );
+    const input = await readPreparation(
+      accountBasis(events),
+      files.get("Preparation.json")!,
+    );
+    const record = await reviewedDisclosures(events, input);
+    if (
+      !record ||
+      record.revision !== data.disclosure ||
+      record.approval.id !== data.approval ||
+      (await hash(
+        new TextEncoder().encode(JSON.stringify(record, null, 2)),
+      )) !== data.files["disclosures.json"]
+    )
+      throw Error(
+        "The disclosure revision or approval differs from the current engagement.",
+      );
   }
   return changed;
 }

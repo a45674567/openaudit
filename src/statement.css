@@ -22,6 +22,10 @@
   padding: 16px;
   border-radius: 12px;
 }
+.returnImpact :is(h3,p,ol){margin:0}
+.returnImpact ol{padding-inline-start:1.5em;max-height:17rem;overflow:auto}
+.returnImpact li{padding-block:10px;border-bottom:1px solid var(--line);white-space:pre-wrap}
+.returnImpact li p{margin-block-start:4px}
 .statementTitle {
   display: flex;
   flex-wrap: wrap;

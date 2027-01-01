@@ -401,7 +401,7 @@ The workpaper includes an ASA 710 reference as a prompt. Confirm the applicable 
 3. In **Check draft copies**, select your retained receipt together with **Draft accounts.docx**, **Draft accounts.xlsx**, **Preparation.json** and **facts.json**. Keep all names unchanged. A complete set on the same reporting revision should match. The copy check works offline and accepts files up to 64 MB each.
 4. In a separate directory, edit the explanation in a copy of the Word document and save it with the original name. Repeat the comparison with this document. The result should name **Draft accounts.docx**. Any byte change can cause this result, including metadata from saving or converting a file. Keep the original and investigate separately.
 
-The receipt excludes training XBRL, disclosure records and any preliminary notice. Use the [returned Excel exercise](#054--returned-statement-checks) to examine individual workbook differences. Use the [returned Word exercise](#066--returned-word-drafts) to locate changed text and table values. Assess omissions, rendering, disclosure requirements and any signed version independently. See [receipt handling](../deployment/HARDENING.md#draft-export-receipts).
+The four-file receipt covers preliminary exports and earlier packs. It excludes training XBRL, disclosure records and any preliminary notice. For reviewed checklists use the [five-file exercise](#067069--disclosure-reassessment). Use the [returned Excel exercise](#054--returned-statement-checks) to examine individual workbook differences. Use the [returned Word exercise](#066--returned-word-drafts) to locate changed text and table values. Assess omissions, rendering, disclosure requirements and any signed version independently. See [receipt handling](../deployment/HARDENING.md#draft-export-receipts).
 
 ## 0.66 · Returned Word drafts
 
@@ -412,3 +412,14 @@ The receipt excludes training XBRL, disclosure records and any preliminary notic
 5. In **Workpapers**, open the returned Word check, conclude and submit for independent review. Have a second auditor recheck both copies before approving the submitted revision. Inspect **Returned accounts** in the Excel evidence pack.
 
 The [workpaper](../specifications/README.md#returned-accounts-checks) keeps the comparison separate from Excel returns. Retain the originals independently. A different baseline starts a new comparison. Review rendering, missing disclosures, signed reports and the [input limits](../deployment/HARDENING.md#returned-word-drafts) separately.
+
+## 0.67–0.69 · Disclosure reassessment
+
+1. Complete the [Word retest](#066--returned-word-drafts). In **Report → Reporting → Financial statement preparation**, resume the original **Preparation.json** as the accounts preparer. Expand **Disclosure review** and complete the [AU-1 assessment](#055--australian-disclosure-assessment).
+2. Link **Inventory and impairment** to Note 3. Under **Returned draft reassessment**, expand **Inspect returned changes**. Read the earlier July sale wording, its explanation and the correction in the original documents. A clean retest can still affect a disclosure. [View the example](images/reassessment.png).
+3. Check each Word and Excel return for this template and report revision. Resolve conflicts, explain open differences and obtain independent review of each check. The note links are suggestions. Choose a **Primary topic**, explain the disclosure effect and consider any other affected topics. Save the disclosure draft.
+4. In **Workpapers**, conclude and submit the disclosure review. A reviewer separate from the accounts preparer, disclosure author and submitter should check the evidence and approve the exact revision. Inspect **Disclosure returns** in the Excel evidence pack for the references and conclusions.
+5. As the original accounts preparer resume the same preparation file and **Download draft accounts**. Keep **Draft checks.json** separately. Under **Check draft copies** select it and all five listed files together, including **disclosures.json**. This compares the files with the receipt and checks the approval against the open engagement.
+6. Save a new Word or Excel comparison. Expect **Reassess** and try the old receipt again. The previous assessment remains in history. Review the return and reassess the checklist before exporting another reviewed pack.
+
+Before a checklist exists, a preliminary draft uses the [four-file check](#065--draft-export-checks). A match cannot establish authorship or completeness. Check the applicable framework, omissions, rendering and [handling requirements](../deployment/HARDENING.md#disclosure-reassessment) independently.

@@ -296,7 +296,7 @@ The reviewer needs authorised access to both separate files. The application rep
 
 Drafts and receipts are unencrypted. Protect all copies. OpenAudit reads the Office documents it creates in memory before download. This check uses only the built-in draft layout. It cannot validate arbitrary Office files or the appearance of rendered documents.
 
-Keep the original Draft checks.json independently of any returned documents. **Check draft copies** reads only the bounded receipt as JSON and hashes the four other files locally, without parsing their contents. The receipt is unsigned. Substituting a receipt together with its files can produce a match. Verify the receipt's origin and the intended edition separately. Two drafts can share one reporting revision and use different wording. File equality does not establish authorship, approval, safety to open, or compliance.
+Keep the original Draft checks.json independently of any returned documents. For version 1, **Check draft copies** reads the bounded receipt as JSON and hashes the four other files locally. Version 2 adds disclosures.json. After all five digests match, the app also parses Preparation.json and reconstructs the reviewed record from the current engagement. Neither check opens the Office files. The receipt is unsigned. Substituting a receipt together with its files can produce a match. Verify the receipt's origin and the intended edition separately. Two drafts can share one reporting revision and use different wording. File equality does not establish authorship, approval, safety to open, or compliance.
 
 ## Returned Word drafts
 
@@ -305,3 +305,9 @@ Use **Check returned accounts** only with synthetic OpenAudit DOCX copies from k
 The Word reader limits input to 12 MB, 64 archive entries, 24 MB total declared expansion and 2 MB per ancillary part. It bounds decompression of inspected parts and checks their CRC. It accepts a limited set of package paths, internal relationships and a fixed document layout. External relationships, embedded files, tracked changes, field codes, structural changes and more than 500 differences stop the check. Compressed files require a WebView supporting raw DEFLATE. Never bypass a rejection by discarding content. Escalate to manual review.
 
 Neither input is attached automatically. Saved workpapers include the filename, hashes, expected and observed text and explanations. Protect these records on authorised replicas, in backups and in unencrypted exports. Verify both inputs separately before review. Back up and upgrade all replicas and the server together. Word history requires the wordReturns sync capability.
+
+## Disclosure reassessment
+
+Use synthetic data only. Before rollout, back up and upgrade the server and every replica together. The server requires the disclosureReturns capability to exchange reassessments. Sync authenticates the author and rejects an approval from a named preparer or submitter. Local display names are self-declared. Check real responsibilities and independence separately in any evaluation.
+
+Protect the preparation file, approvals, comments and return references on each device, in backups and in unencrypted exports. Keep the original documents and receipts separately. The check covers saved returns for the selected reporting revision and template on this replica. Synchronise and resolve competing edits before relying on the displayed status. A new comparison can require fresh assessment even if the document bytes match an earlier draft.

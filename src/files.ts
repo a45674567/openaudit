@@ -3135,6 +3135,50 @@ export async function workbook(events: Event[], exercise = false) {
       );
     }
   }
+  const responses = disclosures.flatMap((e) => {
+    const d = disclosure.parse(e.extensions![disclosureKey]);
+    return (d.assessment?.evidence?.returns ?? []).map((link) => ({
+      e,
+      d,
+      link,
+    }));
+  });
+  if (responses.length) {
+    const byId = new Map(events.map((e) => [e.id, e]));
+    const sheet = tab("Disclosure returns", [
+      "Disclosure revision",
+      "Reporting revision",
+      "Template",
+      "Accounts preparer",
+      "Assessor",
+      "Return revision",
+      "Returned file",
+      "SHA-256",
+      "Compared by",
+      "Return review",
+      "Reviewed by",
+      "Primary topic",
+      "Conclusion",
+    ]);
+    for (const { e, d, link } of responses) {
+      const r = returnRecord(byId.get(link.revision))!;
+      sheet.addRow([
+        e.id,
+        d.report,
+        d.template,
+        d.assessment!.evidence!.accountsBy,
+        d.preparer,
+        link.revision,
+        r.file,
+        r.word ?? r.workbook,
+        r.checkedBy,
+        link.review,
+        byId.get(link.review)?.by,
+        d.items[link.topic - 1].topic,
+        link.conclusion,
+      ]);
+    }
+  }
   const comparativePapers = events.filter(
     (e) => e.extensions?.[comparativeKey] !== undefined,
   );

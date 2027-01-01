@@ -1,3 +1,4 @@
+import { assessed, disclosureAuthor } from "./src/disclosure-impact.ts";
 import {
   comparativeKey,
   comparativeEvent,
@@ -69,7 +70,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.66.0");
+  console.log("OpenAudit 0.69.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./server/access.mjs";
@@ -269,6 +270,7 @@ createServer(async (req, res) => {
         componentChecks: true,
         digitalReviews: true,
         comparativeReviews: true,
+        disclosureReturns: true,
         wordReturns: true,
         contracts: true,
         programmes: true,
@@ -683,6 +685,10 @@ async function dispatch(url, user, body, inspect) {
     const e = eventSchema.parse(raw),
       p = e.payload;
     if (e.eng !== eng) return reply(400);
+    if (assessed(e)) {
+      if (body.disclosureReturns !== true) return reply(426, { upgrade: true });
+      if (e.by !== user.name) return reply(403, { authorMismatch: true });
+    }
     if (wordEvent(e)) {
       if (body.wordReturns !== true) return reply(426, { upgrade: true });
       if (e.by !== user.name) return reply(403, { authorMismatch: true });
@@ -741,6 +747,8 @@ async function dispatch(url, user, body, inspect) {
         const prior = await get(parent, eng);
         if (prior) {
           const previous = JSON.parse(prior.event);
+          if (assessed(previous) && !assessed(e))
+            return reply(400, { disclosureRequired: true });
           if (wordEvent(previous) && !wordEvent(e))
             return reply(400, { wordRequired: true });
           const links = previous.extensions;
@@ -845,6 +853,13 @@ async function dispatch(url, user, body, inspect) {
       const record = await get(p.revision, eng);
       if (!record || record.actor === user.name) return reply(403);
       const decision = JSON.parse(record.event);
+      if (
+        assessed(decision) &&
+        (e.by !== user.name ||
+          reviewIssue(e, decision) ||
+          disclosureAuthor(decision, e.by))
+      )
+        return reply(403, { invalidReview: true });
       if (
         wordEvent(decision) &&
         (e.by !== user.name ||
@@ -983,6 +998,7 @@ async function dispatch(url, user, body, inspect) {
     const change = JSON.parse(decrypt(row.event, eng + row.id + row.actor));
     const p = change.payload;
     if (
+      (body.disclosureReturns !== true && assessed(change)) ||
       (body.wordReturns !== true && wordEvent(change)) ||
       (body.comparativeReviews !== true && comparativeEvent(change)) ||
       (body.digitalReviews !== true &&

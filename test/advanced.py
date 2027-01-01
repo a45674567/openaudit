@@ -9,6 +9,7 @@ from io import BytesIO
 from openpyxl import load_workbook
 from playwright.sync_api import sync_playwright, expect
 from word_return import exercise_word
+from disclosure_return import exercise_disclosure
 
 with TemporaryDirectory() as tmp, sync_playwright() as pw:
     root = Path(os.getenv("OA42_OUTPUT", tmp))
@@ -131,7 +132,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         (root/"Draft accounts.xlsx").write_bytes(z.read("Draft accounts.xlsx"))
         returned=[{"name":name,"mimeType":"application/octet-stream","buffer":z.read(name)} for name in ["Draft checks.json",*receipt["files"]]]
     expand("Check draft copies")
-    copies=p.get_by_label("Draft receipt and four copies")
+    copies=p.get_by_label("Draft receipt and listed copies")
     copies.set_input_files(returned)
     wait("All four copies match")
     copies.set_input_files([dict(item,buffer=b"edited") if item["name"]=="Draft accounts.docx" else item for item in returned])
@@ -523,5 +524,6 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     wait("Saved XBRL · Reassess")
     assert not errors,errors
     exercise_word(browser, root)
+    exercise_disclosure(browser, root)
     browser.close()
     print("Office checks, digital facts, disclosure gates, cycle replay, translation and specialist schedules passed")

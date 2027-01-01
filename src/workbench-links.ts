@@ -1,4 +1,9 @@
 import {
+  assessed,
+  disclosureAuthor,
+  validateAssessment,
+} from "./disclosure-impact.ts";
+import {
   comparativeKey,
   replayKey,
   comparativeRecord,
@@ -88,6 +93,12 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
     if (v.payload.kind === "review") {
       const original = byId.get(v.payload.revision);
       if (
+        original &&
+        assessed(original) &&
+        (reviewIssue(v, original) || disclosureAuthor(original, v.by))
+      )
+        throw Error("Obtain independent disclosure review.");
+      if (
         original?.extensions?.[comparativeKey] !== undefined &&
         (reviewIssue(v, original) || !replayMatches(v, original))
       )
@@ -112,6 +123,7 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
     }
   for (const e of batch) {
     const { extensions: info, payload: p } = e;
+    if (p.kind === "paper" || assessed(e)) validateAssessment(e, byId);
     if (
       p.kind === "paper" &&
       info?.[digitalKey] === undefined &&

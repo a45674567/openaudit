@@ -1,6 +1,8 @@
 import { comparativeKey } from "./comparative-review.ts";
 import { programmeKey } from "./programme.ts";
 import { digitalKey } from "./digital-review.ts";
+import { returnedKey } from "./returned.ts";
+import { disclosureKey, disclosure } from "./disclosures.ts";
 import { changedBasis } from "./verification.ts";
 import { usage } from "./settlement.ts";
 import { assessmentState } from "./assessment.ts";
@@ -329,6 +331,23 @@ export function readiness(events: Event[]) {
         e.extensions?.[comparativeKey] !== undefined)
     )
       invalid.add(e.target);
+    const checklist = e.extensions?.[disclosureKey];
+    if (
+      reporting.status !== "Reviewed" &&
+      (checklist !== undefined || e.extensions?.[returnedKey] !== undefined)
+    )
+      invalid.add(e.target);
+    if (checklist !== undefined) {
+      const links =
+        disclosure.safeParse(checklist).data?.assessment?.evidence?.returns;
+      if (
+        links?.some((link) => {
+          const source = byId.get(link.revision);
+          return !source || invalid.has(source.target);
+        })
+      )
+        invalid.add(e.target);
+    }
     if (p.ready && !invalid.has(e.target) && approved.has(e.id)) {
       reviewed++;
       for (const l of p.evidence) addressed.add(l.row);

@@ -109,23 +109,32 @@ type Props = {
   actor: string;
   disabled: boolean;
 };
-function DraftCopies({ report }: { report: string }) {
-  const [message, say] = useState("");
+function DraftCopies({ report, events }: { report: string; events: Event[] }) {
+  // A comparison describes only the event history that was present when it
+  // began. A retest or sync can arrive while the files are being hashed.
+  const history = events.map((e) => e.id).join(",");
+  const [result, setResult] = useState({ history, message: "" });
+  const say = (message: string) => setResult({ history, message });
+  const message =
+    result.history === history || !result.message
+      ? result.message
+      : "Engagement changed. Check the copies again.";
   const [busy, wait] = useState(false);
   return (
     <details className="group">
       <summary>Check draft copies</summary>
       <p>
         Extract the draft ZIP. Select the original Draft checks.json you kept
-        separately, both Office files, Preparation.json and facts.json. Keep the
-        five original names. Each copy must be 64 MB or smaller.
+        separately, both Office files, Preparation.json and facts.json. For a
+        version 2 receipt include disclosures.json. Keep the original names.
+        Each copy must be 64 MB or smaller.
       </p>
       <p>
         This compares file contents locally. A match cannot authenticate the
         receipt or establish who reviewed the draft.
       </p>
       <label>
-        Draft receipt and four copies
+        Draft receipt and listed copies
         <input
           type="file"
           multiple
@@ -138,11 +147,13 @@ function DraftCopies({ report }: { report: string }) {
             if (!files.length) return;
             wait(true);
             try {
-              const changed = await checkCopies(report, files);
+              const changed = await checkCopies(report, files, events);
               say(
                 changed.length
                   ? "Changed since export · " + changed.join(", ")
-                  : "All four copies match the supplied receipt for this reporting revision.",
+                  : files.length === 6
+                    ? "All five copies match the receipt and the current disclosure approval."
+                    : "All four copies match the supplied receipt for this reporting revision.",
               );
             } catch (error) {
               say(error instanceof Error ? error.message : String(error));
@@ -306,9 +317,7 @@ function Editor({
             const draft = draftAccounts(events, active);
             const zip = new JSZip();
             const record = await reviewedDisclosures(events, active);
-            if (record)
-              zip.file("disclosures.json", JSON.stringify(record, null, 2));
-            else
+            if (!record)
               zip.file(
                 "Preliminary.txt",
                 "Synthetic preliminary draft. No disclosure checklist is recorded for this template. Assess the applicable framework and disclosures independently.",
@@ -324,6 +333,13 @@ function Editor({
             }
 
             const files = {
+              ...(record
+                ? {
+                    "disclosures.json": new TextEncoder().encode(
+                      JSON.stringify(record, null, 2),
+                    ),
+                  }
+                : {}),
               "Draft accounts.docx": await accountsWord(draft),
               "Draft accounts.xlsx": await accountsWorkbook(draft),
               "Preparation.json": savePreparation(basis, active),
@@ -378,7 +394,7 @@ function Editor({
         </button>
         {action === "export" && <p role="status">{msg}</p>}
       </form>
-      <DraftCopies report={basis.report} />
+      <DraftCopies report={basis.report} events={events} />
       <Continuity {...{ events, actor, append, disabled }} />
       <DigitalCheck {...{ basis, events, actor, disabled, append }} />
       <DisclosureReview

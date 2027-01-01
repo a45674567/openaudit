@@ -1,3 +1,4 @@
+import { assessed } from "./disclosure-impact";
 import { comparativeEvent, comparativeRecord } from "./comparative-review";
 import { wordEvent, returnRecord } from "./returned";
 import { digitalRecord } from "./digital-review";
@@ -605,6 +606,7 @@ async function syncOne(
       methodologyPeriods: true,
       digitalReviews: true,
       comparativeReviews: true,
+      disclosureReturns: true,
       wordReturns: true,
     })) as {
       frozen?: boolean;
@@ -699,7 +701,15 @@ async function syncOne(
     throw Error(
       "Update the firm server before syncing returned Word comparisons.",
     );
+  if (
+    queue.some(assessed) &&
+    (await post("profile", {})).disclosureReturns !== true
+  )
+    throw Error(
+      "Update the firm server before syncing disclosure reassessments.",
+    );
   const checkedReports = new Set(digitalReports);
+  const disclosureRevisions = new Set(queue.filter(assessed).map((e) => e.id));
   for (const e of queue) {
     const check = comparativeRecord(e);
     if (check) checkedReports.add(check.report);
@@ -735,9 +745,12 @@ async function syncOne(
       programmes.add(e.payload.response.revision);
   // Keep an approval between its source and dependent workpapers, even
   // when the initial push from an offline replica spans several batches.
-  function order({ payload: p, extensions }: Event) {
+  function order(e: Event) {
+    const { payload: p, extensions } = e;
+    if (assessed(e)) return 4.5;
     switch (p.kind) {
       case "review":
+        if (disclosureRevisions.has(p.revision)) return 4.75;
         if (checkedReports.has(p.revision)) return 3.25;
         if (programmes.has(p.revision)) return 0.25;
         return 4;

@@ -1,3 +1,4 @@
+import { currentReturns, needsReassessment } from "./disclosure-impact.ts";
 import { comparativeRecord } from "./comparative-review.ts";
 import { digitalKey, digitalRecord, openFacts } from "./digital-review.ts";
 import { returnedKey, returnRecord } from "./returned.ts";
@@ -77,6 +78,14 @@ export function changedBasis(
   if (e.extensions?.[disclosureKey] !== undefined) {
     const d = disclosure.safeParse(e.extensions[disclosureKey]);
     if (!d.success || disclosureOpen(d.data)) return true;
+    if (
+      needsReassessment(
+        d.data,
+        currentReturns(heads, byId, d.data.report, d.data.template),
+        byId,
+      )
+    )
+      return true;
     const report = byId.get(d.data.report),
       group = report && heads.get(report.target);
     if (
