@@ -22,6 +22,7 @@ Use synthetic records throughout. The [roadmap](../ROADMAP.md) lists the checks 
 
 ## Firm administration
 
+- [Try the offline workshop](TRAINING.md), [export a research worksheet](WORKFLOWS.md#local-research-and-excel-handoff) or [prepare independent evaluations](ASSESSMENTS.md).
 - [Plan a staffing week](WORKFLOWS.md#080089--weekly-planning) and [review a specialist schedule](WORKFLOWS.md#specialist-replay).
 
 - [Offline access and accounts](SERVER.md) · [Configure the firm server](../deployment/README.md)

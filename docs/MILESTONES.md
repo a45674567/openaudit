@@ -72,3 +72,9 @@ Reviewed the layout of [ArtCraft](https://github.com/storytold/artcraft), [ArtCr
 ## Studio workspace
 
 [PDFCraft](https://github.com/storytold/pdfcraft) informed the PDF toolbar and reading area. [LightCraft](https://github.com/storytold/lightcraft) informed the charcoal workspace, filmstrip and inspector layout. Six tabs group the same tools across the standard, Fluent and Swift shells. The owl is an original AI-generated engraving on a charcoal background. The animal-on-tile composition draws on PDFCraft. Build desktop sizes from `app-icon.png` with `npm run tauri -- icon app-icon.png`. No source or brand assets were copied. The [offline design check](../test/design.py) exercises the previews, inspector, zoom and appearance settings.
+
+## 0.80–0.99 · Practice, learning and validation
+
+The staffing and specialist phase added weekly planning, exact calculation examples and independent replay. The training and research phase expanded the existing synthetic exercise and local model interface. Both use the existing dependencies and original implementation. No third-party questions, model weights or service credentials were added.
+
+Check the [practice exercises](WORKFLOWS.md#080089--weekly-planning) with `test/practice_phase.py`. Run `test/practice.py`, `test/training.py` and `test/research.py` for sandbox isolation, saved progress, remediation, simulated answers and source quotes. Run `test/readiness.py` for gate order and evidence integrity. External approvals and real-model testing are outstanding. Use the [independent review brief](ASSESSMENTS.md) before considering any production decision.

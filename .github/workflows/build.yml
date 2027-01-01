@@ -37,7 +37,11 @@ jobs:
           node-version: 24
           cache: npm
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth imagemagick tesseract-ocr
+        name: Install Linux desktop dependencies
+        run: |
+          options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          sudo apt-get "${options[@]}" update
+          sudo apt-get "${options[@]}" install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth imagemagick tesseract-ocr
       - run: npm ci
       - run: npm test
       - name: Check companion display geometry
@@ -170,6 +174,7 @@ jobs:
           python test/programme_sync.py
           python test/designer.py
           python test/practice.py
+          python test/training.py
           python test/practice_phase.py
           python test/advanced.py
           python test/continuity.py

@@ -6,17 +6,19 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'"
   />
-  <title>OpenAudit · Cut-off practice</title>
+  <title>OpenAudit · Audit practice</title>
   <style>
     :root {
       color-scheme: light dark;
-      font: 16px/1.55 system-ui;
-      --accent: light-dark(#164f91, #99cbff);
+      font: 15px/1.5 system-ui;
+      background: light-dark(#fafafa, #242424);
+      color: light-dark(#242424, #f5f5f5);
+      --accent: light-dark(#383838, #eeeeee);
     }
     body {
       max-width: 43rem;
       padding: 1rem;
-      margin: 4vh auto;
+      margin: 1vh auto;
     }
     header {
       display: flex;
@@ -29,15 +31,34 @@
       font-size: 1.7rem;
       line-height: 1.25;
     }
-    h2 {
-      font-size: 1.25rem;
+    #memory:not(:empty),
+    footer {
+      font-size: 0.9rem;
+      border-top: 1px solid color-mix(in srgb, CanvasText 20%, Canvas);
+      margin-top: 1rem;
+      padding-top: 1rem;
+    }
+    main > p:first-child {
+      font-weight: 600;
+      word-spacing: 0.12em;
+    }
+    header {
+      flex-wrap: wrap;
+    }
+    @media (max-width: 520px) {
+      body {
+        padding: 0.5rem;
+      }
+      h1 {
+        font-size: 1.35rem;
+      }
     }
     button {
       font: inherit;
       color: CanvasText;
-      background: Canvas;
-      border: 1px solid GrayText;
-      border-radius: 0.65rem;
+      background: light-dark(white, #333333);
+      border: 1px solid color-mix(in srgb, CanvasText 35%, Canvas);
+      border-radius: 0.4rem;
       padding: 0.75rem 1rem;
       text-align: left;
       cursor: pointer;
@@ -68,10 +89,10 @@
     <b>OpenAudit · Training · synthetic case</b
     ><button id="stop">Exit and erase</button>
   </header>
+  <section id="memory"></section>
   <main aria-live="polite"></main>
   <footer>
-    Practice only · No engagement access · Answers stay in memory until you
-    exit.
+    Practice only · No engagement access · Answers are discarded when you exit.
   </footer>
   <script>
     "use strict";
@@ -134,7 +155,7 @@
       [
         "Risk",
         "ASA 315 / 330",
-        "Final exercise · Stock was invoiced before fulfilment and accepted after year end.",
+        "Stock was invoiced before fulfilment and accepted after year end.",
         "How should you respond?",
         "Test both sides of year end against contract terms and acceptance evidence.",
         "Test invoice numbering alone.",
@@ -143,7 +164,7 @@
       [
         "Sampling",
         "ASA 530",
-        "Final exercise · Several selected records lack reliable delivery evidence.",
+        "Several selected records lack reliable delivery evidence.",
         "How do the exceptions affect the sample?",
         "Evaluate their nature and effect, including whether additional work is needed.",
         "Remove them from the denominator.",
@@ -152,102 +173,514 @@
       [
         "Evidence",
         "ASA 500 / 230",
-        "Final exercise · A revised schedule conflicts with an earlier confirmation.",
+        "A revised schedule conflicts with an earlier confirmation.",
         "What is necessary?",
         "Investigate conflicting evidence and retain both sources with the resolution.",
         "Overwrite the earlier version after checking the new total.",
         "Trace changes and document the resolution.",
       ],
     ];
-    const levels = { Risk: 0, Sampling: 0, Evidence: 0 };
-    let queue = questions.map((_, id) => ({ id, attempt: 0 })),
-      turn = 0;
-    function add(tag, text) {
+    const skills = ["Risk", "Sampling", "Evidence"];
+    const inventory = [
+      [
+        "Stock sheets include cartons marked as held for another business.",
+        "Which assertion needs attention?",
+        "Rights. Inspect the consignment terms to determine who owns the goods.",
+        "Include all cartons because physical presence proves ownership.",
+        "Custody alone does not establish rights.",
+        true,
+      ],
+      [
+        "The count covers three warehouses. The listing includes two.",
+        "How should you begin?",
+        "Reconcile the location register and resolve omissions before selecting items.",
+        "Increase the number selected at the two included warehouses.",
+        "Consider whether the selection frame covers the intended population.",
+      ],
+      [
+        "A selected line has no count record.",
+        "How should you document it?",
+        "Retain the exception and seek reliable alternative evidence.",
+        "Create a replacement count sheet using the ledger quantity.",
+        "A copied ledger quantity cannot corroborate the count.",
+        true,
+      ],
+      [
+        "Returned goods are damaged and can only be sold at a discount.",
+        "What is most exposed?",
+        "Valuation. Compare carrying value with supported net realisable value.",
+        "Occurrence. Trace the original order number only.",
+        "Damage can change the amount recoverable on sale.",
+      ],
+      [
+        "The count lead suggests inspecting only pallets nearest the door.",
+        "How should you select items?",
+        "Use a method that gives each relevant sampling unit a chance of selection.",
+        "Accept the nearest pallets as representative of the whole warehouse.",
+        "Convenience can exclude whole sections.",
+      ],
+      [
+        "The count differs from a subsequent stock report.",
+        "Which follow-up matters?",
+        "Trace intervening movements and investigate the remaining difference.",
+        "Discard the count because the report is newer.",
+        "Check whether the dates and movements explain the change.",
+        true,
+      ],
+    ];
+    const receivables = [
+      [
+        "A debtor entered liquidation soon after year end after missing payments for months.",
+        "What would you investigate?",
+        "Valuation. Assess evidence of impairment conditions at year end.",
+        "Ignore the liquidation because it happened later.",
+        "Later events can shed light on conditions at reporting date.",
+        true,
+      ],
+      [
+        "Management excluded disputed balances from the ageing file.",
+        "Can you draw from this file for the whole balance?",
+        "Reconcile to the ledger and determine how to cover disputed items.",
+        "Assume a larger sample of agreed balances covers disputes.",
+        "Check which units have been excluded.",
+      ],
+      [
+        "A confirmation reply conflicts with the sales team’s account.",
+        "How should you proceed?",
+        "Examine the reply’s reliability and reconcile the conflicting information.",
+        "Remove the reply from the file to keep one version.",
+        "Investigate contradictions and preserve the evidence.",
+        true,
+      ],
+      [
+        "The firm transferred receivables with recourse to a financier.",
+        "Which work is relevant?",
+        "Read the agreement for rights retained and obligations assumed.",
+        "Inspect only the remittance date to establish all rights.",
+        "Cash receipt alone does not determine contractual rights.",
+      ],
+      [
+        "Five customers account for most of the ledger value.",
+        "How should you treat them?",
+        "Consider separate testing and design work over the remainder.",
+        "Treat the five largest as a random sample of all customers.",
+        "Targeted selections do not support projection to unrelated balances.",
+      ],
+      [
+        "A customer's remittance refers to two balances with the same amount.",
+        "What should the file contain?",
+        "Record how the receipt was allocated and cross-check against invoice references.",
+        "Mark both as paid with the single receipt.",
+        "Resolve allocation using evidence specific to each invoice.",
+        true,
+      ],
+    ];
+    const coaching = [
+      [
+        "Goods are sent on approval and the buyer can still reject them.",
+        "What determines whether to recognise revenue?",
+        "Examine acceptance terms and evidence of transfer before deciding the period.",
+        "Rely on the invoice date alone.",
+        "Identify when the relevant rights pass.",
+      ],
+      [
+        "A payroll listing omits casual employees.",
+        "What is the first step for testing all wages?",
+        "Reconcile coverage to the payroll ledger before selecting.",
+        "Sample only permanent employees at random.",
+        "Selection quality depends on the population.",
+      ],
+      [
+        "The only evidence for a balance is an unsigned internal email.",
+        "How could you strengthen it?",
+        "Seek corroboration relevant to the amount from a reliable source.",
+        "Save a second copy of the email.",
+        "Duplication does not create independent corroboration.",
+      ],
+    ];
+    const transfers = [
+      [
+        "A June payment covers insurance from July to December.",
+        "What could be misstated?",
+        "Classification and period. Check the policy dates and prepayment.",
+        "Assume a June expense based on the bank date.",
+        "Look at the period receiving the benefit.",
+      ],
+      [
+        "An asset register omits disposals from the extract.",
+        "What must you resolve before testing disposals?",
+        "Identify a complete disposal population and reconcile it.",
+        "Draw more lines from assets still held.",
+        "The target events must be eligible for selection.",
+      ],
+      [
+        "A lender letter lists two facilities but the ledger shows one.",
+        "What should you check?",
+        "Reconcile the facilities to agreements and drawdowns.",
+        "Rely solely on the ledger total.",
+        "Investigate the scope of the lender response.",
+      ],
+      [
+        "June overtime appears in July payroll.",
+        "What needs examination?",
+        "Completeness of accruals. Check work dates and year-end liabilities.",
+        "Use the payment date as the work date.",
+        "Distinguish when services were rendered from when they were paid.",
+      ],
+      [
+        "A payments export repeats one month twice.",
+        "How should you prepare the population?",
+        "Resolve duplication and reconcile control totals before selection.",
+        "Retain repeated lines to increase sample coverage.",
+        "Duplicates can distort selection probabilities.",
+      ],
+      [
+        "A supplier statement shows an unrecorded invoice.",
+        "What would you inspect?",
+        "Trace receipt dates and supporting documents to establish period and obligation.",
+        "Accept the statement date as the only relevant date.",
+        "Identify what was supplied and when.",
+      ],
+      [
+        "A machine stood idle after a product line closed.",
+        "Which question follows?",
+        "Consider impairment indicators and evidence for recoverable amount.",
+        "Focus solely on whether it is physically present.",
+        "Existence alone cannot support carrying value.",
+      ],
+      [
+        "A branch changed its numbering sequence mid-year.",
+        "How should you respond before sampling?",
+        "Reconcile both sequences and investigate gaps.",
+        "Always exclude the earlier sequence.",
+        "Identify and check both populations.",
+      ],
+      [
+        "Two versions of a contract include different payment dates.",
+        "What evidence matters?",
+        "Determine which executed version was in force and retain the resolution.",
+        "Use whichever date agrees with the file.",
+        "Resolve conflicting versions independently.",
+      ],
+      [
+        "A loan covenant may have been breached before year end.",
+        "What should you assess?",
+        "Inspect terms and lender correspondence for classification and disclosure implications.",
+        "Treat the balance as unchanged because principal was repaid on time.",
+        "The right to defer settlement may depend on other terms.",
+      ],
+      [
+        "A sampled payroll item appears to be a manual override.",
+        "What should you do?",
+        "Investigate its cause and implications for the population and further work.",
+        "Swap it for a routine entry with the same value.",
+        "Unusual exceptions may indicate systematic problems.",
+      ],
+      [
+        "A third party sent a photograph of stock with no date or location.",
+        "How can you assess its relevance?",
+        "Establish provenance, time and location and seek corroboration.",
+        "Treat the image as conclusive proof of the year-end quantity.",
+        "Check which assertion the image can actually support.",
+      ],
+    ];
+    // Each consecutive trio covers risk, sampling and evidence in that order.
+    const firstExam = questions.length,
+      retest = firstExam + inventory.length,
+      firstCoaching = retest + receivables.length,
+      firstTransfer = firstCoaching + coaching.length;
+    const bank = [
+      ...questions,
+      ...[...inventory, ...receivables, ...coaching, ...transfers].map(
+        (row, i) => [
+          skills[i % 3],
+          ["ASA 315 / 330", "ASA 530", "ASA 500 / 230"][i % 3],
+          ...row,
+        ],
+      ),
+    ];
+    const memory = document.querySelector("#memory");
+    const standalone =
+      location.protocol === "file:" &&
+      self === top &&
+      !location.hash &&
+      !location.search;
+    const embedded = location.href === "about:srcdoc" && self.origin === "null";
+    const key = "openaudit.training";
+    const revision = "synthetic-2026-1";
+    const day = 86400000,
+      intervals = [1, 3, 7, 21];
+    let levels = [0, 0, 0],
+      due = [0, 0, 0],
+      stages = [0, 0, 0],
+      used = [0, 0, 0];
+    let mode = "Practice",
+      exam = 0,
+      queue = [],
+      active,
+      misses = [],
+      remember = false;
+    const items = (start, length) =>
+      Array.from({ length }, (_, i) => ({ id: start + i, attempt: 0 }));
+    function add(tag, text, parent = main) {
       const el = document.createElement(tag);
       el.textContent = text;
-      main.append(el);
+      parent.append(el);
       return el;
     }
-    function show() {
+    function title(text) {
+      const h = add("h1", text);
+      h.tabIndex = -1;
+      h.focus();
+    }
+    function reset() {
       main.replaceChildren();
-      if (!queue.length) {
-        add("h1", "Practice complete");
-        add(
-          "p",
-          Object.entries(levels)
-            .map(([k, v]) => k + " " + v + "/5")
-            .join(" · "),
+      add(
+        "p",
+        skills.map((name, i) => name + " " + levels[i] + "/5").join(" · "),
+      );
+    }
+    function resume() {
+      if (!standalone) return false;
+      try {
+        const saved = localStorage.getItem(key);
+        if (!saved) return false;
+        const data = JSON.parse(saved);
+        function valid(a, max) {
+          return (
+            Array.isArray(a) &&
+            a.length === 3 &&
+            a.every((n) => Number.isSafeInteger(n) && n >= 0 && n <= max)
+          );
+        }
+        if (
+          data?.revision !== revision ||
+          !valid(data.levels, 5) ||
+          !valid(data.stages, 4) ||
+          !valid(data.used, 4) ||
+          !valid(data.due, 8640000000000000) ||
+          data.used.some(
+            (n, i) => data.stages[i] > n || (n === 4) !== (data.due[i] === 0),
+          )
+        ) {
+          localStorage.removeItem(key);
+          return false;
+        }
+        ({ levels, stages, due, used } = data);
+        return true;
+      } catch {
+        add("p", "Local progress unavailable. Continue in memory.", memory);
+        return false;
+      }
+    }
+    function save() {
+      if (!remember) return;
+      try {
+        localStorage.setItem(
+          key,
+          JSON.stringify({ revision, levels, stages, due, used }),
         );
+      } catch {
+        remember = false;
+        memory.textContent = "Could not save progress. Continue in memory.";
+      }
+    }
+    function show() {
+      if (!queue.length) return finish();
+      reset();
+      active = queue.shift();
+      const [skill, standard, exhibit, prompt, a, b, hint] = bank[active.id];
+      const section =
+        mode === "Final exercise"
+          ? mode +
+            " · " +
+            (exam ? "Receivables" : "Inventory") +
+            " · " +
+            (6 - queue.length) +
+            " of 6"
+          : active.attempt
+            ? "Review"
+            : mode;
+      add("p", [section, skill, standard].join(" · "));
+      add("aside", exhibit);
+      title(prompt);
+      if (active.attempt === 2) add("p", "Hint · " + hint);
+      const choices =
+        crypto.getRandomValues(new Uint8Array(1))[0] % 2 ? [a, b] : [b, a];
+      for (const choice of [...choices, "I’m unsure"])
+        add("button", choice).onclick = () =>
+          answer(choice === a, choice === b);
+    }
+    function answer(correct, wrong) {
+      const { id, attempt } = active;
+      const i = id % 3;
+      const [, , , , solution, , reason, critical] = bank[id];
+      const test = mode === "Final exercise";
+      const delayed = mode === "Delayed review";
+      if (test) {
+        if (!correct) misses.push({ id, critical: wrong && critical });
+      } else if (delayed) {
+        used[i]++;
+        stages[i] = correct ? stages[i] + 1 : 0;
+        levels[i] = correct
+          ? Math.min(5, levels[i] + 2)
+          : Math.max(0, levels[i] - 1);
+        due[i] = used[i] === 4 ? 0 : Date.now() + day * intervals[stages[i]];
+        save();
+      } else if (correct) {
+        levels[i] = Math.max(levels[i], attempt ? 1 : 3);
+      } else if (attempt < 2) {
+        queue.splice(Math.min(2, queue.length), 0, {
+          id,
+          attempt: attempt + 1,
+        });
+      }
+      reset();
+      if (test) {
+        title("Answer recorded");
+        add("p", queue.length + " questions remaining");
+      } else {
+        title(
+          correct ? "Supported by the evidence" : "Reconsider the reasoning",
+        );
+        add("p", reason);
+        if (correct || attempt >= 2 || delayed) add("p", solution);
+        else
+          add(
+            "p",
+            "You’ll revisit this example after another question where possible.",
+          );
+      }
+      add("button", "Continue").onclick = show;
+    }
+    function beginExam() {
+      mode = "Final exercise";
+      queue = items(exam ? retest : firstExam, 6);
+      misses = [];
+      show();
+    }
+    function finish() {
+      reset();
+      if (mode === "Practice" || mode === "Review gaps") {
+        if (levels.every((n) => n >= 3)) return beginExam();
+        title("Discuss the remaining gaps");
         add(
           "p",
-          "Review any gaps with an instructor. This exercise does not assess professional competence.",
+          "Demonstrate each skill on a fresh question before attempting the final exercise. Discuss the examples with an instructor and start a new session.",
         );
         return;
       }
-      const item = queue.shift(),
-        [skill, standard, exhibit, prompt, a, b, hint] = questions[item.id];
-      add(
-        "p",
-        skill +
-          " · " +
-          standard +
-          " · " +
-          (item.attempt
-            ? "Review"
-            : item.id >= 6
-              ? "Final exercise"
-              : "Practice"),
-      );
-      add("aside", exhibit);
-      const title = add("h1", prompt);
-      title.tabIndex = -1;
-      title.focus();
-      if (item.attempt >= 2) add("p", "Hint · " + hint);
-      const choices =
-        crypto.getRandomValues(new Uint8Array(1))[0] % 2 ? [a, b] : [b, a];
-      for (const choice of [...choices, "I’m unsure"]) {
-        add("button", choice).onclick = () => {
-          const correct = choice === a;
-          if (correct && !item.attempt)
-            levels[skill] = Math.min(5, levels[skill] + (item.id < 3 ? 1 : 2));
-          if (!correct && item.attempt < 2)
-            queue.splice(Math.min(queue.length, 2), 0, {
-              id: item.id,
-              attempt: item.attempt + 1,
-            });
-          main.replaceChildren();
+      if (mode === "Final exercise") {
+        const failed = misses.length > 1 || misses.some((m) => m.critical);
+        add(
+          "p",
+          6 -
+            misses.length +
+            "/6 · Pass requires five correct answers, at least one per skill and no critical errors.",
+        );
+        for (const m of misses) {
+          const [skill, , , , solution, , reason] = bank[m.id];
           add(
-            "h1",
-            correct ? "Supported by the evidence" : "Reconsider the reasoning",
+            "p",
+            (m.critical ? "Critical error · " : "") +
+              skill +
+              " · " +
+              reason +
+              " " +
+              solution,
           );
-          add("p", hint);
-          if (item.attempt >= 2 || correct) add("p", a);
-          else
+        }
+        if (failed) {
+          title("More practice needed");
+          if (exam === 0) {
+            const domains = [...new Set(misses.map((m) => m.id % 3))];
+            add("button", "Review gaps").onclick = () => {
+              exam++;
+              mode = "Review gaps";
+              queue = domains.map((i) => ({
+                id: firstCoaching + i,
+                attempt: 0,
+              }));
+              for (const i of domains) levels[i] = 2;
+              show();
+            };
+          } else
             add(
               "p",
-              "You’ll revisit this example after another question where possible.",
+              "Both exercise sets have been used. Discuss these gaps with an instructor.",
             );
-          add("button", "Continue").onclick = show;
-          main.querySelector("button").focus();
-        };
+          return;
+        }
+
+        due = skills.map(() => Date.now() + day);
+        save();
+      }
+      title("Practice complete");
+      add(
+        "p",
+        "Review any gaps with an instructor. This exercise does not assess professional competence.",
+      );
+      if (remember) {
+        for (const [i, name] of skills.entries())
+          add(
+            "p",
+            name +
+              " · " +
+              (due[i]
+                ? "Review after " + new Date(due[i]).toLocaleString("en-AU")
+                : "No fresh items left. Ask your instructor for another case."),
+          );
+        add("p", "Close the file to keep progress. Exit and erase removes it.");
       }
     }
+    function start() {
+      if (!standalone && !embedded) {
+        add(
+          "p",
+          "Open the downloaded practice file locally without a link or parameters.",
+        );
+        return;
+      }
+      remember = resume();
+      if (remember) {
+        memory.textContent = "Progress saved in this browser";
+        mode = "Delayed review";
+        for (let i = 0; i < 3; i++)
+          if (used[i] < 4 && due[i] && Date.now() >= due[i])
+            queue.push({ id: firstTransfer + used[i] * 3 + i, attempt: 0 });
+      } else {
+        queue = items(0, questions.length);
+        if (standalone)
+          add("button", "Remember progress on this device", memory).onclick =
+            () => {
+              remember = true;
+              memory.textContent =
+                "After a pass, this browser saves levels, review dates and counters. Exit and erase clears progress.";
+              if (mode === "Final exercise" && due.every(Boolean)) save();
+            };
+      }
+      show();
+    }
     document.querySelector("#stop").onclick = () => {
+      active = null;
       queue = [];
-      for (const k in levels) levels[k] = 0;
+      misses = [];
+      for (const a of [levels, used, stages, due]) a.fill(0);
       main.replaceChildren();
+      memory.replaceChildren();
+      if (standalone) {
+        try {
+          localStorage.removeItem(key);
+        } catch {
+          add(
+            "p",
+            "Could not confirm deletion of local progress. Clear this file’s browser storage.",
+          );
+        }
+      }
       add("p", "Practice erased. Close this window.");
       document.querySelector("#stop").remove();
     };
-    if (
-      (location.protocol === "file:" && !location.hash && !location.search) ||
-      (location.href === "about:srcdoc" && self.origin === "null")
-    )
-      show();
-    else
-      add(
-        "p",
-        "Open the downloaded practice file locally without a link or parameters.",
-      );
+    start();
   </script>
 </html>

@@ -2,6 +2,10 @@
 
 This log covers changes since version 0.25. See [GitHub Releases](https://github.com/a45674567/openaudit/releases) for the exact changes and downloads by version.
 
+## 0.90–0.99 · Training and evaluation
+
+Practise risk, sampling and evidence in a [standalone exercise](TRAINING.md) with two final cases. [Research](WORKFLOWS.md#local-research-and-excel-handoff) adds a local worksheet and checks quoted passages before showing optional model notes. Prepare an [independent review packet](PRACTICE.md#production-decision-evidence) bound to the tested commit. All decisions start pending.
+
 ## 0.80–0.89 · Staffing and specialist review
 
 [Weekly staffing](WORKFLOWS.md#080089--weekly-planning) separates booked and pending hours, highlights independence and quality concerns and compares hours and fees across active jobs. [Specialist programmes](WORKFLOWS.md#specialist-replay) now retain a response per exception. A second auditor replays the listing before approving a submitted revision. Retests keep earlier approvals in history. Back up before upgrading every replica and the server together.

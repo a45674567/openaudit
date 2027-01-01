@@ -47,7 +47,7 @@ With Node 24 and dependencies installed, run `OA_INVENTORY_OUTPUT=./inventory-de
 | 0.67–0.69 | [Reassess Note 3](WORKFLOWS.md#067069--disclosure-reassessment) after the correction. Inspect the exact review in the Excel evidence pack. Check all five files, save another return and confirm the earlier approval no longer releases a draft. | Requires full disclosure and eligibility review, currency-specific translation policies, multi-entity reporting and digital taxonomy validation. No lodgement. |
 | 0.70–0.79 | [Join purchases and settlements](WORKFLOWS.md#070079--cycle-follow-up), inspect every flag, sample unflagged groups, reopen the response file and reproduce the run locally. | Two mapped sources, predefined calculations and 50,000 combined records. Scheduling requires the local operating system. Validate selections, controls and evidence independently. |
 | 0.80–0.89 | [Check staff capacity](WORKFLOWS.md#080089--weekly-planning), compare job budgets and confirm a scheduling warning. [Reperform specialist schedules](WORKFLOWS.md#specialist-replay) for SMSF, reviews, agreed-upon procedures, internal audit and sustainability. | Verify actual availability, independence, rotation and the applicable specialist requirements separately. No fund connection or regulatory filing. |
-| 0.90–0.99 | Settings → Start synthetic training opens a sandboxed cut-off case. Local assistance remains optional. | Instructor review, hardware testing, offline classification and independent evaluations are outstanding. |
+| 0.90–0.99 | [Practise independently](TRAINING.md), [check cited suggestions and export research](WORKFLOWS.md#local-research-and-excel-handoff), then prepare a review packet. | Instructor review, hardware testing, offline classification and independent evaluations are outstanding. |
 | 1.0 | The decision packet checker reports missing assessments and remediation evidence. | Real client use remains blocked. The checker cannot authorise a deployment. |
 
 ## Synthetic input conventions
@@ -73,6 +73,8 @@ Use 0–100 cents of tolerance. Retest keeps a previous response only for an ide
 For cycle testing open [purchases.csv](../examples/purchases.csv) at 30 June 2026. P01 includes two payments. P02 lacks a receipt and payment, and invoice sequence 2 is missing. A join uses exact reference and party. Use the exact stage names shown for each cycle and a separate positive Credit amount. Reload the listing to run changed rules. Retain the original listing separately.
 
 ## Production decision evidence
+
+Create a new directory with `python3 deployment/readiness.py --prepare DIRECTORY --commit FULL_GIT_SHA`. It must not exist yet. The ten records start pending. Supply evidence separately. Review the [independent assessment checklist](ASSESSMENTS.md) with appointed assessors. Authorisation requires a separate person and a date on or after every accepted assessment. Duplicate JSON keys and parent directory references are rejected.
 
 Run `python3 deployment/readiness.py DIRECTORY --commit FULL_GIT_SHA`. A missing or incomplete packet returns exit code 1. Use `-o NEW_FILE` for a report. The directory holds one JSON record per gate named numerical, professional, security, privacy, accessibility, recovery, desktop, office, interoperability and authorisation with the .json suffix.
 

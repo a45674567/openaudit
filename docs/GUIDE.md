@@ -20,7 +20,8 @@ Use synthetic data only. Start with the first invoice or jump to a procedure fro
 - **Lead schedules** maps trial balance accounts to financial statement captions and compares closing amounts with separate prior-year figures. See [Prepare lead schedules](#prepare-lead-schedules).
 - **Misstatements** brings together workpaper differences, correcting entries and the overall ASA 450 evaluation. See [Evaluate differences](#evaluate-differences).
 - **Completion** lists unresolved issues and allows documenting reconciliation work. It records the overall conclusion, quality assessment and proposed reporting position against the current engagement revision. Changes supersede the assessment. It does not issue an opinion or lock the engagement.
-- **Research** searches PDFs locally. Search results link to the original page. For an optional draft response, use a local-only Ollama service with an installed model and an allowed app origin. Only clicking Ask local model sends excerpts and a question to the local service. Treat responses as unverified, including the numbered citations. Do not use a cloud-backed model.
+- **Research** searches PDFs locally. [Export a worksheet or inspect cited suggestions](WORKFLOWS.md#local-research-and-excel-handoff) using an optional preloaded offline model.
+- **Settings** offers an isolated [training workshop](TRAINING.md) for synthetic practice.
 
 Example listing
 

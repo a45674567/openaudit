@@ -65,7 +65,7 @@ try {
 --check-follow-up replays every response against the original sources and saved fingerprint.
 --job, --input and --second select local files. --output writes one new result.
 --due skips runs before the saved UTC date. --scheduled-dir writes the latest due slot once in an existing directory. Cutoff and inputs stay fixed. No files are replaced.`);
-  else if (values.version) console.log("openaudit-cycle 0.89.0");
+  else if (values.version) console.log("openaudit-cycle 0.99.0");
   else {
     const job = jobSchema.parse(
       JSON.parse(read(values.job, 32000).toString("utf8")),

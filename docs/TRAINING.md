@@ -1,6 +1,15 @@
-# Junior auditor training · 0.34 specification
+# Offline audit workshop
 
-**0.41 exercise.** Settings offers a nine-question synthetic cut-off case in an isolated frame or a downloadable local HTML file. Incorrect answers return later in the session. Exit and erase clears the in-memory exercise. No learner history persists. The wider catalogue, progression and validation below remain design goals. Teaching content requires qualified auditor review against the applicable [AUASB pronouncements](https://standards.auasb.gov.au/) for the exercise period. These are curriculum pointers. A score never grants audit privileges, determines competence or satisfies an audit requirement.
+The [training exercise](WORKFLOWS.md#offline-training) uses 36 fictional questions. The in-app frame has no persistent state. The standalone file offers opt-in progress for one learner after passing. It stores only a curriculum revision, three skill levels, due times and counters. Review these teaching prompts with a qualified auditor against the applicable [AUASB pronouncements](https://standards.auasb.gov.au/). Scores cannot confer professional competence or access to an engagement.
+
+## Workshop rubric
+
+- Begin with nine sales cut-off questions. Each incorrect or unsure response returns after other questions where possible. A third attempt includes a hint. A guided retry can show recognition at level 1. Each skill needs an independent correct response on a fresh question for level 3.
+- The six-item inventory exercise has two questions per skill and gives feedback at the end. Five correct answers with at least one per skill and no critical errors pass. Ignoring conflicting evidence can fail the exercise even with five correct answers. Work through a fresh coaching item per affected skill, then take the separate receivables exercise. Failed remediation or a second failed attempt requires instructor follow-up.
+- On reopening the same standalone file, due skills appear once each. New questions are scheduled one, three, seven and 21 days after successful attempts. Successful delayed answers advance up to two levels, capped at 5. Failure reduces the level by one and resets the interval to one day. Each skill has four fresh delayed questions. Exhaustion ends automated scheduling for that skill. A changed curriculum starts fresh.
+- Exercises are fixed-choice. They do not score free text, validate professional judgement or implement a complete curriculum. The design brief below records longer-term goals, including review of all teaching content. No instructor has certified this material.
+
+## Original design brief
 
 ## Boundary
 

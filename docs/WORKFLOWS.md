@@ -468,3 +468,17 @@ Use a separate synthetic engagement for each exercise. In **Plan → Planning �
 5. Save a copy with FUND02 changed to 6000. Use **Continue or retest schedule** on the original workpaper and load the replacement listing. Inspect the new result. Save a new draft. Earlier responses and approvals remain in history. Obtain fresh review even when no differences remain.
 
 Use up to 5,000 observations in the [specified layout](../specifications/README.md#specialist-assessments). Keep the original files separately and follow [specialist handling precautions](../deployment/HARDENING.md#staffing-and-specialist-schedules). These are teaching exercises. No statutory form, compliance opinion, assurance report or lodgement is generated.
+
+## Local research and Excel handoff
+
+1. Open **Analyse → Research** and search the synthetic engagement for Northline. Select a source to check its page. **Export research worksheet** works with no model installed. Open the unencrypted workbook and compare its passages with the PDFs. The rows include the question, file, page, passage and space for follow-up. Retain the source separately. The workbook is a snapshot and has no link back into engagement records.
+2. Only on an approved, network-isolated machine, use **Optional local model** with a trusted, already running Ollama model and its exact name. Check the [offline runtime precautions](../deployment/HARDENING.md#research-and-training). Select **Evidence question** or **Disclosure follow-up**. **Ask local model** sends your last search text and up to five displayed passages to the local service. **Suggest document type** sends just the selected passage.
+3. Open the cited page for each suggestion. The app checks that each quotation occurs in its numbered passage. The passage may contain extracted fields. Inspect the original image and evaluate any unsupported interpretation independently. An empty answer requests manual inspection. One invalid citation suppresses the entire response. Export again to include unverified notes and quotes. Neither action can approve evidence, assess compliance or change a workpaper.
+
+The browser test in `test/research.py` uses simulated responses. No hardware, model licence, model accuracy or inference speed has been validated. Keep the experimental classifier and training-data work [deferred](CLASSIFIER.md).
+
+## Offline training
+
+Choose **Settings → Start synthetic training** for an in-memory workshop. Use **Download offline training** for the separate self-contained file. Work through the three skill areas and try the [inventory exercise](images/training.png). The downloaded file can remember completed practice with explicit consent where the browser supports local file storage. See the [rubric and review schedule](TRAINING.md). Reopen the same file using the same browser profile. Close the file to retain opted-in progress or choose **Exit and erase** to remove it.
+
+Training and assessment records are separate. No exercise result satisfies an [independent assessment](PRACTICE.md#production-decision-evidence).

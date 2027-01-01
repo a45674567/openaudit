@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.89 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.99 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.80–0.89 practice management](docs/WORKFLOWS.md#080089--weekly-planning) adds seven-day staffing forecasts, independence and quality warnings, job fee comparisons and [specialist review](docs/WORKFLOWS.md#specialist-replay) for five practice areas. Professional validation of each method remains open. Next, 0.90–0.99 covers training, optional local assistance and release validation. The production decision requires independent assessment and authorisation.
+[0.90–0.99 training and evaluation](docs/WORKFLOWS.md#offline-training) adds an isolated workshop, a second assessment case, local spaced review, [cited research and an Excel worksheet](docs/WORKFLOWS.md#local-research-and-excel-handoff). [Independent assessment and authorisation](docs/ASSESSMENTS.md) remain outstanding. Real client use is blocked. Hardware validation and model training remain deferred.
+
+[0.80–0.89 practice management](docs/WORKFLOWS.md#080089--weekly-planning) adds seven-day staffing forecasts, independence and quality warnings, job fee comparisons and [specialist review](docs/WORKFLOWS.md#specialist-replay) for five practice areas. Professional validation of each method remains open.
 
 [0.70–0.79 analytics and automation](docs/WORKFLOWS.md#070079--cycle-follow-up) adds a second mapped source, ageing, repeatable selection of unflagged groups, follow-up for every exception, evidence fingerprints and local scheduled replay. The pilot supports two listings and 50,000 combined records. Independent validation of procedures remains open.
 
