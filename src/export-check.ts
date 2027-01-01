@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { expectedWord, parseWord } from "./word-content.ts";
 import JSZip from "jszip";
-import Excel from "exceljs";
+import type Excel from "exceljs";
 import { type Event } from "./core.ts";
 import {
   accountBasis,
@@ -64,7 +64,7 @@ export async function checkDraftFiles(
   )
     throw Error("Draft JSON does not match the current sources and wording.");
   await checkWord(rebuilt, files["Draft accounts.docx"]);
-  const book = new Excel.Workbook();
+  const book = new (await import("exceljs")).default.Workbook();
   await book.xlsx.load(Uint8Array.from(files["Draft accounts.xlsx"]).buffer);
   const { checks, findings } = compareAccounts(rebuilt, book);
   if (findings.length)

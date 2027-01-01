@@ -1,3 +1,4 @@
+import { nativeThumbnail } from "./acceleration";
 import { useEffect, useRef } from "react";
 import {
   CircleCheck,
@@ -14,17 +15,31 @@ type Candidate = ReturnType<typeof match> & { d: Doc };
 // PDF.js starts a worker per document. Render only one preview at a time,
 // skipping candidates that left the strip while waiting for a worker.
 let previews = Promise.resolve();
-function Thumbnail({ doc }: { doc: Doc }) {
+type Thumbs = Map<string, HTMLCanvasElement | HTMLImageElement>;
+function Thumbnail({ doc, cache }: { doc: Doc; cache: Thumbs }) {
   const host = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const target = host.current;
     if (!target || doc.data.length > 3000000) return;
+    const page = doc.region?.page || 1;
+    const key = doc.hash + "/" + page;
+    const cached = cache.get(key);
+    if (cached) {
+      target.replaceChildren(cached);
+      return;
+    }
     let active = true;
     const timer = setTimeout(() => {
       previews = previews.then(async () => {
         if (!active) return;
         try {
-          const { canvas } = await render(doc.data, doc.region?.page || 1, 88);
+          const canvas =
+            (await nativeThumbnail(doc.data, page)) ??
+            (await render(doc.data, page, 88)).canvas;
+          if (active && canvas.height <= 256) {
+            if (cache.size >= 24) cache.delete(cache.keys().next().value!);
+            cache.set(key, canvas);
+          }
           if (active) target.replaceChildren(canvas);
         } catch {
           // Keep the file glyph if a preview cannot be rendered.
@@ -35,7 +50,7 @@ function Thumbnail({ doc }: { doc: Doc }) {
       active = false;
       clearTimeout(timer);
     };
-  }, [doc.data, doc.region?.page]);
+  }, [doc.data, doc.hash, doc.region?.page, cache]);
   return (
     <span className="pageMini" aria-hidden="true">
       <FileText />
@@ -53,6 +68,7 @@ export function Filmstrip({
   current: Candidate;
   choose: (id: string) => void;
 }) {
+  const cache = useRef<Thumbs>(new Map()).current;
   const index = ranked.indexOf(current);
   const start = Math.max(0, Math.min(index - 2, ranked.length - 5));
   if (ranked.length < 2) return null;
@@ -73,7 +89,7 @@ export function Filmstrip({
           aria-pressed={current === c}
           onClick={() => choose(c.d.id)}
         >
-          <Thumbnail doc={c.d} />
+          <Thumbnail cache={cache} doc={c.d} />
           <span>{c.d.invoice || c.d.name}</span>
         </button>
       ))}

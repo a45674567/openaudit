@@ -17,9 +17,21 @@ import { stage, receive, type Part, type Grant } from "./transfer";
 import Dexie, { type Table } from "dexie";
 import { event, eventSchema, uuid, type Event } from "./core";
 import { extractionKey } from "./extraction";
-import { demoPDF, inspectPdf } from "./pdf";
+import { demoPDF, inspectPdf, ocrBatch } from "./pdf";
 import { salt, seal, unseal, derive } from "./protection";
 type Sealed = { eng: string; id: string; data: Uint8Array<ArrayBuffer> };
+import { bytes, encode, hash } from "./bytes";
+type Stored =
+  | Event
+  | Sealed
+  | {
+      id: string;
+      eng: string;
+      ref: string;
+      length: number;
+      record: Event | Sealed;
+    };
+type Binary = { id: string; data: Uint8Array<ArrayBuffer> };
 type Config = {
   id: string;
   salt: Uint8Array<ArrayBuffer>;
@@ -32,7 +44,10 @@ export const vaultHeaders = (): Record<string, string> =>
 export const vaultMessage =
   "This firm requires an encrypted workspace. Enable or unlock the local vault in Settings before connecting.";
 export const db = new Dexie("openaudit") as Dexie & {
-  events: Table<Event | Sealed, string>;
+  events: Table<Stored, string>;
+  blobs: Table<Binary, string>;
+  search: Table<Binary & { at: number }, string>;
+  roots: Table<{ eng: string; id: string }, string>;
   config: Table<Config, string>;
   firms: Table<
     { id: string; rev: string; data: string | Uint8Array<ArrayBuffer> },
@@ -48,6 +63,8 @@ db.version(2).stores({ config: "id" });
 db.version(3).stores({ receipts: "id" });
 db.version(4).stores({ grants: "eng", parts: "id" });
 db.version(5).stores({ firms: "id" });
+// Inline records from previous versions remain readable without rewriting a vault.
+db.version(6).stores({ blobs: "id", roots: "eng", search: "id,at" });
 export async function readFirm(id: string) {
   const record = await db.firms.get(id);
   if (!record) return;
@@ -115,24 +132,159 @@ async function readEvent(stored: Event | Sealed): Promise<Event> {
     throw Error("Unexpected record");
   return e;
 }
-async function allEvents() {
-  return Promise.all((await db.events.toArray()).map(readEvent));
+function attachment(e: Event) {
+  const p = e.payload;
+  return p.kind === "doc" ? p.value : p.kind === "ledger" ? p : undefined;
 }
-export async function loadEvents() {
-  const held = new Set(
-    (await db.outbox.filter((row) => !!row.held).toArray()).map((x) => x.id),
+type Prepared = {
+  row: Stored;
+  blob?: Binary;
+  root?: { id: string; eng: string };
+};
+async function prepare(e: Event, k = key): Promise<Prepared> {
+  const content = attachment(e);
+  if (!content?.data)
+    return {
+      row: await lockEvent(e, k),
+      root: e.payload.kind === "eng" ? { id: e.id, eng: e.eng } : undefined,
+    };
+  const raw = bytes(content.data);
+  if ((await hash(raw)) !== content.hash)
+    throw Error("Attachment fingerprint mismatch.");
+  // Never expose content hashes as vault keys or share encrypted bytes across records.
+  const ref = k ? e.id : e.eng + "/" + content.hash;
+  const payload =
+    e.payload.kind === "doc"
+      ? { ...e.payload, value: { ...e.payload.value, data: "" } }
+      : { ...e.payload, data: "" };
+  const record = await lockEvent({ ...e, payload } as Event, k);
+  return {
+    row: { id: e.id, eng: e.eng, ref, length: content.data.length, record },
+    blob: { id: ref, data: k ? await seal(k, "attachment/" + ref, raw) : raw },
+  };
+}
+async function prepareBatch(events: Event[], k = key) {
+  const result: Prepared[] = [];
+  for (let start = 0; start < events.length; start += 64) {
+    result.push(
+      ...(await Promise.all(
+        events.slice(start, start + 64).map((e) => prepare(e, k)),
+      )),
+    );
+  }
+  return result;
+}
+async function persist(records: Prepared[], replace = false) {
+  const blobs = records.flatMap((r) => (r.blob ? [r.blob] : []));
+  const roots = records.flatMap((r) => (r.root ? [r.root] : []));
+  if (blobs.length) await db.blobs.bulkPut(blobs);
+  if (roots.length) await db.roots.bulkPut(roots);
+  const rows = records.map((r) => r.row);
+  if (replace) await db.events.bulkPut(rows);
+  else await db.events.bulkAdd(rows);
+}
+
+async function decodeRows(rows: (Stored | undefined)[], hydrate = true) {
+  const refs = hydrate
+    ? [...new Set(rows.flatMap((r) => (r && "ref" in r ? [r.ref] : [])))]
+    : [];
+  const blobs = new Map(
+    (refs.length ? await db.blobs.bulkGet(refs) : []).map((b) => [
+      b?.id,
+      b?.data,
+    ]),
   );
-  return (await allEvents()).filter((e) => !held.has(e.id));
+  const decode = async (row: Stored | undefined) => {
+    if (!row) throw Error("Missing workspace record.");
+    if (!("ref" in row)) return readEvent(row);
+    const e = await readEvent(row.record);
+    if (!hydrate) return e;
+    const target = attachment(e),
+      data = blobs.get(row.ref);
+    if (
+      !data ||
+      !target ||
+      e.eng !== row.eng ||
+      e.id !== row.id ||
+      row.ref !== (key ? e.id : e.eng + "/" + target.hash)
+    )
+      throw Error("Missing or mismatched attachment.");
+    const raw = key ? await unseal(key, "attachment/" + row.ref, data) : data;
+    if ((await hash(raw)) !== target.hash)
+      throw Error("Attachment fingerprint mismatch.");
+    target.data = encode(raw);
+    return e;
+  };
+  const run = async () => {
+    const result: Event[] = [];
+    for (let i = 0; i < rows.length; i += 64)
+      result.push(...(await Promise.all(rows.slice(i, i + 64).map(decode))));
+    return result;
+  };
+  return Dexie.currentTransaction ? Dexie.waitFor(run()) : run();
+}
+
+export async function engagementIds() {
+  return (await db.events.orderBy("eng").uniqueKeys()) as string[];
+}
+export async function engagementHeaders(ids: string[]) {
+  const headers: Event[] = [];
+  for (const eng of ids) {
+    const root = await db.roots.get(eng);
+    if (root) {
+      const record = await db.events.get(root.id);
+      if (record && record.eng === eng && !("ref" in record))
+        headers.push(await readEvent(record));
+    } else {
+      // Legacy folders have no catalogue. Inspect just metadata on opening the picker.
+      const previous = await db.events.where({ eng }).toArray();
+      for (const row of previous) {
+        if ("ref" in row) continue;
+        const e = await readEvent(row);
+        if (e.payload.kind === "eng") {
+          headers.push(e);
+          break;
+        }
+      }
+    }
+  }
+  return headers;
+}
+// Scope memoisation to one visible engagement. The event store is append-only.
+// Re-read the keys on every live query, fetching only previously unseen records.
+export function engagementReader(eng: string) {
+  let known = new Map<string, Event>();
+  return async () => {
+    const held = new Set(
+      (await db.outbox
+        .where({ eng })
+        .filter((o) => !!o.held)
+        .primaryKeys()) as string[],
+    );
+    const ids = (
+      (await db.events.where({ eng }).primaryKeys()) as string[]
+    ).filter((id) => !held.has(id));
+    const missing = ids.filter((id) => !known.has(id));
+    const next = new Map(known);
+    for (let start = 0; start < missing.length; start += 512) {
+      const rows = await decodeRows(
+        await db.events.bulkGet(missing.slice(start, start + 512)),
+      );
+      for (const row of rows) next.set(row.id, row);
+    }
+    const events = ids.map((id) => next.get(id)!);
+    known = new Map(events.map((e) => [e.id, e]));
+    return { eng, events };
+  };
 }
 export async function heldEvents(eng: string) {
   const grant = await db.grants.get(eng);
   if (!grant || expired(grant)) return [];
-  const ids = (await db.outbox.where({ eng }).toArray())
-    .filter((e) => e.held)
-    .map((e) => e.id);
-  return Promise.all(
-    (await db.events.bulkGet(ids)).map((row) => readEvent(row!)),
-  );
+  const ids = await db.outbox
+    .where({ eng })
+    .filter((e) => !!e.held)
+    .primaryKeys();
+  return decodeRows(await db.events.bulkGet(ids as string[]));
 }
 export async function openVault(password: string) {
   const config = await db.config.get("vault");
@@ -145,14 +297,11 @@ export async function enableVault(password: string) {
   const s = salt(),
     k = await derive(password, s),
     check = await seal(k, "vault", new Uint8Array());
-  const events = await allEvents();
-  const encrypted = await Promise.all(events.map((e) => lockEvent(e, k)));
+  const events = await decodeRows(await db.events.toArray());
+  const encrypted = await prepareBatch(events, k);
   await db.transaction(
     "rw",
-    db.events,
-    db.config,
-    db.parts,
-    db.firms,
+    [db.events, db.config, db.parts, db.firms, db.blobs, db.roots],
     async () => {
       for (const row of await db.firms.toArray()) {
         if (typeof row.data !== "string")
@@ -168,7 +317,8 @@ export async function enableVault(password: string) {
       if ((await db.events.count()) !== events.length)
         throw Error("Workspace changed. Please retry.");
       await db.config.add({ id: "vault", salt: s, check });
-      await db.events.bulkPut(encrypted);
+      await db.blobs.clear();
+      await persist(encrypted, true);
     },
   );
   key = k;
@@ -182,10 +332,7 @@ async function checkVault() {
 export async function save(events: Event[], expected?: Event[]) {
   await db.transaction(
     "rw",
-    db.events,
-    db.outbox,
-    db.config,
-    db.grants,
+    [db.events, db.outbox, db.config, db.grants, db.blobs, db.roots],
     async () => {
       const grants = new Map(
         (await db.grants.toArray()).map((g) => [g.eng, g]),
@@ -216,7 +363,7 @@ export async function save(events: Event[], expected?: Event[]) {
         ) {
           const previous = await db.events.where({ eng }).toArray();
           const protectedIds = new Set(
-            (await Dexie.waitFor(Promise.all(previous.map(readEvent))))
+            (await decodeRows(previous.filter((v) => !("ref" in v))))
               .filter(permanent)
               .map((e) => e.target),
           );
@@ -233,13 +380,8 @@ export async function save(events: Event[], expected?: Event[]) {
           if (grants.has(eng))
             throw Error("Shared files require a connected filing command.");
           const stored = await db.events.where({ eng }).toArray();
-          await Dexie.waitFor(
-            (async () =>
-              verifyFiling([
-                ...(await Promise.all(stored.map(readEvent))),
-                ...extra,
-              ]))(),
-          );
+          const prior = await decodeRows(stored);
+          await Dexie.waitFor(verifyFiling([...prior, ...extra]));
         } else if (await db.events.get(filingId(eng)))
           throw Error(
             "Read-only after the report date. Record changes in File assembly.",
@@ -260,9 +402,7 @@ export async function save(events: Event[], expected?: Event[]) {
       if (expected && events.some(touchesProgramme))
         validateProgrammes([...expected, ...events]);
       await checkVault();
-      await db.events.bulkAdd(
-        await Dexie.waitFor(Promise.all(events.map((e) => lockEvent(e)))),
-      );
+      await persist(await Dexie.waitFor(prepareBatch(events)));
       await db.outbox.bulkAdd(events.map(({ id, eng }) => ({ id, eng })));
     },
   );
@@ -305,67 +445,74 @@ export async function seed() {
     "Consulting services",
   ];
   let total = 0;
-  for (const [i, supplier] of names.entries()) {
-    const cents = [
-        485000, 129800, 324050, 87500, 214500, 660000, 152000, 99890, 550000,
-        72500, 132000, 383000,
-      ][i],
-      date = "2026-06-" + (18 - i).toString().padStart(2, "0"),
-      invoice = "INV-" + (1048 - i * 3),
-      target = uuid();
-    total += cents;
-    ev.push(
-      event(
-        eng,
-        {
-          kind: "row",
-          value: {
-            supplier,
-            cents,
-            date,
-            invoice,
-            description: descriptions[i],
-            source: "June purchases.csv",
-            line: i + 2,
-            currency: "AUD",
-          },
-        },
-        target,
-      ),
-    );
-    if (i === 6) continue;
-    const doc = uuid(),
-      { value, info } = await inspectPdf(
-        await demoPDF(
-          supplier,
-          invoice,
-          cents + (i === 2 ? 5000 : 0),
-          date,
-          descriptions[i],
-        ),
-      );
-    ev.push({
-      ...event(eng, { kind: "doc", value }, doc),
-      extensions: { [extractionKey]: info },
-    });
-    if ([1, 2, 4, 5, 8, 10].includes(i))
+  const batch = ocrBatch();
+  try {
+    for (const [i, supplier] of names.entries()) {
+      const cents = [
+          485000, 129800, 324050, 87500, 214500, 660000, 152000, 99890, 550000,
+          72500, 132000, 383000,
+        ][i],
+        date = "2026-06-" + (18 - i).toString().padStart(2, "0"),
+        invoice = "INV-" + (1048 - i * 3),
+        target = uuid();
+      total += cents;
       ev.push(
         event(
           eng,
           {
-            kind: "decision",
+            kind: "row",
             value: {
-              links: [{ doc, region: value.region }],
-              status: i === 2 ? "Exception" : "Matched",
-              reason:
-                i === 2 ? "Total differs from ledger" : "Agreed to invoice",
+              supplier,
+              cents,
+              date,
+              invoice,
+              description: descriptions[i],
+              source: "June purchases.csv",
+              line: i + 2,
+              currency: "AUD",
             },
           },
           target,
-          [],
-          "Demo preparer",
         ),
       );
+      if (i === 6) continue;
+      const doc = uuid(),
+        { value, info } = await inspectPdf(
+          await demoPDF(
+            supplier,
+            invoice,
+            cents + (i === 2 ? 5000 : 0),
+            date,
+            descriptions[i],
+          ),
+          undefined,
+          batch,
+        );
+      ev.push({
+        ...event(eng, { kind: "doc", value }, doc),
+        extensions: { [extractionKey]: info },
+      });
+      if ([1, 2, 4, 5, 8, 10].includes(i))
+        ev.push(
+          event(
+            eng,
+            {
+              kind: "decision",
+              value: {
+                links: [{ doc, region: value.region }],
+                status: i === 2 ? "Exception" : "Matched",
+                reason:
+                  i === 2 ? "Total differs from ledger" : "Agreed to invoice",
+              },
+            },
+            target,
+            [],
+            "Demo preparer",
+          ),
+        );
+    }
+  } finally {
+    await batch.close();
   }
   ev.push(
     event(eng, {
@@ -660,12 +807,14 @@ async function syncOne(
       command.payload.kind !== "filing")
   )
     throw Error("Reconnect and sync all outstanding work first.");
-  const queue = await Promise.all(
-    (await db.events.bulkGet(pending.map((p) => p.id))).map((e) => {
-      if (!e) throw Error("Missing outbound record");
-      return readEvent(e);
-    }),
+  // Read outbound attachment bytes only when their transfer batch is ready.
+  const storedPending = await db.events.bulkGet(pending.map((p) => p.id));
+  const binaries = new Map(
+    storedPending.flatMap((row) =>
+      row && "ref" in row ? [[row.id, row] as const] : [],
+    ),
   );
+  const queue = await decodeRows(storedPending, false);
   if (queue.some((e) => e.payload.kind === "filing"))
     throw Error("Keep standalone archives separate from live server files.");
   if (command) queue.push(command);
@@ -808,16 +957,28 @@ async function syncOne(
         (count && (order(e) >= 4 || order(e) !== order(queue[0])))
       )
         break;
-      size += JSON.stringify(e).length;
+      const detached = binaries.get(e.id);
+      const length = detached?.length ?? attachment(e)?.data.length ?? 0;
+      size +=
+        length > 1000000
+          ? 1000001
+          : JSON.stringify(e).length + (detached ? length : 0);
       if (count && size > 1000000) break;
       count++;
       if (size > 1000000 || order(e) >= 4) break;
     }
-    const sent = queue.splice(0, count),
-      res = await request({
-        ...position,
-        events: await Promise.all(sent.map((e) => stage(e, transfer))),
-      });
+    const sent = queue.splice(0, count);
+    const restored = await decodeRows(
+      sent.flatMap((e) => binaries.get(e.id) ?? []),
+    );
+    let index = 0;
+    for (const [i, event] of sent.entries()) {
+      if (binaries.has(event.id)) sent[i] = restored[index++];
+    }
+    const res = await request({
+      ...position,
+      events: await Promise.all(sent.map((e) => stage(e, transfer))),
+    });
     if (res.frozen) {
       // A different device froze the file while this one was offline. Pull the
       // authoritative journal first. Unacknowledged edits stay on this device.
@@ -853,10 +1014,19 @@ async function syncOne(
         consumed.push(
           ...(await receive(e, res.blobs[e.id], transfer, db.parts, key)),
         );
-    const sealed = await Promise.all(incoming.map((e) => lockEvent(e)));
+    const sealed = await prepareBatch(incoming);
     await db.transaction(
       "rw",
-      [db.events, db.outbox, db.config, db.receipts, db.parts, db.grants],
+      [
+        db.events,
+        db.outbox,
+        db.config,
+        db.receipts,
+        db.parts,
+        db.grants,
+        db.blobs,
+        db.roots,
+      ],
       async () => {
         // A late response must never reopen a lock or replace a newer login.
         const latest = await db.grants.get(eng);
@@ -882,16 +1052,18 @@ async function syncOne(
           await db.receipts.bulkPut(
             Object.entries(res.actors).map(([id, actor]) => ({ id, actor })),
           );
+        const existing = await db.events.bulkGet(incoming.map((e) => e.id));
+        const fresh: Prepared[] = [];
         for (const [i, e] of incoming.entries()) {
-          const old = await db.events.get(e.id);
-          if (!old) await db.events.add(sealed[i]);
+          const old = existing[i];
+          if (!old) fresh.push(sealed[i]);
           else if (
-            JSON.stringify(
-              eventSchema.parse(await Dexie.waitFor(readEvent(old))),
-            ) !== JSON.stringify(e)
+            JSON.stringify(eventSchema.parse((await decodeRows([old]))[0])) !==
+            JSON.stringify(e)
           )
             throw Error("Event ID collision");
         }
+        if (fresh.length) await persist(fresh);
         await db.outbox.bulkDelete([...sent, ...incoming].map((e) => e.id));
         if (incoming.some((e) => e.payload.kind === "filing")) {
           await db.outbox.where({ eng }).modify({ held: true });
@@ -903,5 +1075,49 @@ async function syncOne(
     position = { cursor: res.cursor, last: res.last };
     localStorage.setItem(cursorKey, JSON.stringify(position));
     more = res.more;
+  }
+}
+
+// Secondary index only. No clear text or document hash is written outside the
+// encrypted event store. The ID is the existing local event target, not a hash.
+export async function readPageIndex(id: string, digest: string) {
+  if (!key) return;
+  try {
+    const r = await db.search.get(id);
+    if (r) {
+      const value = JSON.parse(
+        new TextDecoder().decode(
+          await unseal(key, "search/v1/" + r.id, r.data),
+        ),
+      );
+      if (
+        value.digest === digest &&
+        Array.isArray(value.pages) &&
+        value.pages.every((v: unknown) => typeof v === "string")
+      )
+        return value.pages as string[];
+    }
+  } catch {
+    /* Ignore and rebuild a missing or damaged secondary index. */
+  }
+}
+export async function writePageIndex(
+  id: string,
+  digest: string,
+  pages: string[],
+) {
+  if (!key) return;
+  try {
+    const data = await seal(
+      key,
+      "search/v1/" + id,
+      new TextEncoder().encode(JSON.stringify({ digest, pages })),
+    );
+    await db.transaction("rw", db.search, async () => {
+      await db.search.put({ id, at: Date.now(), data });
+      await db.search.orderBy("at").reverse().offset(64).delete();
+    });
+  } catch {
+    /* Storage pressure must not stop the search. */
   }
 }

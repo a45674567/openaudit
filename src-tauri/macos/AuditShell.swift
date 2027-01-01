@@ -277,3 +277,57 @@ public func openauditUpdate(_ pointer: UnsafeMutableRawPointer, _ json: UnsafePo
         notify(web, "ready")
     }
 }
+
+// Work on caller-supplied bytes only. The Rust command runs off the WebKit UI thread.
+// Page zero is a raster OCR request. Positive pages are tiny PDF previews.
+import PDFKit
+import Vision
+import ImageIO
+import Darwin
+
+func evidencePreview(_ bytes: Data, page: Int) -> String? {
+    guard !bytes.isEmpty, bytes.count <= 32_000_000, page >= 0 else { return nil }
+    if page > 0 {
+        guard let pdf = PDFDocument(data: bytes), !pdf.isLocked,
+              page <= pdf.pageCount, let sheet = pdf.page(at: page - 1) else { return nil }
+        let rect = sheet.bounds(for: .cropBox)
+        guard rect.width > 0, rect.height > 0, rect.height / rect.width < 4 else { return nil }
+        let size = NSSize(width: 88, height: 88 * rect.height / rect.width)
+        let thumbnail = sheet.thumbnail(of: size, for: .cropBox)
+        guard let tiff = thumbnail.tiffRepresentation,
+              let image = NSBitmapImageRep(data: tiff),
+              let png = image.representation(using: .png, properties: [:]) else { return nil }
+        return png.base64EncodedString()
+    }
+    guard let source = CGImageSourceCreateWithData(bytes as CFData, nil) else { return nil }
+    let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                    kCGImageSourceThumbnailMaxPixelSize: 3200]
+    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    request.usesLanguageCorrection = false
+    let handler = VNImageRequestHandler(cgImage: image, options: [:])
+    do {
+        try handler.perform([request])
+        let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first }
+        guard let confidence = lines.map({ $0.confidence }).min() else { return nil }
+        let text = lines.map { $0.string }.joined(separator: "\n")
+        guard !text.isEmpty, text.utf8.count < 1_000_000 else { return nil }
+        let output = try JSONSerialization.data(withJSONObject: ["text": text, "confidence": Double(confidence) * 100])
+        return String(data: output, encoding: .utf8)
+    } catch { return nil }
+}
+
+@_cdecl("openaudit_evidence")
+public func openauditEvidence(_ encoded: UnsafePointer<CChar>, _ page: UInt32) -> UnsafeMutablePointer<CChar>? {
+    autoreleasepool {
+        guard let data = Data(base64Encoded: String(cString: encoded)),
+              let result = evidencePreview(data, page: Int(page)) else { return nil }
+        return result.withCString { strdup($0) }
+    }
+}
+
+@_cdecl("openaudit_free_result")
+public func openauditFreeResult(_ result: UnsafeMutablePointer<CChar>) {
+    free(result)
+}

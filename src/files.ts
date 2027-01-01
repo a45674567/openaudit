@@ -44,7 +44,7 @@ import { summarise } from "./leads";
 import { project, hits } from "./sampling";
 import { compare } from "./balance";
 import { readiness, levels, materialityBand } from "./audit";
-import Excel from "exceljs";
+import type Excel from "exceljs";
 import Papa from "papaparse";
 import JSZip from "jszip";
 import { insertMarker } from "./drill";
@@ -76,7 +76,7 @@ export async function sheet(file: File) {
     if (result.errors.length) throw Error(result.errors[0].message);
     return result.data;
   }
-  const book = new Excel.Workbook();
+  const book = new (await import("exceljs")).default.Workbook();
   await book.xlsx.load(await file.arrayBuffer());
   const rows: string[][] = [];
   book.worksheets[0].eachRow({ includeEmpty: true }, (row) => {
@@ -155,7 +155,7 @@ export { snapshot, restore } from "./archive";
 import { checkRecord } from "./verification";
 export async function workbook(events: Event[], exercise = false) {
   const { docs, rows, state } = current(events),
-    book = new Excel.Workbook(),
+    book = new (await import("exceljs")).default.Workbook(),
     zip = new JSZip();
   function tab(name: string, labels: string[]) {
     const t = book.addWorksheet(name, {

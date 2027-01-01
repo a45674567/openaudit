@@ -2,6 +2,10 @@
 
 This log covers changes since version 0.25. See [GitHub Releases](https://github.com/a45674567/openaudit/releases) for the exact changes and downloads by version.
 
+## 0.100–0.105 · Performance engineering
+
+[Version 0.105.0](PERFORMANCE.md) combines evidence reuse, scoped local data, deferred workflow loading, reusable ledger analysis, macOS previews and background exports. Back up existing workspaces before the local storage upgrade.
+
 ## 0.90–0.99 · Training and evaluation
 
 Practise risk, sampling and evidence in a [standalone exercise](TRAINING.md) with two final cases. [Research](WORKFLOWS.md#local-research-and-excel-handoff) adds a local worksheet and checks quoted passages before showing optional model notes. Prepare an [independent review packet](PRACTICE.md#production-decision-evidence) bound to the tested commit. All decisions start pending.

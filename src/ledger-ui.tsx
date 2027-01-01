@@ -1,7 +1,7 @@
 import { JournalReview } from "./advanced-ui";
 import type { JournalRules } from "./advanced";
 
-import { useState } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import type { Result } from "./ledger";
 import { Reconciliation } from "./balance-ui";
 import { current, type Event } from "./core";
@@ -22,7 +22,15 @@ export function Ledger({
     [error, E] = useState(""),
     [result, R] = useState<Result>(),
     [table, T] = useState("trial_balance");
-  const { heads, approved } = current(events);
+  const session = useRef<AbortController | null>(null);
+  useEffect(() => () => session.current?.abort(), []);
+  function cancel() {
+    session.current?.abort();
+    session.current = null;
+    R(undefined);
+    B(false);
+  }
+  const { heads, approved } = useMemo(() => current(events), [events]);
   const prior = events.flatMap((e) =>
     e.payload.kind === "ledger" ? [{ id: e.id, p: e.payload }] : [],
   );
@@ -49,24 +57,37 @@ export function Ledger({
     id = "",
     rules?: JournalRules,
   ) {
+    if (!rules) cancel();
+    const controller = session.current ?? new AbortController();
+    session.current = controller;
     try {
       B(true);
       E("");
       if (!rules) R(undefined);
       select(id);
-      const res = await (await import("./ledger")).analyseLedger(source, rules);
+      const res =
+        rules && result
+          ? await result.rerun(rules)
+          : await (
+              await import("./ledger")
+            ).analyseLedger(source, controller.signal);
+      if (controller.signal.aborted) return;
       if (
         source instanceof File &&
         !prior.some(({ p }) => p.sourceHash === res.payload.sourceHash)
       )
         await append(res.payload);
+      if (controller.signal.aborted) return;
       T(rules ? "journal_findings" : "trial_balance");
       setRevision((n) => n + 1);
       R(res);
     } catch (e) {
-      E(String(e));
+      if (!controller.signal.aborted) {
+        cancel();
+        E(String(e));
+      }
     } finally {
-      B(false);
+      if (!controller.signal.aborted) B(false);
     }
   }
   const rows = result?.tables[table] || [];
@@ -95,6 +116,7 @@ export function Ledger({
         />
       </label>
       {busy && <p role="status">Testing ledger locally…</p>}
+      {busy && <button onClick={cancel}>Cancel ledger task</button>}
       {error && <p role="alert">{error}</p>}
       {prior.map(({ id, p }) => (
         <button
@@ -171,7 +193,23 @@ export function Ledger({
               <p>No rows in this result.</p>
             )}
           </div>
-          <button onClick={() => download("Ledger-results.zip", result.pack)}>
+          <button
+            disabled={busy}
+            onClick={async () => {
+              const signal = session.current?.signal;
+              if (!signal) return;
+              try {
+                B(true);
+                E("");
+                const zip = await result.pack();
+                if (!signal.aborted) await download("Ledger-results.zip", zip);
+              } catch (e) {
+                if (!signal.aborted) E(String(e));
+              } finally {
+                if (!signal.aborted) B(false);
+              }
+            }}
+          >
             Export all tables · Parquet ZIP
           </button>
         </div>

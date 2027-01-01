@@ -1,4 +1,4 @@
-import Excel from "exceljs";
+import type Excel from "exceljs";
 import { decimal, type Event } from "./core.ts";
 import {
   accountBasis,
@@ -326,7 +326,7 @@ export async function markReturn(
 export async function wordExceptions(record: ReturnRecord) {
   record = returned.parse(record);
   if (!record.word) throw Error("Expected a Word comparison.");
-  return exceptionLog(new Excel.Workbook(), record);
+  return exceptionLog(new (await import("exceljs")).default.Workbook(), record);
 }
 async function exceptionLog(copy: Excel.Workbook, record: ReturnRecord) {
   const log = copy.addWorksheet("Exceptions", {

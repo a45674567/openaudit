@@ -513,6 +513,7 @@
   box-shadow: 0 2px 3px #0004;
 }
 .pageMini span,
+.pageMini img,
 .pageMini canvas {
   position: absolute;
   inset: 0;

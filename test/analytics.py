@@ -34,12 +34,15 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         p.get_by_text('Testing ledger locally…', exact=True).wait_for(state='hidden')
         assert message in p.locator('.content').inner_text(),p.locator('.content').inner_text()[:2000]
 
+    workers=[]
+    p.on("worker",lambda w: workers.append(w.url))
     click("Analytics")
     p.get_by_label("Run full-population tests",exact=True).set_input_files('examples/indicators.csv')
     p.get_by_label('At least (AUD)').fill('10000.01')
     p.get_by_label('Conditions required').select_option('3')
     click('Run journal rules')
     wait_for_count("8 accepted · 1 rejected · 7 non-zero postings · 2 findings")
+    assert sum('duckdb-browser' in url for url in workers)==1,workers
     assert p.locator('.ledger tbody tr').count()==2
     click('Account pairs')
     pairs=p.locator('.ledger tbody tr').evaluate_all('rs=>rs.map(r=>Array.from(r.cells,c=>c.textContent))')

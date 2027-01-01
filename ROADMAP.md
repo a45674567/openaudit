@@ -1,8 +1,10 @@
 # OpenAudit pilot roadmap
 
-Version 0.99 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.105 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
+
+[0.100–0.105 performance engineering](docs/PERFORMANCE.md) covers evidence, local storage, startup, ledger reruns, macOS acceleration and background processing. Hardware profiling and independent assessments remain open.
 
 [0.90–0.99 training and evaluation](docs/WORKFLOWS.md#offline-training) adds an isolated workshop, a second assessment case, local spaced review, [cited research and an Excel worksheet](docs/WORKFLOWS.md#local-research-and-excel-handoff). [Independent assessment and authorisation](docs/ASSESSMENTS.md) remain outstanding. Real client use is blocked. Hardware validation and model training remain deferred.
 

@@ -1,7 +1,7 @@
 import { triggers } from "./methodology";
 import { weeklyPlan } from "./capacity";
 import { decimal } from "./core";
-import Excel from "exceljs";
+import type Excel from "exceljs";
 import { firmState, select, type Entry } from "./firm";
 export function fields(d: Entry["data"]) {
   return Object.entries(d).flatMap(([k, v]): [string, string][] => {
@@ -23,7 +23,7 @@ export async function firmBook(
   first = today,
   limit = "38",
 ) {
-  const b = new Excel.Workbook(),
+  const b = new (await import("exceljs")).default.Workbook(),
     s = firmState(entries, today);
   function sheet(
     name: string,

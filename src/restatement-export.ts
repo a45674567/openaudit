@@ -1,4 +1,4 @@
-import Excel from "exceljs";
+import type Excel from "exceljs";
 import type { Comparison } from "./continuity.ts";
 import { reconcile, type Change, type Row } from "./restatement.ts";
 function describe(side: Row["previous"]) {
@@ -14,7 +14,7 @@ function describe(side: Row["previous"]) {
 }
 export async function scheduleWorkbook(data: Comparison, entries: Change[]) {
   const report = reconcile(data, entries);
-  const book = new Excel.Workbook();
+  const book = new (await import("exceljs")).default.Workbook();
   function tab(name: string, headers: string[], widths: number[]) {
     const s = book.addWorksheet(name, {
       views: [{ state: "frozen", ySplit: 1 }],

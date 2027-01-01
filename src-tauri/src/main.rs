@@ -18,6 +18,34 @@ fn mac_shell(window: tauri::WebviewWindow, state: String) -> Result<(), String> 
         .map_err(|e| e.to_string())
 }
 
+#[cfg(target_os = "macos")]
+#[tauri::command]
+async fn mac_evidence(data: String, page: u32) -> Result<String, String> {
+    use std::ffi::{c_char, CStr, CString};
+    extern "C" {
+        fn openaudit_evidence(input: *const c_char, page: u32) -> *mut c_char;
+        fn openaudit_free_result(output: *mut c_char);
+    }
+    if data.len() > 43_000_000 {
+        return Err("Use the standard renderer for this file".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let input = CString::new(data).map_err(|e| e.to_string())?;
+        // Swift only borrows input during the call and returns a strdup allocation.
+        unsafe {
+            let output = openaudit_evidence(input.as_ptr(), page);
+            if output.is_null() {
+                return Err(String::from("Native preview unavailable"));
+            }
+            let result = CStr::from_ptr(output).to_string_lossy().into_owned();
+            openaudit_free_result(output);
+            Ok(result)
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 mod placement;
 fn screen_key(m: &tauri::Monitor) -> String {
     let area = m.work_area();
@@ -122,6 +150,7 @@ fn main() {
     #[cfg(target_os = "macos")]
     let builder = builder.invoke_handler(tauri::generate_handler![
         mac_shell,
+        mac_evidence,
         companion,
         workspace_displays
     ]);

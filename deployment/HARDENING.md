@@ -335,3 +335,9 @@ Keyword search, Excel export and synthetic training work offline without a model
 The embedded training frame has an opaque origin with scripts only. Keep that sandbox intact. Open the standalone exercise only from a verified download in a private training profile. Opt-in review progress uses browser storage for that file. The browser may share, deny or evict local file storage. Use Exit and erase before sharing the device and clear the profile separately if deletion cannot be confirmed. The training content is visible in the HTML. It is unsuitable for certification.
 
 Prepare pending [decision records](../docs/PRACTICE.md#production-decision-evidence) in a restricted local directory outside the repository. Preserve original reports and verify reviewer independence, signatures and dates separately. Do not publish assessment packets with releases.
+
+## Local performance caches
+
+The 0.105 client stores new document and ledger bytes separately. Vault records use individual event identifiers and authenticated encryption for each attachment. A read checks its content fingerprint before use. IDs, sizes and access metadata can still be visible locally. Enable the vault before importing synthetic material. The optional macOS Vision setting is local to the device and disabled by default.
+
+Research reuses up to 24 documents in the open view. With an unlocked vault it can also keep encrypted page text for up to 64 documents on the device. Each entry is bound to its identifier and checked against the source digest. Documents over 256 Ki characters are searched without persisting their text. A damaged index is ignored and rebuilt. The index is disposable and excluded from sync and portable files. Follow the [upgrade procedure](../docs/PERFORMANCE.md#upgrade-a-pilot) before switching versions. To retire a test profile, verify recovery first and clear the entire local application profile, including IndexedDB and browser caches.

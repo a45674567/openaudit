@@ -1,4 +1,4 @@
-import Excel from "exceljs";
+import type Excel from "exceljs";
 import { current, type Event } from "./core.ts";
 import { financialAt, financialSources, sourceRows } from "./financial.ts";
 import { basisSchema } from "./verification.ts";
@@ -241,7 +241,7 @@ export async function reviewWorkbook(
     )
       throw Error("The reviewed source changed. Inspect the workbook again.");
   }
-  const book = new Excel.Workbook();
+  const book = new (await import("exceljs")).default.Workbook();
   const ws = book.addWorksheet("Balance review", {
     views: [{ state: "frozen", ySplit: 1 }],
   });

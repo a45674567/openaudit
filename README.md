@@ -34,6 +34,8 @@ The [studio workspace](docs/WORKFLOWS.md#studio-workspace) opens in **Charcoal**
 
 Choose **Export → Excel evidence pack**. Extract the ZIP and keep the evidence folder beside the workbook so the links work. To try a second review, follow the [engagement guide](docs/GUIDE.md#try-the-workflow).
 
+[Performance and upgrade guide](docs/PERFORMANCE.md) covers offline updates, large invoice lists, reusable ledger sessions and optional Apple Vision OCR. Back up your synthetic workspace before upgrading.
+
 ## Inside an engagement
 
 | Workflow | Preview |

@@ -4,7 +4,7 @@ import {
   inspectReview,
 } from "./balance-review.ts";
 import { linkRows } from "./financial.ts";
-import Excel from "exceljs";
+import type Excel from "exceljs";
 import { current, event, isFrozen, type Event } from "./core.ts";
 import { hash } from "./bytes.ts";
 
@@ -208,7 +208,7 @@ export async function readWorkbook(file: File) {
     throw Error("Choose a macro-free XLSX file up to 10 MB.");
   const raw = await file.arrayBuffer();
   checkPackage(raw);
-  const book = new Excel.Workbook();
+  const book = new (await import("exceljs")).default.Workbook();
   await book.xlsx.load(raw);
   return { book, digest: await hash(new Uint8Array(raw)) };
 }
@@ -222,7 +222,7 @@ export function validateLinks(book: Excel.Workbook, events: Event[]) {
   verifyBalances(book, linkRows(events));
 }
 export async function refreshOffice(events: Event[]) {
-  const book = new Excel.Workbook();
+  const book = new (await import("exceljs")).default.Workbook();
   addExchange(book, events);
   if (!book.worksheets.length)
     throw Error("Add a reviewed schedule or draft first.");

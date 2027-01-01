@@ -95,7 +95,7 @@ if __name__ == '__main__':
     parser.add_argument("directory", type=Path)
     parser.add_argument("--commit", required=True)
     parser.add_argument("-o", "--output", type=Path)
-    parser.add_argument("--version", action="version", version="openaudit-readiness 0.99.0")
+    parser.add_argument("--version", action="version", version="openaudit-readiness 0.105.0")
     parser.add_argument("--prepare", action="store_true", help="Create a new directory of pending reviews")
     args = parser.parse_args()
     if args.prepare:

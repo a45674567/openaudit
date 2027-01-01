@@ -2,6 +2,8 @@
 
 Use synthetic data only. Start with the first invoice or jump to a procedure from the [documentation index](README.md).
 
+For existing local files, follow the [upgrade checklist](PERFORMANCE.md#upgrade-a-pilot) before opening them in 0.105.
+
 ## Try the workflow
 
 1. Select Northline. Check the highlighted total against the listing. Open the match score for the five rules. Drag on the invoice to replace the region. Accept the suggestion, or enter a note to flag or reject. The score is a heuristic. Strong suggestions start at 90, possible at 65. Lower scores, conflicts and mismatches require reasons.

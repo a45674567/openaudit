@@ -1,11 +1,17 @@
+import { pdfBatch } from "./pdf";
 import { download } from "./files";
 import { consult, triage, type Citation } from "./local-triage";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Doc } from "./core";
-import { openPdf } from "./pdf";
+import { pageIndex } from "./page-index";
 import { Viewer } from "./viewer";
 type Hit = { page: number; doc: Doc; quote: string; score: number };
-async function search(files: Doc[], question: string) {
+async function search(
+  files: Doc[],
+  question: string,
+  pages: ReturnType<typeof pageIndex>,
+  signal: AbortSignal,
+) {
   const terms = [
     ...new Set(
       question
@@ -16,16 +22,13 @@ async function search(files: Doc[], question: string) {
   ];
   const hits: Hit[] = [];
   if (!terms.length) throw Error("Enter search terms");
-  for (const doc of files) {
-    const pdf = await openPdf(doc.data);
-    try {
-      for (let page = 1; page <= pdf.numPages; page++) {
-        const items = await (await pdf.getPage(page)).getTextContent();
-        let text = items.items
-          .map((i) => ("str" in i ? i.str : ""))
-          .join(" ")
-          .replace(/\s+/g, " ")
-          .trim();
+  const parser = pdfBatch();
+  try {
+    for (const doc of files) {
+      if (signal.aborted) return [];
+      let page = 0;
+      for await (let text of pages(doc, signal, parser)) {
+        page++;
         if (!text && page === 1)
           text = [doc.supplier, doc.invoice, doc.date, doc.abn, doc.gst].join(
             " ",
@@ -44,13 +47,20 @@ async function search(files: Doc[], question: string) {
           });
         }
       }
-    } finally {
-      await pdf.loadingTask.destroy();
+      if (hits.length > 30) {
+        hits.sort((a, b) => b.score - a.score);
+        hits.length = 30;
+      }
     }
+  } finally {
+    parser.close();
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, 30);
 }
 export function Research({ docs }: { docs: Doc[] }) {
+  const [pages] = useState(() => pageIndex());
+  const job = useRef<AbortController | null>(null);
+  useEffect(() => () => job.current?.abort(), []);
   const [hits, H] = useState<Hit[]>([]),
     [error, E] = useState(""),
     [question, Q] = useState(""),
@@ -89,17 +99,23 @@ export function Research({ docs }: { docs: Doc[] }) {
             H([]);
             suggest(undefined);
             Q(query);
+            const controller = new AbortController();
+            job.current = controller;
             const results = await search(
               fields.get("doc")
                 ? docs.filter((d) => d.id === fields.get("doc"))
                 : docs,
               query,
+              pages,
+              controller.signal,
             );
+            if (controller.signal.aborted) return;
             H(results);
             if (!results.length) E("No matching passages.");
           } catch (e) {
             E(String(e));
           } finally {
+            job.current = null;
             B(false);
           }
         }}
@@ -123,6 +139,9 @@ export function Research({ docs }: { docs: Doc[] }) {
           Search evidence
         </button>
       </form>
+      {busy && job.current && (
+        <button onClick={() => job.current?.abort()}>Cancel search</button>
+      )}
       {busy && <p role="status">Working locally…</p>}
       {error && <p role="alert">{error}</p>}
       {hits.length > 0 && (

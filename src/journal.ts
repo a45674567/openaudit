@@ -11,7 +11,7 @@ export async function journalTests(
   const amount = side === "debit" ? "dr" : side === "credit" ? "cr" : "dr+cr";
   // Interpolate only validated decimal literals, bounded integers and fixed expressions.
   await conn.query(`
- CREATE TABLE journal_signals AS
+ CREATE OR REPLACE TABLE journal_signals AS
  WITH by_user AS (
     SELECT lower(trim(entered_by)) AS username,count(DISTINCT journal) AS journals
     FROM ledger WHERE nullif(trim(entered_by),'') IS NOT NULL GROUP BY 1
@@ -23,9 +23,9 @@ export async function journalTests(
     FROM ledger LEFT JOIN by_user ON lower(trim(entered_by))=username WHERE dr+cr>0
  )
  SELECT *,large_amount::INT+infrequent_user::INT+manual_close::INT AS signals FROM indicators;
- CREATE TABLE journal_findings AS SELECT * FROM journal_signals WHERE signals>=${minSignals} ORDER BY signals DESC,record;
- CREATE TABLE posting_accounts AS SELECT journal,account,min(record) AS example FROM ledger WHERE dr+cr>0 GROUP BY journal,account;
- CREATE TABLE sizes AS SELECT journal,count(*) AS accounts FROM posting_accounts GROUP BY journal;
+ CREATE OR REPLACE TABLE journal_findings AS SELECT * FROM journal_signals WHERE signals>=${minSignals} ORDER BY signals DESC,record;
+ CREATE OR REPLACE TABLE posting_accounts AS SELECT journal,account,min(record) AS example FROM ledger WHERE dr+cr>0 GROUP BY journal,account;
+ CREATE OR REPLACE TABLE sizes AS SELECT journal,count(*) AS accounts FROM posting_accounts GROUP BY journal;
  `);
   const population: {
     tested: number;
@@ -44,8 +44,8 @@ export async function journalTests(
   const skipped = population.combinations > 250000;
   // Materialise the bounded population before the self join, including for a skipped run.
   await conn.query(`
- CREATE TABLE bounded_accounts AS SELECT a.* FROM posting_accounts a JOIN sizes USING(journal) WHERE ${skipped ? "false" : "accounts<=32"};
- CREATE TABLE account_pairs AS SELECT a.account AS account_a,b.account AS account_b,
+ CREATE OR REPLACE TABLE bounded_accounts AS SELECT a.* FROM posting_accounts a JOIN sizes USING(journal) WHERE ${skipped ? "false" : "accounts<=32"};
+ CREATE OR REPLACE TABLE account_pairs AS SELECT a.account AS account_a,b.account AS account_b,
   count(*)::INT AS journals,count(*)<=${rarePair} AS rare,
   min(a.journal) AS example_journal,arg_min(a.example,a.journal) AS record_a,arg_min(b.example,a.journal) AS record_b
   FROM bounded_accounts a JOIN bounded_accounts b ON a.journal=b.journal AND a.account<b.account

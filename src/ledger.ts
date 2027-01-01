@@ -14,13 +14,14 @@ import type { JournalRules } from "./advanced";
 export type Result = {
   payload: Item<"ledger">;
   tables: Record<string, Record<string, string>[]>;
-  pack: Uint8Array;
+  pack: () => Promise<Uint8Array>;
+  rerun: (rules: JournalRules) => Promise<Result>;
   advanced?: Awaited<ReturnType<typeof journalTests>>;
   controls: Inputs["movements"] | string;
 };
 export async function analyseLedger(
   source: File | Item<"ledger">,
-  rules?: JournalRules,
+  signal: AbortSignal,
 ): Promise<Result> {
   if (source instanceof File && source.size > 150_000_000)
     throw Error("Use a CSV under 150 MB or the standalone DuckDB tool.");
@@ -31,81 +32,87 @@ export async function analyseLedger(
   if (!csv && (await hash(input)) !== source.hash)
     throw Error("Ledger fingerprint mismatch");
   const sourceHash = csv ? await hash(input) : source.sourceHash;
+  if (signal.aborted) throw Error("Analysis cancelled.");
   const db = new duckdb.AsyncDuckDB(
     new duckdb.VoidLogger(),
     new Worker(workerUrl),
   );
+  let closed = false;
+  const close = () => {
+    if (!closed) {
+      closed = true;
+      void db.terminate().catch(() => {});
+    }
+  };
+  signal.addEventListener("abort", close, { once: true });
   try {
     await db.instantiate(wasm);
     await init({ module_or_path: parquet });
     if (csv) await db.registerFileBuffer("ledger.csv", input);
     const conn = await db.connect();
-    try {
+    await conn.query(
+      "SET autoinstall_known_extensions=false; SET autoload_known_extensions=false; SET preserve_insertion_order=true",
+    );
+    if (csv)
       await conn.query(
-        "SET autoinstall_known_extensions=false; SET autoload_known_extensions=false; SET preserve_insertion_order=true",
+        `CREATE VIEW incoming AS SELECT * FROM read_csv('ledger.csv',header=true,all_varchar=true,delim=',',parallel=false)`,
       );
-      if (csv)
-        await conn.query(
-          `CREATE VIEW incoming AS SELECT * FROM read_csv('ledger.csv',header=true,all_varchar=true,delim=',',parallel=false)`,
-        );
-      if (csv) {
-        const names = (await conn.query("DESCRIBE incoming"))
-          .toArray()
-          .map((r) => String(r.column_name).toLowerCase());
-        const optional = [
-          "posting_time",
-          "privileged",
-          "bank_reference",
-        ].filter((k) => names.includes(k));
-        const fields = [
-          "journal",
-          "account",
-          "posting_date",
-          "debit",
-          "credit",
-          "entered_by",
-          "entry_type",
-          ...optional,
-        ];
-        await conn.query(
-          "CREATE TABLE source AS SELECT row_number() OVER () AS record," +
-            fields.join(",") +
-            " FROM incoming",
-        );
-      } else
-        await conn.insertArrowFromIPCStream(
-          readParquet(input).intoIPCStream(),
-          { name: "source", create: true },
-        );
-      const columns = new Set(
-        (await conn.query("DESCRIBE source"))
-          .toArray()
-          .map((r) => String(r.column_name).toLowerCase()),
+    if (csv) {
+      const names = (await conn.query("DESCRIBE incoming"))
+        .toArray()
+        .map((r) => String(r.column_name).toLowerCase());
+      const optional = ["posting_time", "privileged", "bank_reference"].filter(
+        (k) => names.includes(k),
       );
-      if (
-        ![
-          "record",
-          "journal",
-          "account",
-          "posting_date",
-          "debit",
-          "credit",
-          "entered_by",
-          "entry_type",
-        ].every((k) => columns.has(k))
-      )
-        throw Error("Check ledger headings.");
-      const optional = ["posting_time", "privileged", "bank_reference"];
-      const metadata = optional
-        .map((k) => (columns.has(k) ? k : "NULL::VARCHAR as " + k))
-        .join(",");
-      const write = async (name: string) =>
-        writeParquet(
-          Table.fromIPCStream(
-            tableToIPC(await conn.query("SELECT * FROM " + name), "stream"),
-          ),
-        );
-      await conn.query(`
+      const fields = [
+        "journal",
+        "account",
+        "posting_date",
+        "debit",
+        "credit",
+        "entered_by",
+        "entry_type",
+        ...optional,
+      ];
+      await conn.query(
+        "CREATE TABLE source AS SELECT row_number() OVER () AS record," +
+          fields.join(",") +
+          " FROM incoming",
+      );
+    } else
+      await conn.insertArrowFromIPCStream(readParquet(input).intoIPCStream(), {
+        name: "source",
+        create: true,
+      });
+    const columns = new Set(
+      (await conn.query("DESCRIBE source"))
+        .toArray()
+        .map((r) => String(r.column_name).toLowerCase()),
+    );
+    if (
+      ![
+        "record",
+        "journal",
+        "account",
+        "posting_date",
+        "debit",
+        "credit",
+        "entered_by",
+        "entry_type",
+      ].every((k) => columns.has(k))
+    )
+      throw Error("Check ledger headings.");
+    const optional = ["posting_time", "privileged", "bank_reference"];
+    const metadata = optional
+      .map((k) => (columns.has(k) ? k : "NULL::VARCHAR as " + k))
+      .join(",");
+    const write = async (name: string) =>
+      writeParquet(
+        Table.fromIPCStream(
+          tableToIPC(await conn.query("SELECT * FROM " + name), "stream"),
+        ),
+      );
+    await conn.query(`
  CREATE TABLE checked AS SELECT record,journal,account,posting_date,debit,credit,entered_by,entry_type,${metadata},
  CASE WHEN regexp_full_match(posting_date,'[0-9]{4}-[0-9]{2}-[0-9]{2}') THEN try_cast(posting_date AS DATE) END AS posted,
  CASE WHEN regexp_full_match(debit,'[0-9]+([.][0-9]{1,2})?') THEN try_cast(debit AS DECIMAL(24,2)) END AS dr,
@@ -131,32 +138,52 @@ export async function analyseLedger(
  SELECT * FROM indicators WHERE time_check IS NOT NULL OR privileged_posting OR repeated_bank_reference OR possible_reversal ORDER BY record;
  CREATE TABLE flags AS SELECT * FROM tests WHERE weekend OR manual OR missing_user OR round_amount OR repeated_line ORDER BY record;
  `);
-      const population = csv
-        ? new Uint8Array(await write("source"))
-        : bytes(source.data);
-      if (population.byteLength > 20000000)
-        throw Error(
-          "Parquet population exceeds 20 MB. Use the standalone tool for this file.",
-        );
-      const summary = (
-        await conn.query(
-          `SELECT count(*)::INT AS accepted,coalesce(sum(dr),0)::VARCHAR AS debit,coalesce(sum(cr),0)::VARCHAR AS credit,(SELECT count(*) FROM rejected)::INT AS rejected,(SELECT count(*) FROM flags)::INT AS flagged,(SELECT count(*) FROM imbalances)::INT AS imbalances,version() AS engine FROM ledger`,
-        )
+    const population = csv ? new Uint8Array(await write("source")) : input;
+    if (population.byteLength > 20000000)
+      throw Error(
+        "Parquet population exceeds 20 MB. Use the standalone tool for this file.",
+      );
+    const summary = (
+      await conn.query(
+        `SELECT count(*)::INT AS accepted,coalesce(sum(dr),0)::VARCHAR AS debit,coalesce(sum(cr),0)::VARCHAR AS credit,(SELECT count(*) FROM rejected)::INT AS rejected,(SELECT count(*) FROM flags)::INT AS flagged,(SELECT count(*) FROM imbalances)::INT AS imbalances,version() AS engine FROM ledger`,
       )
-        .toArray()[0]
-        .toJSON();
-      const payload: Item<"ledger"> = {
-        kind: "ledger",
-        source: csv ? source.name : source.source,
-        sourceHash,
-        hash: await hash(population),
-        data: encode(population),
-        ...summary,
-      };
+    )
+      .toArray()[0]
+      .toJSON();
+    const payload: Item<"ledger"> = {
+      kind: "ledger",
+      source: csv ? source.name : source.source,
+      sourceHash,
+      hash: await hash(population),
+      data: csv ? encode(population) : source.data,
+      ...summary,
+    };
+    // Reconcile all accounts independently of the paginated preview.
+    const totals = await conn.query(
+      "SELECT COLUMNS(*)::VARCHAR FROM trial_balance LIMIT 10001",
+    );
+    let controls: Result["controls"];
+    try {
+      controls = ledgerMovements(totals.toArray().map((r) => r.toJSON()));
+    } catch (e) {
+      controls = String(e);
+    }
+    // A worker belongs to this preview only. Revision checks prevent an old button
+    // from exporting a different rule set after another run.
+    const preview: Result["tables"] = {};
+    let revision = 0,
+      previous: Result | undefined;
+    async function run(rules?: JournalRules): Promise<Result> {
+      if (closed) throw Error("Reopen this ledger.");
+      if (
+        previous?.advanced &&
+        JSON.stringify(previous.advanced.rules) === JSON.stringify(rules)
+      )
+        return previous;
+      const current = ++revision;
       const advanced = rules ? await journalTests(conn, rules) : undefined;
-      const tables: Result["tables"] = {},
-        zip = new JSZip();
-      for (const name of [
+      const tables: Result["tables"] = { ...preview };
+      const names = [
         ...(advanced ? ["journal_findings", "account_pairs"] : []),
         "trial_balance",
         "journal_review",
@@ -165,55 +192,53 @@ export async function analyseLedger(
         "imbalances",
         "rejected",
         "ledger",
-      ]) {
+      ];
+      for (const name of names) {
+        if (preview[name]) continue;
         const result = await conn.query(
           "SELECT COLUMNS(*)::VARCHAR FROM " + name + " LIMIT 100",
         );
         tables[name] = result.toArray().map((r) => r.toJSON());
 
-        zip.file(name + ".parquet", await write(name));
+        if (!advanced) preview[name] = tables[name];
       }
-      // Reconcile all accounts independently of the paginated preview.
-      const totals = await conn.query(
-        "SELECT COLUMNS(*)::VARCHAR FROM trial_balance LIMIT 10001",
-      );
-      let controls: Result["controls"];
-      try {
-        controls = ledgerMovements(totals.toArray().map((r) => r.toJSON()));
-      } catch (e) {
-        controls = String(e);
-      }
-      zip.file("population.parquet", population);
-      zip.file(
-        "report.json",
-        JSON.stringify(
-          {
-            ...payload,
-            data: undefined,
-            rules: "journal-review-1",
-            advanced,
-            supplied: optional.filter((k) => columns.has(k)),
-            parameters: {
-              opening: "07:00",
-              closing: "20:00",
-              reversalDays: 31,
+      async function pack() {
+        if (closed || revision !== current)
+          throw Error("Reopen the current analysis before exporting.");
+        const zip = new JSZip();
+        for (const name of names) {
+          if (closed || revision !== current)
+            throw Error("Analysis changed during export.");
+          zip.file(name + ".parquet", await write(name));
+        }
+        zip.file("population.parquet", population);
+        zip.file(
+          "report.json",
+          JSON.stringify(
+            {
+              ...payload,
+              data: undefined,
+              rules: "journal-review-1",
+              advanced,
+              supplied: optional.filter((k) => columns.has(k)),
+              parameters: {
+                opening: "07:00",
+                closing: "20:00",
+                reversalDays: 31,
+              },
             },
-          },
-          null,
-          2,
-        ),
-      );
-      return {
-        payload,
-        tables,
-        advanced,
-        controls,
-        pack: await zip.generateAsync({ type: "uint8array" }),
-      };
-    } finally {
-      await conn.close();
+            null,
+            2,
+          ),
+        );
+        return zip.generateAsync({ type: "uint8array" });
+      }
+      previous = { payload, tables, advanced, controls, pack, rerun: run };
+      return previous;
     }
-  } finally {
-    await db.terminate();
+    return await run();
+  } catch (err) {
+    close();
+    throw err;
   }
 }

@@ -59,6 +59,8 @@ jobs:
           python3 test/portable_readers.py "$reader"
       - if: runner.os != 'Windows' || !inputs.publisher
         run: npm run tauri -- build --bundles ${{ matrix.bundle }}
+      - if: runner.os == 'Linux'
+        run: node test/offline-cache.mjs
       - name: Sign executable and installer and verify publisher
         if: runner.os == 'Windows' && inputs.publisher
         env:
@@ -151,6 +153,7 @@ jobs:
       - run: python3 test/readiness.py
       - run: python3 test/snapshot.py
       - run: python3 test/projections.py
+      - run: node test/performance.ts
       - run: python3 test/discovery.py
       - run: bash test/postgres.sh --exercise
       - name: Replay a synthetic PostgreSQL restore point
@@ -166,6 +169,7 @@ jobs:
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:4173/ -o /dev/null
           python test/desktop.py
           python test/workspace.py
+          python test/performance.py
           python test/evidence_phase.py
           python test/analytics.py
           python test/cycle_phase.py

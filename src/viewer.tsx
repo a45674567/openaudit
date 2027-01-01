@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { type Box, type Doc } from "./core";
 import { ReadPage } from "./read-page";
-import { render } from "./pdf";
+import { paint, pdfTask } from "./pdf";
 export function Viewer({
   doc,
   region,
@@ -30,11 +30,23 @@ export function Viewer({
   const [bookmark, mark] = useState<number>();
   const host = useRef<HTMLDivElement>(null),
     start = useRef<number[]>([]);
+  const task = useRef<ReturnType<typeof pdfTask> | null>(null);
   useEffect(() => {
+    const load = pdfTask(doc.data);
+    task.current = load;
+    return () => {
+      task.current = null;
+      void load.destroy().catch(() => {});
+    };
+  }, [doc.data]);
+  useEffect(() => {
+    const controller = new AbortController();
     let valid = true;
     E("");
     host.current!.replaceChildren();
-    render(doc.data, page)
+    const load = task.current!;
+    load.promise
+      .then((pdf) => paint(pdf, page, 1200, controller.signal))
       .then(({ canvas, count }) => {
         if (valid) {
           canvas.setAttribute("role", "img");
@@ -49,6 +61,11 @@ export function Viewer({
           );
           host.current!.replaceChildren(canvas);
           C(count);
+          // Resolve only the neighbour's page metadata, never a second full canvas.
+          if (page < count)
+            void load.promise
+              .then((pdf) => pdf.getPage(page + 1))
+              .catch(() => {});
         }
       })
       .catch((e) => {
@@ -56,6 +73,7 @@ export function Viewer({
       });
     return () => {
       valid = false;
+      controller.abort();
     };
   }, [page, doc.data, doc.name]);
   // Scroll only the PDF. Keep keyboard focus and the controls in place.

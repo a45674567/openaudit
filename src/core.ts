@@ -375,20 +375,29 @@ export const money = (n: number | bigint) =>
     .replace(/\B(?=(\d{3})+\.)/g, ",")
     .replace(/^(\-?)/, "$1$");
 export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-export function match(r: Row, d: Doc) {
-  const same = (a: string, b: string) => !!norm(a) && norm(a) === norm(b);
+export function match(
+  r: Row,
+  d: Doc,
+  row = {
+    invoice: norm(r.invoice),
+    supplier: norm(r.supplier),
+    description: norm(r.description),
+  },
+  doc = { invoice: norm(d.invoice), supplier: norm(d.supplier) },
+) {
+  const same = (a: string, b: string) => !!a && a === b;
   const checks: [string, boolean, number][] = [
-    ["Invoice number", same(r.invoice, d.invoice), 35],
+    ["Invoice number", same(row.invoice, doc.invoice), 35],
     [
       "Amount",
       r.cents === d.cents && r.currency === d.currency && !!d.currency,
       30,
     ],
-    ["Supplier", same(r.supplier, d.supplier), 20],
+    ["Supplier", same(row.supplier, doc.supplier), 20],
     ["Date", !!r.date && r.date === d.date, 10],
     [
       "Description",
-      !!norm(d.supplier) && norm(r.description).includes(norm(d.supplier)),
+      !!doc.supplier && row.description.includes(doc.supplier),
       5,
     ],
   ];

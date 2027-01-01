@@ -15,6 +15,15 @@ struct MacShellCheck {
 
     @MainActor static func main() {
         _ = NSApplication.shared
+        let label = NSTextField(labelWithString: "Synthetic AUD 120")
+        label.frame = NSRect(x: 0, y: 0, width: 180, height: 60)
+        let pdf = label.dataWithPDF(inside: label.bounds)
+        guard let preview = evidencePreview(pdf, page: 1), let png = Data(base64Encoded: preview) else {
+            fatalError("Expected PDFKit preview")
+        }
+        precondition(NSImage(data: png) != nil)
+        precondition(evidencePreview(pdf, page: 2) == nil)
+        precondition(evidencePreview(Data([0]), page: 0) == nil)
         let frame = NSRect(x: 0, y: 0, width: 1200, height: 820)
         let window = NSWindow(contentRect: frame, styleMask: [.titled, .resizable],
                               backing: .buffered, defer: false)

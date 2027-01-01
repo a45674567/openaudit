@@ -39,7 +39,7 @@ fn swift_shell() {
     println!("cargo:rustc-link-search=native={}/usr/lib/swift", sdk.display());
     println!("cargo:rustc-link-lib=static=AuditShell");
     println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
-    for framework in ["SwiftUI", "AppKit", "WebKit"] {
+    for framework in ["SwiftUI", "AppKit", "WebKit", "PDFKit", "Vision", "ImageIO"] {
         println!("cargo:rustc-link-lib=framework={framework}");
     }
 }

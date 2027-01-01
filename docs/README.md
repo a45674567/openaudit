@@ -2,6 +2,8 @@
 
 Use synthetic records throughout. The [roadmap](../ROADMAP.md) lists the checks still required before any use with client data.
 
+Read the [performance and upgrade guide](PERFORMANCE.md) before updating an existing workspace.
+
 ## Start here
 
 - [Run the browser or desktop app](SETUP.md) and [check a desktop download](../deployment/SIGNING.md).

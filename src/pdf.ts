@@ -1,38 +1,108 @@
+import { vision } from "./acceleration";
 import { hash, bytes, encode } from "./bytes";
-import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
+import { getDocument, GlobalWorkerOptions, PDFWorker } from "pdfjs-dist";
 import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { analysePages, type Layout } from "./extraction";
 import { money, type Box } from "./core";
 GlobalWorkerOptions.workerSrc = worker;
-export const openPdf = (data: string) =>
+export const pdfTask = (data: string, parser?: PDFWorker) =>
   getDocument({
     data: bytes(data),
+    worker: parser,
     standardFontDataUrl: location.origin + "/fonts/",
     wasmUrl: location.origin + "/wasm/",
-  }).promise;
+  });
+export const openPdf = (data: string) => pdfTask(data).promise;
 export async function render(data: string, page: number, width = 1200) {
   const pdf = await openPdf(data);
   try {
-    const p = await pdf.getPage(page),
-      vp = p.getViewport({ scale: width / p.getViewport({ scale: 1 }).width }),
-      canvas = document.createElement("canvas");
-    if (vp.height > 8000) throw Error("Page too tall");
-    canvas.width = vp.width;
-    canvas.height = vp.height;
-    await p.render({ canvas, viewport: vp }).promise;
-    return { canvas, count: pdf.numPages };
+    return await paint(pdf, page, width);
   } finally {
     await pdf.loadingTask.destroy();
   }
 }
+export async function paint(
+  pdf: Awaited<ReturnType<typeof openPdf>>,
+  page: number,
+  width = 1200,
+  signal?: AbortSignal,
+) {
+  const p = await pdf.getPage(page);
+  signal?.throwIfAborted?.();
+  const vp = p.getViewport({
+      scale: width / p.getViewport({ scale: 1 }).width,
+    }),
+    canvas = document.createElement("canvas");
+  if (vp.height > 8000) throw Error("Page too tall");
+  canvas.width = vp.width;
+  canvas.height = vp.height;
+  const task = p.render({ canvas, viewport: vp });
+  const stop = () => task.cancel();
+  signal?.addEventListener("abort", stop, { once: true });
+  try {
+    if (signal?.aborted) stop();
+    await task.promise;
+    return { canvas, count: pdf.numPages };
+  } finally {
+    signal?.removeEventListener("abort", stop);
+  }
+}
+
+// PDF.js destroys a worker created by getDocument when that file closes.
+// Explicit ownership lets one sequential batch reuse the parser across files.
+export function pdfBatch() {
+  let parser: PDFWorker | undefined;
+  return {
+    open(data: string) {
+      return pdfTask(data, (parser ??= new PDFWorker())).promise;
+    },
+    close() {
+      parser?.destroy();
+      parser = undefined;
+    },
+  };
+}
+// A batch owns a single OCR engine. Never retain it across engagements.
+export function ocrBatch() {
+  const parser = pdfBatch();
+  let worker: import("tesseract.js").Worker | undefined;
+  return {
+    open: parser.open,
+    async read(canvas: HTMLCanvasElement) {
+      const native = await vision(canvas);
+      if (native) return { ...native, engine: "Apple Vision" };
+      if (!worker) {
+        const { createWorker } = await import("tesseract.js");
+        worker = await createWorker("eng", 1, {
+          workerPath: location.origin + "/worker.min.js",
+          corePath: location.origin + "/tesseract-core-lstm.wasm.js",
+          langPath: location.origin,
+        });
+      }
+      const { text, confidence } = (await worker.recognize(canvas)).data;
+      return { text, confidence, engine: "Tesseract" };
+    },
+    async close() {
+      parser.close();
+      await worker?.terminate();
+      worker = undefined;
+    },
+  };
+}
 export async function extract(file: File) {
   return (await inspectPdf(file)).value;
 }
-export async function inspectPdf(file: File, layout?: Layout) {
+export async function inspectPdf(
+  file: File,
+  layout?: Layout,
+  batch?: ReturnType<typeof ocrBatch>,
+) {
+  const ocr = batch ?? ocrBatch(),
+    engines = new Set<string>();
   if (file.size > 20_000_000) throw Error("Maximum PDF size is 20 MB");
   const raw = new Uint8Array(await file.arrayBuffer()),
     data = encode(raw),
-    pdf = await openPdf(data);
+    pdf = await (batch ? batch.open(data) : openPdf(data));
   const pages: { text: string; skipped: boolean }[] = [];
   const count = pdf.numPages;
   let engine = "PDF.js";
@@ -87,30 +157,24 @@ export async function inspectPdf(file: File, layout?: Layout) {
         )
         .join("\n");
       if (!line.trim() && confidence.length < 5) {
-        const { createWorker } = await import("tesseract.js");
-        const w = await createWorker("eng", 1, {
-          workerPath: location.origin + "/worker.min.js",
-          corePath: location.origin + "/tesseract-core-lstm.wasm.js",
-          langPath: location.origin,
-        });
-        try {
-          const result = (
-            await w.recognize((await render(data, page, 1600)).canvas)
-          ).data;
-          line = result.text;
-          confidence.push(result.confidence);
-          engine =
-            "Tesseract · lowest page confidence " +
-            Math.min(...confidence) +
-            "%";
-        } finally {
-          await w.terminate();
-        }
+        const result = await ocr.read((await paint(pdf, page, 1600)).canvas);
+        line = result.text;
+        engines.add(result.engine);
+        confidence.push(result.confidence);
+        engine =
+          [...engines].join(" / ") +
+          " · lowest page confidence " +
+          Math.min(...confidence) +
+          "%";
       }
       pages.push({ text: line, skipped: !line.trim() });
     }
   } finally {
-    await pdf.loadingTask.destroy();
+    try {
+      await pdf.loadingTask.destroy();
+    } finally {
+      if (!batch) await ocr.close();
+    }
   }
   const { info, fields } = analysePages(pages, count, spans, layout);
   return {
