@@ -225,7 +225,10 @@ async function decodeRows(rows: (Stored | undefined)[], hydrate = true) {
 }
 
 export async function engagementIds() {
-  return (await db.events.orderBy("eng").uniqueKeys()) as string[];
+  // WebKit can reject a nextunique key cursor on a newly created index.
+  // Keep the read key-only and collapse duplicate engagement IDs locally.
+  const ids = (await db.events.orderBy("eng").keys()) as string[];
+  return [...new Set(ids)];
 }
 export async function engagementHeaders(ids: string[]) {
   const headers: Event[] = [];

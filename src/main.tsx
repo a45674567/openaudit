@@ -940,6 +940,7 @@ function App({ win }: { win?: WindowsUI }) {
           data-list={showList}
         >
           <Suspense
+            key={view}
             fallback={
               <div role="status" className="group">
                 Opening workflow…

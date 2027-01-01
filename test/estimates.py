@@ -7,7 +7,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 import openpyxl
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 with TemporaryDirectory() as folder, sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
@@ -155,7 +155,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     click("Submit for review")
     page.get_by_text("Another auditor",exact=False).wait_for()
     click("Estimates")
-    assert page.locator(".estimates .doc").filter(has_text="Reassess").count()==2
+    expect(page.locator(".estimates .doc").filter(has_text="Reassess")).to_have_count(2)
     assert not errors,errors
     print("Offline estimates, review, range, sensitivity, Excel, portability and stale evidence passed")
     browser.close()

@@ -3,7 +3,7 @@ from pathlib import Path
 from io import BytesIO
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 from reportlab.pdfgen.canvas import Canvas
 import openpyxl, os, json, shutil, subprocess
 
@@ -92,9 +92,10 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     p.reload()
     click("Analytics")
     click("Completion")
+    p.get_by_text("Opening workflow…",exact=True).wait_for(state="hidden")
     assert p.get_by_role("heading",name="General ledger · AUD").count()==0
     click("Analytics")
-    assert p.get_by_role("heading",name="General ledger · AUD").count()==1
+    expect(p.get_by_role("heading",name="General ledger · AUD")).to_have_count(1)
     expand("Allocated invoices")
     p.get_by_text("credit.pdf -$10.00",exact=False).first.wait_for()
     bank=root/'bank.csv'

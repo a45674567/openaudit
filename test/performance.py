@@ -10,8 +10,8 @@ with sync_playwright() as pw:
     seed.on("worker", lambda w: parsers.append(w.url) if "pdf.worker" in w.url else None)
     seed.goto(origin)
     seed.locator("mark").wait_for(timeout=45000)
-    # One batch parser and the open viewer, plus a possible thumbnail.
-    assert 1 <= len(parsers) <= 3, parsers
+    # One batch parser and the open viewer, plus up to five delayed filmstrip previews.
+    assert 1 <= len(parsers) <= 7, parsers
     # Use the actual synthetic PDF and hash, reconstituting the old inline record.
     events = seed.evaluate("""async () => {
         const read = req => new Promise((resolve,reject) => {
