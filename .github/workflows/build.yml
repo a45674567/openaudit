@@ -170,6 +170,7 @@ jobs:
           python test/programme_sync.py
           python test/designer.py
           python test/practice.py
+          python test/practice_phase.py
           python test/advanced.py
           python test/continuity.py
           python test/office.py

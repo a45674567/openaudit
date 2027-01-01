@@ -1,3 +1,5 @@
+import { specialistRecord, specialistOpen } from "./specialist-review";
+import { SpecialistApproval, SpecialistDetails } from "./specialist-ui";
 import { disclosureAuthor } from "./disclosure-impact";
 import { comparativeKey, comparativeRecord } from "./comparative-review";
 import { CheckDetails, ComparativeApproval } from "./comparative-review-ui";
@@ -158,6 +160,7 @@ export function Sign({
   events,
   append,
 }: { e: Event } & Omit<Props, "pick">) {
+  const specialist = specialistRecord(e);
   const comparative = comparativeRecord(e);
   const reviews = events.filter(
     (x) => x.payload.kind === "review" && x.payload.revision === e.id,
@@ -178,6 +181,8 @@ export function Sign({
       ) : isFrozen(events) ? null : !identity(actor) ||
         identity(e.by) === identity(actor) ||
         disclosureAuthor(e, actor) ||
+        (specialist?.followUp &&
+          identity(specialist.followUp.by) === identity(actor)) ||
         (comparative && identity(comparative.checkedBy) === identity(actor)) ||
         (wordEvent(e) &&
           identity(returnRecord(e)!.checkedBy) === identity(actor)) ||
@@ -186,6 +191,8 @@ export function Sign({
         (e.extensions?.[programmeKey] !== undefined &&
           prepared(events, e, actor)) ? (
         <p>Another auditor must review this revision.</p>
+      ) : specialist?.followUp ? (
+        <SpecialistApproval key={e.id + actor} entry={e} append={append} />
       ) : comparative ? (
         <ComparativeApproval key={e.id + actor} {...{ events, e, append }} />
       ) : (
@@ -332,6 +339,7 @@ function PaperEditor(
     [query, search] = useState("");
   const group = papers.find((g) => g[0].target === target) || [],
     e = group[index] || group[0],
+    specialist = specialistRecord(e),
     p = e?.payload.kind === "paper" ? e.payload : undefined;
   const [tpl, change] = useState(3),
     [links, link] = useState<string[]>(
@@ -490,18 +498,23 @@ function PaperEditor(
           ))}
         </div>
       )}
+      {specialist?.followUp && (
+        <SpecialistDetails key={e!.id} data={specialist} />
+      )}
       {e?.extensions?.[comparativeKey] !== undefined && (
         <CheckDetails record={comparativeRecord(e)!} />
       )}
       {invalid.has(target) && (
         <p role="alert">
-          {e?.extensions?.[comparativeKey] !== undefined
-            ? "Repeat the comparison in Reporting against the reviewed sources."
-            : e && wordEvent(e)
-              ? "Resolve differences or refresh the report in Reporting → Check returned accounts."
-              : e?.extensions?.[digitalKey] !== undefined
-                ? "Resolve differences or refresh the reviewed statement sources in Reporting → Check returned XBRL."
-                : "Review changed evidence and programme links. Saving updates references to current decisions."}
+          {specialist?.followUp && specialistOpen(specialist)
+            ? "Complete the specialist scope and each flagged observation in Planning."
+            : e?.extensions?.[comparativeKey] !== undefined
+              ? "Repeat the comparison in Reporting against the reviewed sources."
+              : e && wordEvent(e)
+                ? "Resolve differences or refresh the report in Reporting → Check returned accounts."
+                : e?.extensions?.[digitalKey] !== undefined
+                  ? "Resolve differences or refresh the reviewed statement sources in Reporting → Check returned XBRL."
+                  : "Review changed evidence and programme links. Saving updates references to current decisions."}
         </p>
       )}
       {!p && !response && (
@@ -592,6 +605,10 @@ function PaperEditor(
           )
             return alert(
               "Revisit Reporting and resolve the disclosure checklist against the current report first.",
+            );
+          if (ready && specialist?.followUp && specialistOpen(specialist))
+            return alert(
+              "Complete the specialist assessment in Planning first.",
             );
           if (links.length !== linked.length)
             return alert("Resolve the linked evidence conflicts first.");

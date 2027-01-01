@@ -1,3 +1,11 @@
+import { identity } from "./quality";
+import { Observations, prompts } from "./specialist-ui";
+import {
+  type ScheduleData,
+  specialistRecord,
+  replayMatches,
+} from "./specialist-review";
+import { reviewIssue } from "./standards";
 import { useState } from "react";
 import { paper } from "./pilot";
 import type { Append } from "./audit";
@@ -32,10 +40,12 @@ const programmes = {
 };
 export function Specialist({
   events,
+  actor,
   append,
   disabled,
 }: {
   events: Event[];
+  actor: string;
   append: Append;
   disabled: boolean;
 }) {
@@ -63,7 +73,7 @@ export function Specialist({
           ))}
         </select>
       </label>
-      <Schedule key={name} {...{ name, events, append, disabled }} />
+      <Schedule key={name} {...{ name, events, actor, append, disabled }} />
       {programmes[name].map((step, i) => (
         <button
           className="doc"
@@ -104,11 +114,13 @@ import { wordDraft } from "./word";
 function Schedule({
   name,
   events,
+  actor,
   append,
   disabled,
 }: {
   name: Practice;
   events: Event[];
+  actor: string;
   append: Append;
   disabled: boolean;
 }) {
@@ -117,6 +129,11 @@ function Schedule({
     >(),
     [message, say] = useState(""),
     [busy, wait] = useState(false);
+  const [prior, revise] = useState<Event>(),
+    [answers, update] = useState<
+      NonNullable<ScheduleData["followUp"]>["answers"]
+    >([]);
+  const previous = specialistRecord(prior);
   const { approved, heads } = current(events),
     { invalid } = readiness(events);
   const [title, description] = assignments[name];
@@ -136,6 +153,22 @@ function Schedule({
         decimal inputs only. The calculated expectation rounds to two places,
         except for the minimum pass count which rounds up.
       </p>
+      {prior && (
+        <p>
+          Revising {prior.id}. Choosing another file starts a retest with fresh
+          responses.{" "}
+          <button
+            onClick={() => {
+              revise(undefined);
+              set(undefined);
+              update([]);
+              say("");
+            }}
+          >
+            Cancel revision
+          </button>
+        </p>
+      )}
       <label>
         Specialist listing
         <input
@@ -145,8 +178,9 @@ function Schedule({
           onChange={async (e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
-            set(undefined);
             if (!file) return;
+            update([]);
+            set(undefined);
             wait(true);
             say("");
             try {
@@ -164,36 +198,12 @@ function Schedule({
       </label>
       {data && (
         <>
-          <p>
-            {data.tests.filter((r) => r.flagged).length} flagged in{" "}
-            {data.tests.length} observations. Preview shows the first 50
-            exceptions.
-          </p>
-          <div className="ledger">
-            <table>
-              <thead>
-                <tr>
-                  <th>Reference</th>
-                  <th>Expected</th>
-                  <th>Observed</th>
-                  <th>Difference</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.tests
-                  .filter((r) => r.flagged)
-                  .slice(0, 50)
-                  .map((r) => (
-                    <tr key={r.reference}>
-                      <td>{r.reference}</td>
-                      <td>{r.expected}</td>
-                      <td>{r.observed}</td>
-                      <td>{r.difference}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
+          <Observations
+            key={data.hash + (prior?.id ?? "")}
+            tests={data.tests}
+            answers={answers}
+            update={update}
+          />
           <button
             onClick={() =>
               download(
@@ -211,13 +221,42 @@ function Schedule({
             Download all observations
           </button>
           <form
-            key={data.hash}
-            onSubmit={(e) => {
+            key={data.hash + (prior?.id ?? "")}
+            onSubmit={async (e) => {
               e.preventDefault();
+              if (busy || disabled) return;
               const f = Object.fromEntries(new FormData(e.currentTarget));
               try {
+                if (
+                  prior &&
+                  (heads.get(prior.target)?.length !== 1 ||
+                    heads.get(prior.target)?.[0].id !== prior.id)
+                )
+                  throw Error(
+                    "The workpaper changed. Reopen the latest revision.",
+                  );
+                const { context, reaffirm, ...fields } = f;
+                if (
+                  previous &&
+                  previous.hash === data.hash &&
+                  previous.followUp?.answers.length &&
+                  answers.length &&
+                  !reaffirm &&
+                  (previous.criteria !== String(fields.criteria).trim() ||
+                    previous.units !== String(fields.units).trim() ||
+                    previous.followUp.context !== String(context).trim())
+                )
+                  throw Error(
+                    "Confirm that you rechecked the responses against the changed criteria, units or scope.",
+                  );
                 const record = details.parse({
-                  ...f,
+                  followUp: {
+                    by: actor,
+                    context,
+                    previous: prior?.id ?? null,
+                    answers,
+                  },
+                  ...fields,
                   rows: data.raw,
                   practice: name,
                   hash: data.hash,
@@ -232,6 +271,13 @@ function Schedule({
                     "\nSHA-256 " +
                     record.hash,
                 );
+                if (prior?.payload.kind === "paper") {
+                  p.evidence = prior.payload.evidence;
+                  p.adjustment = prior.payload.adjustment;
+                  p.corrected = prior.payload.corrected;
+                  if (prior.payload.response)
+                    p.response = prior.payload.response;
+                }
                 p.owner = record.owner;
                 p.assertion = title;
                 p.risk =
@@ -243,61 +289,167 @@ function Schedule({
                     data.tests.length +
                     " require investigation.",
                   record.response + " · follow up by " + record.due,
+                  flags.length -
+                    answers.length +
+                    " pending · " +
+                    answers.filter((v) => v.outcome === "Escalated").length +
+                    " escalated",
                   ...flags
                     .slice(0, 12)
                     .map((r) => r.reference + " · " + r.difference),
                 ].join("\n");
-                append(
+                wait(true);
+                await append(
                   p,
-                  undefined,
-                  [],
+                  prior?.target,
+                  prior ? [prior.id] : [],
                   () => {
+                    revise(undefined);
+                    update([]);
                     set(undefined);
                     say(
-                      "Results saved. Complete and review the draft in Workpapers.",
+                      !record.followUp?.context || answers.length < flags.length
+                        ? "Results saved. Complete the scope and all exceptions before submitting."
+                        : "Results saved. Complete and review the draft in Workpapers.",
                     );
                   },
                   [],
-                  { [binderKey]: name, [specialistKey]: record },
+                  {
+                    [binderKey]: prior?.extensions?.[binderKey] ?? name,
+                    [specialistKey]: record,
+                  },
                 );
               } catch (err) {
                 say(String(err));
+              } finally {
+                wait(false);
               }
             }}
           >
             <label>
+              {prompts[name]}
+              <textarea
+                name="context"
+                maxLength={500}
+                defaultValue={previous?.followUp?.context}
+              />
+            </label>
+            <p>
+              Complete the practice-specific assessment and record every flagged
+              observation before submitting. Escalations remain visible for
+              review.
+            </p>
+            <label>
               Agreed scope, criteria and source of rate
-              <textarea required name="criteria" maxLength={500} />
+              <textarea
+                required
+                name="criteria"
+                defaultValue={previous?.criteria}
+                maxLength={500}
+              />
             </label>
             <label>
               Measurement units
-              <input required name="units" maxLength={80} />
+              <input
+                required
+                name="units"
+                defaultValue={previous?.units}
+                maxLength={80}
+              />
             </label>
             <label>
               Investigation and response
-              <textarea required name="response" maxLength={500} />
+              <textarea
+                required
+                name="response"
+                defaultValue={previous?.response}
+                maxLength={500}
+              />
             </label>
             <label>
               Follow-up owner
-              <input required name="owner" maxLength={160} />
+              <input
+                required
+                name="owner"
+                defaultValue={previous?.owner}
+                maxLength={160}
+              />
             </label>
             <label>
               Follow-up date
-              <input required name="due" type="date" />
+              <input
+                required
+                name="due"
+                defaultValue={previous?.due}
+                type="date"
+              />
             </label>
-            <button disabled={disabled}>Save specialist results</button>
+            {previous?.followUp &&
+              previous.followUp.answers.length > 0 &&
+              previous.hash === data.hash &&
+              answers.length > 0 && (
+                <label className="check">
+                  <input type="checkbox" name="reaffirm" />I rechecked the
+                  responses against the changed criteria, units or scope.
+                </label>
+              )}
+            <button disabled={disabled || busy}>Save specialist results</button>
           </form>
         </>
       )}
       {records.map(({ e, d }) => {
         const p = e.payload;
         if (p.kind !== "paper") return null;
-        const ready = approved.has(e.id) && p.ready && !invalid.has(e.target);
+        const approval = events.find(
+          (v) =>
+            v.payload.kind === "review" &&
+            v.payload.revision === e.id &&
+            !reviewIssue(v, e) &&
+            (!d.followUp || replayMatches(v, e)),
+        );
+        const ready =
+          approved.has(e.id) && p.ready && !invalid.has(e.target) && !!approval;
+        const indexed = new Map(
+          d.followUp?.answers.map((r) => [r.reference, r]),
+        );
         return (
           <div key={e.id}>
             <p>
               {d.owner} · {d.due} · {ready ? "Reviewed" : "Review required"}
             </p>
+            <p>
+              {d.followUp
+                ? d.followUp.answers.length +
+                  " responses · " +
+                  d.followUp.answers.filter((r) => r.outcome === "Escalated")
+                    .length +
+                  " escalated"
+                : "Legacy schedule without replay"}{" "}
+              · {e.id}
+            </p>
+            <button
+              disabled={
+                busy || disabled || !!data || heads.get(e.target)?.length !== 1
+              }
+              onClick={() => {
+                revise(e);
+                set({
+                  raw: d.rows,
+                  hash: d.hash,
+                  tests: inspectSchedule(name, d.rows),
+                });
+                const own =
+                  d.followUp && identity(d.followUp.by) === identity(actor);
+                update(own ? d.followUp!.answers : []);
+                say(
+                  !own && d.followUp?.answers.length
+                    ? "Reassess each exception under your name. Previous responses remain in history."
+                    : "Continue above or load a replacement listing for a fresh retest.",
+                );
+              }}
+            >
+              Continue or retest schedule
+            </button>
             <button
               disabled={!ready}
               onClick={async () => {
@@ -312,6 +464,22 @@ function Schedule({
                     para("Units · " + d.units),
                     para("Source SHA-256 " + d.hash),
                     para("Workpaper revision " + e.id),
+                    para(
+                      "Review " +
+                        approval!.id +
+                        " · " +
+                        approval!.by +
+                        " · " +
+                        approval!.at,
+                    ),
+                    para(
+                      d.followUp
+                        ? "Source replay recorded. Schedule prepared by " +
+                            d.followUp.by +
+                            " · " +
+                            d.followUp.context
+                        : "Legacy schedule without independent source replay",
+                    ),
                     ...tests.map((t) =>
                       para(
                         t.reference +
@@ -321,7 +489,16 @@ function Schedule({
                           t.expected +
                           " · difference " +
                           t.difference +
-                          (t.flagged ? " · follow up" : ""),
+                          (indexed.has(t.reference)
+                            ? " · " +
+                              [
+                                indexed.get(t.reference)!.outcome,
+                                indexed.get(t.reference)!.evidence,
+                                indexed.get(t.reference)!.reason,
+                              ].join(" · ")
+                            : t.flagged
+                              ? " · follow up"
+                              : ""),
                       ),
                     ),
                     para(d.response),

@@ -1,5 +1,5 @@
 import { triggers } from "./methodology";
-import { capacity } from "./capacity";
+import { weeklyPlan } from "./capacity";
 import { decimal } from "./core";
 import Excel from "exceljs";
 import { firmState, select, type Entry } from "./firm";
@@ -17,7 +17,12 @@ export function fields(d: Entry["data"]) {
     return [[k, String(v)]];
   });
 }
-export async function firmBook(entries: Entry[], today: string) {
+export async function firmBook(
+  entries: Entry[],
+  today: string,
+  first = today,
+  limit = "38",
+) {
   const b = new Excel.Workbook(),
     s = firmState(entries, today);
   function sheet(
@@ -294,8 +299,73 @@ export async function firmBook(entries: Entry[], today: string) {
         ]),
       ),
     );
-  const { jobs, rows } = capacity(entries);
-  if (rows.length) {
+  const { jobs, rows, dates, people, median, conflicts } = weeklyPlan(
+    entries,
+    today,
+    first,
+    limit,
+  );
+  if (rows.length || conflicts) {
+    sheet(
+      "Planning basis",
+      ["Measure", "Value"],
+      [40, 50],
+      [
+        ["Register date", today],
+        ["First date", dates[0]],
+        ["Last date", dates[6]],
+        ["Weekly capacity per person", limit],
+        ["Unresolved assignments excluded", String(conflicts)],
+        ["All firm conflicts", String(s.conflicts.length)],
+        ["Overdue quality actions", String(s.pending.length)],
+        [
+          "Evaluation",
+          s.stale
+            ? "Reassess"
+            : (s.evaluation?.data.conclusion ?? "Not recorded"),
+        ],
+        ["Median job hours used (%)", median === null ? "" : decimal(median)],
+        [
+          "Allocation basis",
+          "Proceed and pending. Budget spread across weekdays. Weekend-only hours use first date.",
+        ],
+      ],
+    );
+    sheet(
+      "Weekly capacity",
+      ["Staff", "Proceed", "Pending", "Hours left", ...dates],
+      [28, 16, 16, 16, ...dates.map(() => 16)],
+      people.map((p) => [
+        p.person,
+        decimal(p.confirmed),
+        decimal(p.pending),
+        decimal(p.remaining),
+        ...p.days.map(decimal),
+      ]),
+    );
+    sheet(
+      "Allocation checks",
+      [
+        "Revision",
+        "Job",
+        "Person",
+        "Confirmation ID",
+        "Confirmation due",
+        "Checks",
+        ...dates,
+      ],
+      [42, 24, 24, 42, 16, 52, ...dates.map(() => 16)],
+      rows.map(({ e, checks, confirmation, expires, days }) => [
+        e.id,
+        e.data.reference,
+        e.data.person,
+        confirmation ?? "",
+        expires ?? "",
+        checks.join(" · "),
+        ...days.map(decimal),
+      ]),
+    );
+
     sheet(
       "Job comparison",
       [
@@ -304,14 +374,20 @@ export async function firmBook(entries: Entry[], today: string) {
         "Actual hours",
         "Balance hours",
         "Indicative fees AUD",
+        "Budget fees AUD",
+        "Fees left AUD",
+        "Hours used (%)",
       ],
-      [30, 18, 18, 18, 24],
-      [...jobs].map(([k, v]) => [
-        k,
+      [30, 18, 18, 18, 24, 24, 24, 20],
+      jobs.map((v) => [
+        v.reference,
         decimal(v.budget),
         decimal(v.hours),
         decimal(v.budget - v.hours),
         decimal(v.fees),
+        decimal(v.budgetFees),
+        decimal(v.budgetFees - v.fees),
+        decimal(v.usage),
       ]),
     );
     sheet(

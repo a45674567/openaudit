@@ -1,3 +1,4 @@
+import { specialistEvent } from "./specialist-review";
 import { assessed } from "./disclosure-impact";
 import { comparativeEvent, comparativeRecord } from "./comparative-review";
 import { wordEvent, returnRecord } from "./returned";
@@ -607,6 +608,7 @@ async function syncOne(
       digitalReviews: true,
       comparativeReviews: true,
       disclosureReturns: true,
+      specialistReviews: true,
       wordReturns: true,
     })) as {
       frozen?: boolean;
@@ -697,6 +699,13 @@ async function syncOne(
     (await post("profile", {})).digitalReviews !== true
   )
     throw Error("Update the firm server before syncing digital comparisons.");
+  if (
+    queue.some(specialistEvent) &&
+    (await post("profile", {})).specialistReviews !== true
+  )
+    throw Error(
+      "Update the firm server before syncing specialist assessments.",
+    );
   if (queue.some(wordEvent) && (await post("profile", {})).wordReturns !== true)
     throw Error(
       "Update the firm server before syncing returned Word comparisons.",

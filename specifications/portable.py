@@ -451,6 +451,93 @@ def check_word_return(e, lookup, reviewed):
         raise ValueError('Invalid Word retest')
 
 
+def check_specialist(e, lookup):
+    """Recompute exceptions independently with integer decimal scaling."""
+    key = 'org.openaudit.specialist'
+    replay = 'org.openaudit.specialist-replay'
+
+    def require(ok):
+        if not ok:
+            raise ValueError('Invalid specialist assessment or replay')
+
+    def named(text):
+        return ' '.join(unicodedata.normalize('NFKC', text).split()).lower()
+
+    def units(s, precision, digits=15):
+        require(isinstance(s, str) and re.fullmatch(
+            r'[0-9]{1,%d}(?:\.[0-9]{1,%d})?' % (digits, precision), s))
+        whole, _, fraction = s.partition('.')
+        return int(whole + fraction.ljust(precision, '0'))
+
+    def record(event):
+        return event.get('extensions', {}).get(key, {})
+
+    def counts(d):
+        practice = d['practice']
+        require(practice in ['SMSF', 'Review engagement', 'Agreed-upon procedures',
+                             'Internal audit', 'Sustainability'])
+        flags, seen = set(), set()
+        require(isinstance(d['rows'], list) and 1 <= len(d['rows']) <= 5000)
+        for r in d['rows']:
+            ref = r['reference'].strip()
+            require(ref and ref != '[formula]' and ref not in seen)
+            seen.add(ref)
+            q, rate = units(r['quantity'], 8), units(r['rate'], 8)
+            actual = units(r['observed'], 2, 16)
+            minimum = practice in ['Internal audit', 'SMSF']
+            if minimum:
+                require(rate <= 10**8)
+            if practice == 'Internal audit':
+                require(q % 10**8 == actual % 100 == 0 and actual * 10**6 <= q)
+                expected = ((q * rate + 10**16 - 1) // 10**16) * 100
+            else:
+                expected = (q * rate + 5 * 10**13) // 10**14
+            if actual < expected or (not minimum and actual != expected):
+                flags.add(ref)
+        f = d['followUp']
+        require(set(f) == {'by', 'previous', 'context', 'answers'} and named(f['by']))
+        require(isinstance(f['answers'], list) and isinstance(f['context'], str))
+        pending = flags.copy()
+        escalated = 0
+        for a in f['answers']:
+            ref = a['reference'].strip()
+            require(ref in pending and a['outcome'] in ['Explained', 'Escalated']
+                    and a['evidence'].strip() and a['reason'].strip())
+            pending.remove(ref)
+            escalated += a['outcome'] == 'Escalated'
+        return pending, dict(hash=d['hash'], practice=practice, count=len(seen),
+                             flagged=len(flags), escalated=escalated)
+
+    p, ext = e['payload'], e.get('extensions', {})
+    source = lookup.get(p.get('revision')) if p['kind'] == 'review' else None
+    if replay in ext or (source and 'followUp' in record(source)):
+        require(source and 'followUp' in record(source) and replay in ext)
+        original = record(source)
+        pending, receipt = counts(original)
+        require(not pending and ext[replay] == receipt and source['payload']['ready']
+                and all(type(ext[replay][k]) is int for k in ('count', 'flagged', 'escalated'))
+                and source['eng'] == e['eng'] and source['target'] == e['target']
+                and p['text'].strip() and named(e['by']) and named(e['by']) not in
+                (named(source['by']), named(original['followUp']['by']))
+                and datetime.fromisoformat(e['at'].replace('Z', '+00:00')) >=
+                datetime.fromisoformat(source['at'].replace('Z', '+00:00')))
+    parents = [lookup[i] for i in e['parents']] if p['kind'] == 'paper' else []
+    d = record(e)
+    if 'followUp' not in d:
+        require(not any('followUp' in record(v) for v in parents))
+        return
+    require(p['kind'] == 'paper' and re.fullmatch('[a-f0-9]{64}', d['hash']))
+    f = d['followUp']
+    pending, _ = counts(d)
+    require(not p['ready'] or (not pending and f['context'].strip()))
+    require(all(v['target'] == e['target'] and v['eng'] == e['eng'] and
+                record(v).get('practice') == d['practice'] for v in parents))
+    if not any(record(v) == d for v in parents):
+        require(not p['ready'] and named(e['by']) == named(f['by']) and
+                ((not parents and f['previous'] is None) or
+                 (len(parents) == 1 and parents[0]['id'] == f['previous'] != e['id'])))
+
+
 def check_comparatives(e, lookup, reviewed):
     work = 'org.openaudit.comparative-review'
     replay = 'org.openaudit.comparative-replay'
@@ -651,6 +738,7 @@ def check(engagement, events, blobs):
         check_comparatives(e, lookup, reviewed)
         check_word_return(e, lookup, reviewed)
         check_disclosure_returns(e, lookup)
+        check_specialist(e, lookup)
         if p['kind'] == 'eng':
             roots.append(e['target'])
         if p['kind']=='balance' and ledgers.get(e['target'])!=p['ledgerHash']:

@@ -22,6 +22,8 @@ Use synthetic records throughout. The [roadmap](../ROADMAP.md) lists the checks 
 
 ## Firm administration
 
+- [Plan a staffing week](WORKFLOWS.md#080089--weekly-planning) and [review a specialist schedule](WORKFLOWS.md#specialist-replay).
+
 - [Offline access and accounts](SERVER.md) · [Configure the firm server](../deployment/README.md)
 - [Security and access controls](../deployment/HARDENING.md) · [Backup and recovery](../deployment/RECOVERY.md)
 - [Portable format and readers](../specifications/README.md) · [Earlier upgrade notes](UPGRADING.md)

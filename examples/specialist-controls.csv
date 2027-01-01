@@ -1,0 +1,3 @@
+reference,quantity,rate,observed
+CONTROL01,10,0.95,10
+CONTROL02,25,0.90,22

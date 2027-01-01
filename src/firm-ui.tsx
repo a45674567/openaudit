@@ -50,6 +50,8 @@ const day = () =>
     .toISOString()
     .slice(0, 10);
 export function FirmDesk({ localName }: { localName: string }) {
+  const [first, windowStart] = useState(day),
+    [limit, capacityLimit] = useState("38");
   const [session, setSession] = useState<Session | null>(() =>
     JSON.parse(sessionStorage.getItem("firmSession") || "null"),
   );
@@ -406,7 +408,7 @@ export function FirmDesk({ localName }: { localName: string }) {
                       attempt(async () =>
                         download(
                           "Firm-quality.xlsx",
-                          await firmBook(entries, today),
+                          await firmBook(entries, today, first, limit),
                         ),
                       )
                     }
@@ -563,7 +565,17 @@ export function FirmDesk({ localName }: { localName: string }) {
                       dates. Fees use recorded hours and the entered hourly
                       rate. Review independence separately.
                     </p>
-                    <Staffing entries={entries} group={group} />
+                    <Staffing
+                      {...{
+                        entries,
+                        group,
+                        first,
+                        limit,
+                        windowStart,
+                        capacityLimit,
+                        today,
+                      }}
+                    />
                   </>
                 ) : tab === "Overview" ? (
                   overview
@@ -751,62 +763,220 @@ export function FirmDesk({ localName }: { localName: string }) {
   );
 }
 
-import { capacity } from "./capacity";
+import { weeklyPlan } from "./capacity";
 import { decimal, money } from "./core";
 function Staffing({
   entries,
   group,
+  first,
+  limit,
+  windowStart,
+  capacityLimit,
+  today,
 }: {
   entries: Entry[];
   group: (e: Entry) => React.ReactNode;
+  first: string;
+  limit: string;
+  windowStart: (v: string) => void;
+  capacityLimit: (v: string) => void;
+  today: string;
 }) {
-  const { jobs, rows } = capacity(entries);
-  const roster = firmState(entries, day()).independence;
+  const [attention, filter] = useState(false);
+  const state = firmState(entries, today);
+  let plan;
+  try {
+    plan = weeklyPlan(entries, today, first, limit);
+  } catch (err) {
+    plan = err instanceof Error ? err.message : "Check the planning window.";
+  }
   return (
     <>
-      <div className="ledger">
-        <table aria-label="Job comparison">
-          <thead>
-            <tr>
-              <th>Reference</th>
-              <th>Budget</th>
-              <th>Actual</th>
-              <th>Hours left</th>
-              <th>Indicative fees</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...jobs].map(([id, v]) => (
-              <tr key={id}>
-                <td>{id}</td>
-                <td>{decimal(v.budget)}</td>
-                <td>{decimal(v.hours)}</td>
-                <td>{decimal(v.budget - v.hours)}</td>
-                <td>{money(v.fees)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {rows.map(({ e, overlap, rotation }) => (
-        <section key={e.id}>
-          <p>Rotation · {rotation}</p>
-          {e.data.decision !== "Decline" &&
-            !roster.some(
-              (v) =>
-                v.person === e.data.person &&
-                !v.needed &&
-                v.due! > e.data.end &&
-                v.record!.date <= e.data.start,
-            ) && (
-              <p role="status">
-                Check independence for the entire allocation · {e.data.person}
+      <section className="firmPlanner" aria-label="Weekly planning">
+        <div className="oaRuleFields">
+          <label>
+            Seven days from
+            <input
+              type="date"
+              value={first}
+              onChange={(e) => windowStart(e.target.value)}
+            />
+          </label>
+          <label>
+            Capacity per person (hours)
+            <input
+              inputMode="decimal"
+              value={limit}
+              onChange={(e) => capacityLimit(e.target.value)}
+            />
+          </label>
+        </div>
+        {typeof plan === "string" ? (
+          <p role="alert">{plan}</p>
+        ) : (
+          <>
+            <p>
+              Budgets are spread across weekdays. Weekend-only bookings fall on
+              their first date. Pending bookings reserve hours. Negative
+              balances indicate overbooking.
+            </p>
+            <div className="firmMeasures">
+              <div>
+                Over capacity
+                <strong>
+                  {plan.people.filter((v) => v.remaining < 0n).length} of{" "}
+                  {plan.people.length}
+                </strong>
+              </div>
+              <div>
+                Allocations to check
+                <strong>
+                  {plan.rows.filter((v) => v.checks.length > 0).length}
+                </strong>
+              </div>
+              <div>
+                Overdue quality actions<strong>{state.pending.length}</strong>
+              </div>
+            </div>
+            {state.conflicts.length > 0 && (
+              <p role="alert">
+                Reconcile {state.conflicts.length} firm conflicts. Totals
+                exclude {plan.conflicts} unresolved assignments.
               </p>
             )}
-          {overlap && <p role="status">Schedule overlap · {e.data.person}</p>}
-          {group(e)}
-        </section>
-      ))}
+            {state.stale && (
+              <p role="status">
+                Reassess the quality evaluation against the current register.
+              </p>
+            )}
+            {plan.people.length ? (
+              <div className="oaTable" tabIndex={0}>
+                <table aria-label="Weekly capacity">
+                  <thead>
+                    <tr>
+                      <th>Staff member</th>
+                      <th>Proceed</th>
+                      <th>Pending</th>
+                      <th>Hours left</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {plan.people.map((p) => (
+                      <tr key={p.person}>
+                        <td>{p.person}</td>
+                        <td>{decimal(p.confirmed)}</td>
+                        <td>{decimal(p.pending)}</td>
+                        <td>
+                          <strong>{decimal(p.remaining)}</strong>
+                          {p.remaining < 0n && " · Over capacity"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p>No active allocations in these seven days.</p>
+            )}
+            {plan.people.length > 0 && (
+              <details>
+                <summary>Daily hours through {plan.dates[6]}</summary>
+                <div className="oaTable" tabIndex={0}>
+                  <table aria-label="Daily hours">
+                    <thead>
+                      <tr>
+                        <th>Staff member</th>
+                        {plan.dates.map((date) => (
+                          <th key={date}>{date.slice(5)}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {plan.people.map((p) => (
+                        <tr key={p.person}>
+                          <td>{p.person}</td>
+                          {p.days.map((h, i) => (
+                            <td key={i}>{decimal(h)}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            )}
+            <h3>All active jobs</h3>
+            <p>
+              Median hours used ·{" "}
+              {plan.median === null
+                ? "No active jobs"
+                : decimal(plan.median) + "%"}{" "}
+              across this register. Fees are indicative AUD amounts. Totals
+              include pending assignments for their entire term.
+            </p>
+            <div className="oaTable" tabIndex={0}>
+              <table aria-label="Job comparison">
+                <thead>
+                  <tr>
+                    <th>Reference</th>
+                    <th>Budget</th>
+                    <th>Actual</th>
+                    <th>Hours left</th>
+                    <th>Used</th>
+                    <th>Budget fees</th>
+                    <th>Actual fees</th>
+                    <th>Fees left</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {plan.jobs.map((v) => (
+                    <tr key={v.reference}>
+                      <td>{v.reference}</td>
+                      <td>{decimal(v.budget)}</td>
+                      <td>{decimal(v.hours)}</td>
+                      <td>{decimal(v.budget - v.hours)}</td>
+                      <td>{decimal(v.usage)}%</td>
+                      <td>{money(v.budgetFees)}</td>
+                      <td>{money(v.fees)}</td>
+                      <td>{money(v.budgetFees - v.fees)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Export firm Excel includes the current planning window. The dates
+              and capacity setting stay in this view.
+            </p>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={attention}
+                onChange={(e) => filter(e.target.checked)}
+              />
+              Only allocations to check
+            </label>
+            {plan.rows
+              .filter((r) => !attention || r.checks.length)
+              .map(({ e, checks, confirmation, expires }) => (
+                <section key={e.id}>
+                  <h4>
+                    {e.data.reference} · {e.data.person} · {e.data.decision}
+                  </h4>
+                  {checks.length > 0 && (
+                    <p role="status">{checks.join(" · ")}</p>
+                  )}
+                  {confirmation && (
+                    <small>
+                      Confirmation due {expires} · {confirmation}
+                    </small>
+                  )}
+                  {group(e)}
+                </section>
+              ))}
+          </>
+        )}
+      </section>
     </>
   );
 }

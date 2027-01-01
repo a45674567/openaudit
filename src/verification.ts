@@ -1,3 +1,4 @@
+import { specialistRecord, specialistOpen } from "./specialist-review.ts";
 import { currentReturns, needsReassessment } from "./disclosure-impact.ts";
 import { comparativeRecord } from "./comparative-review.ts";
 import { digitalKey, digitalRecord, openFacts } from "./digital-review.ts";
@@ -40,6 +41,8 @@ export function changedBasis(
   heads: Map<string, Event[]>,
   byId: Map<string, Event>,
 ) {
+  const schedule = specialistRecord(e);
+  if (schedule && specialistOpen(schedule)) return true;
   const comparative = comparativeRecord(e);
   if (comparative) {
     const source = byId.get(comparative.report),

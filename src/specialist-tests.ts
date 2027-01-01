@@ -33,7 +33,21 @@ const row = z.strictObject({
   rate: unsigned,
   observed: z.string().regex(/^\d{1,16}(\.\d{1,2})?$/),
 });
+export const answer = z.strictObject({
+  reference: text,
+  outcome: z.enum(["Explained", "Escalated"]),
+  evidence: text,
+  reason: text,
+});
 export const details = z.strictObject({
+  followUp: z
+    .strictObject({
+      by: text.max(160),
+      previous: z.uuid().nullable(),
+      context: z.string().trim().max(500),
+      answers: z.array(answer).max(5000),
+    })
+    .optional(),
   practice: z.enum([
     "SMSF",
     "Review engagement",
@@ -93,8 +107,9 @@ export function inspectSchedule(
 }
 export function loadSchedule(practice: Practice, rows: string[][]) {
   if (
+    rows[0]?.length !== 4 ||
     rows[0]?.map((s) => s.trim().toLowerCase()).join(",") !==
-    "reference,quantity,rate,observed"
+      "reference,quantity,rate,observed"
   )
     throw Error("Check the four schedule headings.");
   const raw = rows.slice(1).map((v) => {

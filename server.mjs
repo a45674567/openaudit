@@ -1,3 +1,7 @@
+import {
+  specialistEvent,
+  replayMatches as specialistMatches,
+} from "./src/specialist-review.ts";
 import { assessed, disclosureAuthor } from "./src/disclosure-impact.ts";
 import {
   comparativeKey,
@@ -70,7 +74,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.79.0");
+  console.log("OpenAudit 0.89.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./server/access.mjs";
@@ -271,6 +275,7 @@ createServer(async (req, res) => {
         digitalReviews: true,
         comparativeReviews: true,
         disclosureReturns: true,
+        specialistReviews: true,
         wordReturns: true,
         contracts: true,
         programmes: true,
@@ -689,6 +694,10 @@ async function dispatch(url, user, body, inspect) {
       if (body.disclosureReturns !== true) return reply(426, { upgrade: true });
       if (e.by !== user.name) return reply(403, { authorMismatch: true });
     }
+    if (specialistEvent(e)) {
+      if (body.specialistReviews !== true) return reply(426, { upgrade: true });
+      if (e.by !== user.name) return reply(403, { authorMismatch: true });
+    }
     if (wordEvent(e)) {
       if (body.wordReturns !== true) return reply(426, { upgrade: true });
       if (e.by !== user.name) return reply(403, { authorMismatch: true });
@@ -749,6 +758,8 @@ async function dispatch(url, user, body, inspect) {
           const previous = JSON.parse(prior.event);
           if (assessed(previous) && !assessed(e))
             return reply(400, { disclosureRequired: true });
+          if (specialistEvent(previous) && !specialistEvent(e))
+            return reply(400, { specialistRequired: true });
           if (wordEvent(previous) && !wordEvent(e))
             return reply(400, { wordRequired: true });
           const links = previous.extensions;
@@ -853,6 +864,13 @@ async function dispatch(url, user, body, inspect) {
       const record = await get(p.revision, eng);
       if (!record || record.actor === user.name) return reply(403);
       const decision = JSON.parse(record.event);
+      if (
+        specialistEvent(decision) &&
+        (e.by !== user.name ||
+          reviewIssue(e, decision) ||
+          !specialistMatches(e, decision))
+      )
+        return reply(403, { invalidReview: true });
       if (
         assessed(decision) &&
         (e.by !== user.name ||
@@ -999,6 +1017,7 @@ async function dispatch(url, user, body, inspect) {
     const p = change.payload;
     if (
       (body.disclosureReturns !== true && assessed(change)) ||
+      (body.specialistReviews !== true && specialistEvent(change)) ||
       (body.wordReturns !== true && wordEvent(change)) ||
       (body.comparativeReviews !== true && comparativeEvent(change)) ||
       (body.digitalReviews !== true &&

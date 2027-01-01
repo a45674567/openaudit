@@ -1,3 +1,8 @@
+import {
+  specialistRecord,
+  replayKey as specialistReplay,
+} from "./specialist-review";
+import { inspectSchedule, specialistKey } from "./specialist-tests";
 import { comparativeKey, comparativeRecord } from "./comparative-review";
 import { statementRows } from "./group-statements";
 import { groupKey, groupPreparation, reviewGroup } from "./organisation";
@@ -3177,6 +3182,113 @@ export async function workbook(events: Event[], exercise = false) {
         d.items[link.topic - 1].topic,
         link.conclusion,
       ]);
+    }
+  }
+  const specialists = events.filter(
+    (v) => v.extensions?.[specialistKey] !== undefined,
+  );
+  if (specialists.length) {
+    const specialistIds = new Set(specialists.map((e) => e.id));
+    const observations = tab("Specialist observations", [
+      "Revision",
+      "Source SHA-256",
+      "Practice",
+      "Row",
+      "Reference",
+      "Quantity",
+      "Rate",
+      "Expected",
+      "Observed",
+      "Difference",
+      "Flag",
+      "Outcome",
+      "Supporting reference",
+      "Reason",
+    ]);
+    const checks = tab("Specialist schedules", [
+      "Revision",
+      "Target",
+      "Previous assessment",
+      "Practice",
+      "Source SHA-256",
+      "Checked by",
+      "Submitted",
+      "Context",
+      "Criteria",
+      "Units",
+      "Owner",
+      "Due",
+      "Response",
+      "Observations",
+      "Flagged",
+      "Escalated",
+    ]);
+    const approvals = tab("Specialist reviews", [
+      "Revision",
+      "Review",
+      "Reviewer",
+      "Date",
+      "Scope",
+      "Source replay",
+    ]);
+    for (const e of specialists) {
+      const d = specialistRecord(e)!;
+      const indexed = new Map(d.followUp?.answers.map((a) => [a.reference, a]));
+      const rows = inspectSchedule(d.practice, d.rows);
+      if (observations.rowCount + rows.length > 1048576)
+        throw Error(
+          "Specialist history exceeds the Excel row limit. Keep the full verified portable file.",
+        );
+      checks.addRow([
+        e.id,
+        e.target,
+        d.followUp?.previous,
+        d.practice,
+        d.hash,
+        d.followUp?.by,
+        e.payload.kind === "paper" && e.payload.ready ? "Yes" : "No",
+        d.followUp?.context,
+        d.criteria,
+        d.units,
+        d.owner,
+        d.due,
+        d.response,
+        rows.length,
+        rows.filter((v) => v.flagged).length,
+        d.followUp?.answers.filter((v) => v.outcome === "Escalated").length ??
+          0,
+      ]);
+      for (const r of rows) {
+        const a = indexed.get(r.reference);
+        observations.addRow([
+          e.id,
+          d.hash,
+          d.practice,
+          r.line,
+          r.reference,
+          r.quantity,
+          r.rate,
+          r.expected,
+          r.observed,
+          r.difference,
+          r.flagged ? "Yes" : "No",
+          a?.outcome ?? (r.flagged ? "Pending" : ""),
+          a?.evidence,
+          a?.reason,
+        ]);
+      }
+    }
+    for (const e of events) {
+      const p = e.payload;
+      if (p.kind === "review" && specialistIds.has(p.revision))
+        approvals.addRow([
+          p.revision,
+          e.id,
+          e.by,
+          e.at,
+          p.text,
+          e.extensions?.[specialistReplay] ? "Recorded" : "Legacy",
+        ]);
     }
   }
   const comparativePapers = events.filter(

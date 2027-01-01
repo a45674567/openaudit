@@ -1,4 +1,10 @@
 import {
+  specialistEvent,
+  checkSpecialist,
+  replayKey as specialistReplay,
+  replayMatches as specialistMatches,
+} from "./specialist-review.ts";
+import {
   assessed,
   disclosureAuthor,
   validateAssessment,
@@ -34,7 +40,7 @@ import {
 import { controlKey, validateDesign } from "./designer.ts";
 import { receiptKey, checkReceiptGroups } from "./intake.ts";
 import { z } from "zod";
-import { details, inspectSchedule, specialistKey } from "./specialist-tests.ts";
+import { specialistKey } from "./specialist-tests.ts";
 import {
   disclosure,
   disclosureKey,
@@ -74,6 +80,7 @@ export function hasWorkbenchLinks(e: Event) {
     groupKey,
     recheckKey,
     specialistKey,
+    specialistReplay,
   ].some((key) => e.extensions?.[key] !== undefined);
 }
 
@@ -92,6 +99,12 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
   for (const v of history)
     if (v.payload.kind === "review") {
       const original = byId.get(v.payload.revision);
+      if (
+        original &&
+        specialistEvent(original) &&
+        (reviewIssue(v, original) || !specialistMatches(v, original))
+      )
+        throw Error("Obtain independent specialist replay and review.");
       if (
         original &&
         assessed(original) &&
@@ -172,6 +185,7 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
           "Check the Word comparison history and save under the checker’s name.",
         );
     }
+    checkSpecialist(e, byId);
     validateComparative(e, byId);
     const check = comparativeRecord(e);
     if (check && info?.[digitalKey] !== undefined)
@@ -222,11 +236,6 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
         throw Error(
           "Reconciliation must identify competing versions of this workpaper.",
         );
-    }
-    if (info[specialistKey] !== undefined) {
-      const d = details.parse(info[specialistKey]);
-      if (p.kind !== "paper") throw Error("Expected a specialist workpaper.");
-      inspectSchedule(d.practice, d.rows);
     }
     if (info[openingKey] !== undefined) {
       const rows = comparative.parse(info[openingKey]);

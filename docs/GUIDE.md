@@ -282,6 +282,8 @@ The lock is enforced by the app and sync API. It cannot prevent device owners fr
 
 ## Firm quality management
 
+Use [weekly planning](WORKFLOWS.md#080089--weekly-planning) to inspect job assignments, independence coverage and hours. The [specialist exercises](WORKFLOWS.md#specialist-replay) stay in individual synthetic engagements.
+
 **Firm quality** supports selected procedures from [ASQM 1, paragraphs 19–60](https://standards.auasb.gov.au/asqm-1-jan-2025). Check the applicable compilation, laws, ethics requirements and firm policies. The firm remains responsible for designing, implementing, operating and evaluating its system. This training tool cannot establish compliance, determine independence or provide assurance.
 
 Use **Settings** to set your local name. Choose **Firm quality → Set up system** or restore [the synthetic example](../examples/firm.json) from **Workspace** on an empty standalone device. For the example, use Jamie Lee as the accountable leader and monitoring lead. The sample records a severe finding, an except-for evaluation and subsequent effectiveness testing. The changed evidence prompts reassessment. Earlier conclusions remain in History.

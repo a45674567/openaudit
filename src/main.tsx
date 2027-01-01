@@ -1379,7 +1379,7 @@ function App({ win }: { win?: WindowsUI }) {
                       {...context}
                       disabled={!controls.state.canImport}
                     />
-                    <Specialist
+                    <Specialist actor={context.actor}
                       events={ev}
                       key={"specialist-" + eng}
                       append={append}
@@ -1908,7 +1908,7 @@ function App({ win }: { win?: WindowsUI }) {
                   </select>
                 </label>
                 <p>
-                  OpenAudit 0.79.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.89.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices

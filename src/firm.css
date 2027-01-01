@@ -147,3 +147,36 @@
 .editionPanel button, .editionEditor button { margin: 6px 8px 4px 0; }
 .programme .programmeRecord button { margin: 6px 8px; }
 .programme .programmeRecord input { width: 100%; }
+
+.firmPlanner .oaTable table {
+  font-size: 13px;
+}
+.firmPlanner .oaTable :is(th, td) {
+  white-space: nowrap;
+}
+.firmPlanner .oaTable td:not(:first-child) {
+  text-align: right;
+}
+.firmPlanner details {
+  margin: 16px 0;
+}
+.firmPlanner section {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+.firmMeasures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 10px;
+}
+.firmMeasures div {
+  padding: 14px;
+  border-radius: 8px;
+  background: var(--sub);
+}
+.firmMeasures strong {
+  display: block;
+  font-size: 20px;
+  margin-top: 6px;
+}
