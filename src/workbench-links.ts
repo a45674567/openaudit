@@ -14,7 +14,13 @@ import { reviewIssue } from "./standards.ts";
 import { identity } from "./quality.ts";
 import { recheckKey, verifyRecheck } from "./group.ts";
 import { groupKey, reviewGroup } from "./organisation.ts";
-import { returned, returnedKey, returnRecord, retest } from "./returned.ts";
+import {
+  returned,
+  returnedKey,
+  returnRecord,
+  retest,
+  wordEvent,
+} from "./returned.ts";
 import {
   programmeKey,
   touchesProgramme,
@@ -88,6 +94,13 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
         throw Error(
           "Independently replay the comparative schedule before approval.",
         );
+      if (
+        original &&
+        wordEvent(original) &&
+        (reviewIssue(v, original) ||
+          identity(v.by) === identity(returnRecord(original)!.checkedBy))
+      )
+        throw Error("Obtain independent review of the Word comparison.");
       if (original?.payload.kind === "report" && !reviewIssue(v, original))
         reviews.add(original.id);
       if (
@@ -107,6 +120,46 @@ export function validateWorkbenchLinks(history: Event[], batch = history) {
       )
     )
       throw Error("Keep the linked digital comparison on the workpaper.");
+    const wordParents =
+      p.kind === "paper"
+        ? e.parents
+            .map((id) => byId.get(id))
+            .filter((v): v is Event => !!v && wordEvent(v))
+        : [];
+    if (wordParents.length && !wordEvent(e))
+      throw Error("Keep the Word comparison attached.");
+    if (wordEvent(e)) {
+      const data = returned.parse(info![returnedKey]);
+      if (
+        p.kind !== "paper" ||
+        !reviews.has(data.report) ||
+        !identity(data.checkedBy) ||
+        info?.[digitalKey] !== undefined ||
+        info?.[comparativeKey] !== undefined
+      )
+        throw Error("Use a separate Word workpaper with a reviewed report.");
+      if (p.ready && data.findings.some((f) => !f.explanation))
+        throw Error("Resolve the open Word differences before submission.");
+      const inherited = wordParents.some(
+        (parent) =>
+          parent.eng === e.eng &&
+          parent.target === e.target &&
+          JSON.stringify(returnRecord(parent)) === JSON.stringify(data),
+      );
+      if (
+        !inherited &&
+        (p.ready ||
+          identity(e.by) !== identity(data.checkedBy) ||
+          (data.previous === null
+            ? e.parents.length !== 0
+            : e.parents.length !== 1 ||
+              wordParents[0]?.id !== data.previous ||
+              data.previous === e.id))
+      )
+        throw Error(
+          "Check the Word comparison history and save under the checker’s name.",
+        );
+    }
     validateComparative(e, byId);
     const check = comparativeRecord(e);
     if (check && info?.[digitalKey] !== undefined)

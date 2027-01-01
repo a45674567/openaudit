@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.65 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.66 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.65 draft export checks](docs/WORKFLOWS.md#065--draft-export-checks) reads back Word, Excel and JSON before download. The original receipt lets a recipient identify changed copies offline. Next, extend the reporting exercise to returned Word drafts. Independent testing of rendering and reporting requirements remains open.
+[0.66 studio workspace](docs/WORKFLOWS.md#studio-workspace) groups tools into six workflow tabs and adds collapsible panels, local themes, PDF previews and a field inspector. [Returned Word checks](docs/WORKFLOWS.md#066--returned-word-drafts) locate changed text and figures, retain explanations across retests and support separate review. Next, connect changes in returned notes to disclosure reassessment.
+
+[0.65 draft export checks](docs/WORKFLOWS.md#065--draft-export-checks) reads back Word, Excel and JSON before download. The original receipt lets a recipient identify changed copies offline. Independent testing of rendering and reporting requirements remains open.
 
 [0.64 comparative review](docs/WORKFLOWS.md#064--comparative-review) connects a completed local reconciliation to a reviewable workpaper. The reviewer replays both source files before approving the exact submitted revision. Independent assessment of the applicable accounting and auditing requirements remains open.
 
@@ -26,7 +28,7 @@ Version 0.65 retains the five stages of the local-first pilot. Use synthetic rec
 
 [0.55 disclosure assessment](docs/WORKFLOWS.md#055--australian-disclosure-assessment) records template applicability, guided checks, note links and a fingerprint of the assessed wording. The evidence workbook keeps the assessment history separate from reporting checks. Jurisdiction-specific legal assessments, complete Australian model accounts and independent professional validation remain open. The next milestone addresses group eliminations and currency reconciliation.
 
-[0.54 returned statement checks](docs/WORKFLOWS.md#054--returned-statement-checks) compares returned Excel drafts with the reviewed report and retained wording, recalculates totals, checks notes and carries forward explanations for unchanged findings. Automated tests exercise the inventory example offline. Broader disclosure applicability, Australian template validation, returned Word documents and arbitrary third-party layouts remain open.
+[0.54 returned statement checks](docs/WORKFLOWS.md#054--returned-statement-checks) compares returned Excel drafts with the reviewed report and retained wording, recalculates totals, checks notes and carries forward explanations for unchanged findings. Automated tests exercise the inventory example offline. Broader disclosure applicability, Australian template validation, third-party Word documents and arbitrary third-party layouts remain open.
 
 [0.53 linked statement notes](docs/WORKFLOWS.md#053--linked-statement-notes) adds a preparation workspace, three template choices with separate wording, caption references, account and journal reconciliation and a local draft exchange. Word, Excel and JSON use the reviewed figures. The next milestone checks the Excel draft independently.
 

@@ -2,6 +2,27 @@
 
 Back up the profile, keep the source exports and update every replica and server together. Use a fresh profile for each restore. This build is for fictional engagements only. See [the inventory case](PRACTICE.md) for setup and [the pilot roadmap](../ROADMAP.md) for outstanding acceptance work.
 
+## Studio workspace
+
+Choose a tab across the top. The left panel brings the active group to the top and keeps the other tools available below. Use Left or Right to move between tabs, Home or End for the first or last tab and Enter or Space to switch. Each tab remembers the last tool you visited in this engagement while the workspace stays open. Save unfinished work before switching tools.
+
+| Workflow | Start here |
+| --- | --- |
+| Plan | Set strategy and materiality, assess risks and record related parties or claims. |
+| Evidence | Match transactions, inspect source documents, request evidence and resolve exceptions. |
+| Analyse | Test a ledger, perform analytical procedures, select a sample or inspect lead schedules. |
+| Workpapers | Document procedures, group results, estimates and misstatements. |
+| Report | Prepare statements and evaluate finalisation, representations and governance communications. |
+| Review | Inspect recorded decisions, quality reviews, completion, activity and file assembly. |
+
+Select **Evidence → Workbench** and choose **Northline** in the transaction list. The centre shows the invoice and its highlighted total. Use the thumbnails or **Choose document** to compare suggestions. The strip shows up to five candidates at a time. Large or unavailable previews use a file icon. Selecting a preview leaves the transaction pending.
+
+In **Match inspector**, compare the extracted values with the listing. A warning on Description means the supplier name was missing from the transaction description. Expand the score to see the weights. **Pin** keeps an invoice while you compare another. Use **Allocate** for a split, or enter a decision note and flag a discrepancy.
+
+On a wide screen, use the controls at the ends of the tab strip to hide the list or the inspector independently. Ctrl+F or Command+F reopens the transaction search. The sidebar has its own control. The [engagement inspector](images/analysis.png) on other tools counts distinct saved targets for each record type in the local file. It also shows reviewed transactions and exceptions. These totals can overlap. The panel hides on smaller displays and is absent from firm administration and the invoice comparison view. In a narrow pane scroll below the PDF to reach the inspector. Use F6 to move between panes, arrows to browse transactions and Enter to open one. Use Ctrl+K or Command+K to find tools and evidence.
+
+Choose **Settings → Appearance → Charcoal**, **Light** or **Follow system**. The preference takes effect immediately across windows sharing this local profile. It stays out of the engagement and firm sync. The standard toolbar also has a light/dark toggle.
+
 ## Reperform the example
 
 1. Restore Inventory.audit. Follow the July sale PDF through the $10 inventory valuation adjustment to $90 in **Reporting → Balance trail**. Use **Validate balance workbook** on Linked balances.xlsx. Expect four matching rows. Changing an amount, hiding a row or revising the underlying financial sources should prevent a match. Validate a fresh export before using [the optional Excel lookup](../excel/README.md).
@@ -235,7 +256,7 @@ The draft has no approval status. Existing disclosure records for the template m
 5. Choose **Save accounts check**. The Reporting binder now contains a draft. Compare the same workbook again and expect three open differences and the retained explanation. Test a different policy edit and confirm it reopens. Compare the original unchanged workbook against the same JSON. Expect zero current differences and four no longer seen. Save again. Inspect both revisions on **Returned accounts** in the Excel evidence pack.
 6. Complete the workpaper separately, assess the evidence, and obtain independent review. Open findings and superseded reporting revisions prevent the workpaper counting towards completion. An explanation remains subject to review. A retest starts a new workpaper revision with a fresh conclusion and approval required. If the reporting revision or preparation file changes, review earlier exceptions manually against the new baseline.
 
-The comparison uses the exact reviewed amounts and the selected wording file. Keep the same original JSON for retests, including whitespace. Verify who supplied each file independently. The [check record](../specifications/README.md#returned-accounts-checks) retains differences and hashes. Neither input file is attached automatically. Word, visual presentation, free-form workbooks, disclosure completeness, rounding policies and signed reports need separate checks. The existing PDF verification workflow remains available.
+The comparison uses the exact reviewed amounts and the selected wording file. Keep the same original JSON for retests, including whitespace. Verify who supplied each file independently. The [check record](../specifications/README.md#returned-accounts-checks) retains differences and hashes. Neither input file is attached automatically. Visual presentation, free-form workbooks, disclosure completeness, rounding policies and signed reports need separate checks. The existing PDF verification workflow remains available.
 
 ## 0.55 · Australian disclosure assessment
 
@@ -380,4 +401,14 @@ The workpaper includes an ASA 710 reference as a prompt. Confirm the applicable 
 3. In **Check draft copies**, select your retained receipt together with **Draft accounts.docx**, **Draft accounts.xlsx**, **Preparation.json** and **facts.json**. Keep all names unchanged. A complete set on the same reporting revision should match. The copy check works offline and accepts files up to 64 MB each.
 4. In a separate directory, edit the explanation in a copy of the Word document and save it with the original name. Repeat the comparison with this document. The result should name **Draft accounts.docx**. Any byte change can cause this result, including metadata from saving or converting a file. Keep the original and investigate separately.
 
-The receipt excludes training XBRL, disclosure records and any preliminary notice. Use the [returned Excel exercise](#054--returned-statement-checks) to examine individual workbook differences. Only freshly generated Word files receive a content check. Assess omissions, rendering, disclosure requirements and any signed version independently. See [receipt handling](../deployment/HARDENING.md#draft-export-receipts).
+The receipt excludes training XBRL, disclosure records and any preliminary notice. Use the [returned Excel exercise](#054--returned-statement-checks) to examine individual workbook differences. Use the [returned Word exercise](#066--returned-word-drafts) to locate changed text and table values. Assess omissions, rendering, disclosure requirements and any signed version independently. See [receipt handling](../deployment/HARDENING.md#draft-export-receipts).
+
+## 0.66 · Returned Word drafts
+
+1. Follow the [inventory note exercise](#053--linked-statement-notes). Keep the original **Preparation.json** and Word file from the same draft ZIP. For Note 3 use “The July sale supports the $10 write-down.”
+2. Change just that sentence in a copy to “The July sale is still under review.” Preserve the paragraphs, tables and revision identifiers. Only the plain OpenAudit DOCX layout is supported. Some editors add unsupported parts when saving. If the layout check stops, compare manually and retain both copies.
+3. Under **Reporting → Check returned accounts**, choose **Word** as the returned draft format. Supply the original preparation JSON and the edited DOCX, then choose **Compare returned draft**. Check the expected and returned wording in [the inventory example](images/word-comparison.png). The underline spans the first through last changed words. Word!P22 identifies paragraph 22 in the example. Table references use table, row and column numbers.
+4. Enter an explanation and select **Download Word differences** for the Excel list. Select **Save accounts check** to retain a workpaper. Repeat with the same inputs to confirm the explanation carries forward. Compare again using the original unchanged Word file. Expect zero differences and one item no longer seen. Save again.
+5. In **Workpapers**, open the returned Word check, conclude and submit for independent review. Have a second auditor recheck both copies before approving the submitted revision. Inspect **Returned accounts** in the Excel evidence pack.
+
+The [workpaper](../specifications/README.md#returned-accounts-checks) keeps the comparison separate from Excel returns. Retain the originals independently. A different baseline starts a new comparison. Review rendering, missing disclosures, signed reports and the [input limits](../deployment/HARDENING.md#returned-word-drafts) separately.

@@ -309,6 +309,79 @@ def digital_cents(value):
     return (-1 if value.startswith("-") else 1) * int(whole + part.ljust(2, "0"))
 
 
+def check_word_return(e, lookup, reviewed):
+    key = 'org.openaudit.returned-accounts'
+
+    def word(event):
+        data = event.get('extensions', {}).get(key)
+        return data if isinstance(data, dict) and 'word' in data else None
+
+    def author(text):
+        return ' '.join(unicodedata.normalize('NFKC', text).split()).lower()
+
+    p = e['payload']
+    if p['kind'] == 'review':
+        source = lookup[p['revision']]
+        checked = word(source)
+        if checked is not None and (
+                not source['payload']['ready'] or not p['text'].strip()
+                or e['target'] != source['target'] or e['eng'] != source['eng']
+                or not author(e['by']) or author(e['by']) in
+                (author(source['by']), author(checked['checkedBy']))):
+            raise ValueError('Invalid Word reviewer')
+    data = word(e)
+    parents = [lookup[i] for i in e['parents']] if p['kind'] == 'paper' else []
+    if data is None:
+        if any(word(v) is not None for v in parents):
+            raise ValueError('Detached Word record')
+        return
+    required = {'word', 'preparation', 'file', 'checkedBy', 'template', 'report',
+                'checks', 'findings', 'cleared', 'previous', 'restart'}
+    if (set(data) != required or p['kind'] != 'paper' or not author(data['checkedBy'])
+            or not data['file'].lower().endswith('.docx') or type(data['restart']) is not bool
+            or type(data['checks']) is not int or data['checks'] <= 0
+            or data['report'] not in reviewed
+            or not all(re.fullmatch('[0-9a-f]{64}', data[k]) for k in ('word', 'preparation'))
+            or not all(isinstance(data[k], list) and len(data[k]) <= 500 for k in ('findings', 'cleared'))
+            or len(data['findings']) > data['checks']):
+        raise ValueError('Invalid Word comparison')
+    report = lookup[data['report']]['payload']
+    if report['kind'] != 'report' or not report['ready']:
+        raise ValueError('Invalid Word report')
+    ids = [report['balance'], report['lead']] + ([report['register']] if report.get('register') else [])
+    if e['extensions'].get('org.openaudit.financial-source') != ids:
+        raise ValueError('Wrong Word financial revisions')
+    locations = set()
+    for f in data['findings'] + data['cleared']:
+        if (set(f) != {'cell','check','label','expected','observed','explanation'}
+                or not all(isinstance(s, str) for s in f.values())
+                or f['check'] != 'Word comparison' or f['expected'] == f['observed']
+                or not re.fullmatch(r'Word!(?:P[1-9]\d{0,5}|T[1-9]\d{0,5}R[1-9]\d{0,5}C[1-9]\d?)', f['cell'])
+                or f['cell'] in locations):
+            raise ValueError('Invalid Word difference')
+        locations.add(f['cell'])
+    if p['ready'] and any(not f['explanation'].strip() for f in data['findings']):
+        raise ValueError('Unresolved Word comparison')
+    if any(word(v) == data and v['target'] == e['target'] for v in parents):
+        return
+    prior = data['previous']
+    if (p['ready'] or author(e['by']) != author(data['checkedBy'])
+            or e['parents'] != ([] if prior is None else [prior]) or prior == e['id']):
+        raise ValueError('Invalid Word history')
+    restart, cleared = False, []
+    if prior is not None:
+        before = word(lookup[prior])
+        if (not before or before['template'] != data['template']
+                or lookup[prior]['target'] != e['target']):
+            raise ValueError('Different Word workpaper')
+        restart = any(before[k] != data[k] for k in ('report', 'preparation'))
+        if not restart:
+            current = {f['cell'] for f in data['findings']}
+            cleared = [f for f in before['findings'] if f['cell'] not in current]
+    if data['restart'] != restart or data['cleared'] != cleared:
+        raise ValueError('Invalid Word retest')
+
+
 def check_comparatives(e, lookup, reviewed):
     work = 'org.openaudit.comparative-review'
     replay = 'org.openaudit.comparative-replay'
@@ -507,6 +580,7 @@ def check(engagement, events, blobs):
         check_returns(e, lookup)
         check_digital(e, lookup, reviewed)
         check_comparatives(e, lookup, reviewed)
+        check_word_return(e, lookup, reviewed)
         if p['kind'] == 'eng':
             roots.append(e['target'])
         if p['kind']=='balance' and ledgers.get(e['target'])!=p['ledgerHash']:

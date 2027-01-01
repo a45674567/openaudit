@@ -1,4 +1,5 @@
 import { comparativeEvent, comparativeRecord } from "./comparative-review";
+import { wordEvent, returnRecord } from "./returned";
 import { digitalRecord } from "./digital-review";
 import {
   programmeKey,
@@ -604,6 +605,7 @@ async function syncOne(
       methodologyPeriods: true,
       digitalReviews: true,
       comparativeReviews: true,
+      wordReturns: true,
     })) as {
       frozen?: boolean;
       grant: {
@@ -693,10 +695,15 @@ async function syncOne(
     (await post("profile", {})).digitalReviews !== true
   )
     throw Error("Update the firm server before syncing digital comparisons.");
+  if (queue.some(wordEvent) && (await post("profile", {})).wordReturns !== true)
+    throw Error(
+      "Update the firm server before syncing returned Word comparisons.",
+    );
   const checkedReports = new Set(digitalReports);
   for (const e of queue) {
     const check = comparativeRecord(e);
     if (check) checkedReports.add(check.report);
+    if (wordEvent(e)) checkedReports.add(returnRecord(e)!.report);
   }
   // Old servers strip unknown fields. Check before staging or acknowledging any contract.
   if (

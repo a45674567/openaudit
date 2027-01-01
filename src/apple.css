@@ -13,9 +13,6 @@
 }
 /* The two NSHostingViews sit above the WKWebView in point coordinates. */
 .app[data-shell="swift"] {
-  --accent: light-dark(#0064d2, #75bfff);
-  --active: light-dark(#dcecff, #163e66);
-  --side: light-dark(#f2f2f4, #323234);
   --sub: light-dark(#0000000b, #ffffff10);
   font:
     13px -apple-system,
@@ -32,17 +29,9 @@
   border-radius: 6px;
   min-height: 30px;
 }
-[data-shell="swift"] button.primary {
-  background: AccentColor;
-  color: AccentColorText;
-}
 [data-shell="swift"] .group {
   border-radius: 10px;
   box-shadow: none;
-}
-[data-shell="swift"] .line[aria-current="true"] {
-  background: Highlight;
-  color: HighlightText;
 }
 [data-shell="swift"] .line[aria-current="true"] :is(small, span:nth-child(2)) {
   color: inherit;

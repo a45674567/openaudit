@@ -8,6 +8,7 @@ from copy import deepcopy
 from io import BytesIO
 from openpyxl import load_workbook
 from playwright.sync_api import sync_playwright, expect
+from word_return import exercise_word
 
 with TemporaryDirectory() as tmp, sync_playwright() as pw:
     root = Path(os.getenv("OA42_OUTPUT", tmp))
@@ -521,5 +522,6 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     click("Save report draft")
     wait("Saved XBRL · Reassess")
     assert not errors,errors
+    exercise_word(browser, root)
     browser.close()
     print("Office checks, digital facts, disclosure gates, cycle replay, translation and specialist schedules passed")

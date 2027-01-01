@@ -1,0 +1,925 @@
+/* The document stays on its own neutral surface in both appearances. */
+:root[data-appearance="dark"]:has(.app) {
+  color-scheme: dark;
+}
+:root[data-appearance="light"]:has(.app) {
+  color-scheme: light;
+}
+:root:has(.app),
+.app[data-shell] {
+  --base: light-dark(#fff, #262626);
+  --side: light-dark(#f3f3f3, #212121);
+  --chrome: light-dark(#f7f7f7, #303030);
+  --field: light-dark(#fff, #1c1c1c);
+  --ink: light-dark(#242424, #f2f2f2);
+  --dim: light-dark(#595959, #bcbcbc);
+  --line: light-dark(#dadada, #ffffff20);
+  --sub: light-dark(#efefef, #ffffff0d);
+  --active: light-dark(#dedede, #444444);
+  --accent: light-dark(#2c2c2c, #ededed);
+  --rule: light-dark(#c9c9c9, #111111);
+  --warn: light-dark(#945000, #ffc777);
+  --desk: light-dark(#d2d2d2, #171717);
+  --action: light-dark(#333333, #e2e2e2);
+  --action-ink: light-dark(#fff, #1b1b1b);
+}
+.app[data-shell] {
+  color: var(--ink);
+  background: var(--base);
+  accent-color: var(--accent);
+}
+.app[data-shell] a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+.app[data-shell] :where(input:not([type="range"]), select, button, textarea) {
+  border-radius: 5px;
+}
+.app[data-shell] button.primary,
+.app[data-shell] .studioExport {
+  color: var(--action-ink);
+  background: var(--action);
+  border-radius: 5px;
+  font-weight: 650;
+}
+.app[data-shell] button.primary:hover:not(:disabled),
+.app .studioExport:hover:not(:disabled) {
+  background: light-dark(#181818, #fff);
+}
+.app[data-shell] button.primary:focus-visible,
+.app .studioExport:focus-visible {
+  outline: 2px solid var(--action-ink);
+  outline-offset: -4px;
+}
+.app[data-shell] :is(dialog, .group) {
+  border-radius: 8px;
+}
+.app[data-shell] dialog {
+  border: 1px solid var(--line);
+}
+.app[data-shell] .content {
+  background: var(--base);
+}
+.app[data-shell] .content > .group {
+  box-shadow: none;
+  border: 1px solid var(--line);
+}
+.app[data-shell] .group summary {
+  line-height: 1.4;
+}
+.app :is(svg) {
+  stroke-width: 1.8;
+}
+.app[data-shell="standard"] > aside {
+  width: 206px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--rule);
+}
+.app[data-shell="standard"] > aside header,
+.app .bar {
+  min-height: 49px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--rule);
+  padding: 0 12px;
+}
+.app[data-shell="standard"] > aside header img {
+  width: 29px;
+  height: 29px;
+}
+.app[data-shell="standard"] > aside header button {
+  padding: 6px;
+  min-height: 30px;
+}
+.app[data-shell="standard"] > aside .client {
+  background: transparent;
+  box-shadow: none;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+  min-height: 63px;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 0;
+}
+.app[data-shell="standard"] > aside .client:hover {
+  background: var(--sub);
+}
+.client svg:first-child {
+  color: var(--accent);
+}
+.client span {
+  font-weight: 620;
+}
+.client small {
+  font-size: 11px;
+}
+.workspaceNav {
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  padding: 0 8px 14px;
+  scrollbar-width: thin;
+}
+.workspaceNav h4 {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 10.5px;
+  margin: 18px 9px 7px;
+  color: var(--dim);
+}
+.app .workspaceNav button,
+.app[data-shell="standard"] > aside > button:not(.client) {
+  min-height: 34px;
+  padding: 6px 9px;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 480;
+  white-space: normal;
+  line-height: 1.35;
+  width: 100%;
+}
+.app .workspaceNav svg,
+.app[data-shell="standard"] > aside > button:not(.client) svg {
+  width: 16px;
+  height: 16px;
+  color: var(--dim);
+}
+.app .workspaceNav button[aria-current="true"] {
+  color: var(--accent);
+  box-shadow: inset 2px 0 var(--accent);
+  font-weight: 650;
+}
+.app .workspaceNav button[aria-current="true"] svg {
+  color: inherit;
+}
+.app[data-shell="standard"] > aside > button:not(.client) {
+  padding-inline: 16px;
+  min-height: 38px;
+  border-radius: 0;
+}
+.workspaceSync {
+  border-top: 1px solid var(--line);
+}
+.app .bar {
+  gap: 5px;
+}
+.app .bar strong {
+  font-size: 14px;
+  font-weight: 630;
+  text-align: start;
+  order: -1;
+  flex: 0 1 260px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app .bar button {
+  min-height: 30px;
+  padding: 6px 9px;
+  font-size: 12px;
+}
+.app .bar > button[aria-label="Show sidebar"] {
+  order: -2;
+}
+.app .bar .studioFind {
+  order: -1;
+  flex: 1 1 300px;
+  max-width: 410px;
+  margin-inline: auto;
+  border: 1px solid var(--line);
+  background: var(--field);
+  color: var(--dim);
+  font-weight: 450;
+}
+.studioFind kbd {
+  font: inherit;
+  font-size: 11px;
+  margin-left: auto;
+}
+.app .bar .studioExport {
+  margin-left: 5px;
+  padding-inline: 14px;
+}
+.app .bar .studioImport {
+  order: 1;
+  border: 1px solid var(--line);
+  margin-left: 5px;
+}
+.app .bar .studioExport {
+  order: 2;
+}
+.app .bar .studioMode {
+  margin-left: auto;
+}
+.app[data-shell] .workSplit {
+  overflow: hidden;
+  background: var(--side);
+}
+.workSplit .listing {
+  min-width: 0;
+  padding: 0;
+  background: var(--base);
+  border-right: 1px solid var(--rule);
+}
+.app[data-shell] .workSplit .detailPane {
+  padding: 0;
+  min-width: 0;
+}
+.workSplit .listing .heading,
+.proofBar,
+.inspectorBar {
+  min-height: 44px;
+  background: var(--base);
+  padding-inline: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workSplit h2 {
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: -0.012em;
+  font-weight: 630;
+}
+.workSplit .heading em {
+  padding: 2px 6px;
+  font-size: 11px;
+}
+.app
+  .workSplit
+  :is(
+    .heading select,
+    .proofBar button,
+    .tools button,
+    .tools select,
+    .hint button
+  ) {
+  min-height: 28px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 7px;
+  gap: 6px;
+}
+.workSplit .search {
+  width: auto;
+  margin: 2px 12px 10px;
+  padding-left: 9px;
+  border-radius: 5px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.workSplit .search input {
+  font-size: 12px;
+  padding: 6px 8px;
+  min-height: 31px;
+}
+.workSplit .cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+  row-gap: 2px;
+  padding: 7px 14px;
+}
+.workSplit .listing > .cols {
+  font-size: 11px;
+  font-weight: 550;
+  background: var(--side);
+  border-block: 1px solid var(--line);
+}
+.workSplit .listing > .cols span:is(:nth-child(2), :nth-child(4)) {
+  display: none;
+}
+.app[data-shell] .workSplit .line {
+  min-height: 57px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  grid-template-rows: auto auto;
+  font-size: 12.5px;
+  font-weight: 550;
+  background: transparent;
+}
+.app .workSplit .line:not([aria-current="true"])::before {
+  display: none;
+}
+.app .workSplit .line:hover {
+  background: var(--sub);
+}
+.app[data-shell] .workSplit .line[aria-current="true"] {
+  background: var(--active);
+  color: var(--ink);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.workSplit .line span:first-child {
+  grid-row: 1;
+  grid-column: 1;
+  display: contents;
+  font-size: 13px;
+  font-weight: 600;
+}
+.workSplit .line span:first-child b {
+  grid-area: 1/1;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.workSplit .line span:first-child small {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 11px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: calc(100% - 57px);
+}
+.workSplit .line span:nth-child(2) {
+  grid-row: 2;
+  grid-column: 1;
+  display: block;
+  justify-self: end;
+  font-size: 11px;
+}
+.workSplit .line span:nth-child(3) {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: end;
+  font-weight: 610;
+}
+.app .workSplit .line .tag {
+  grid-row: 2;
+  grid-column: 2;
+  padding: 1px 0;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 500;
+}
+.app .workSplit .line .tag::before {
+  content: "";
+  display: inline-block;
+  vertical-align: 2px;
+  border-radius: 50%;
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  margin-right: 5px;
+}
+.workSplit .tag:is(.Matched, .Reviewed) {
+  color: var(--accent);
+}
+.workSplit .tag:is(.Exception, .Conflict, .Rejected) {
+  color: var(--warn);
+}
+.workSplit .tag.Pending {
+  color: var(--dim);
+}
+.workSplit .listing footer {
+  gap: 8px;
+  min-height: 43px;
+  background: var(--chrome);
+  padding: 5px 12px;
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+.workSplit .listing footer b {
+  font-size: 13px;
+}
+.workSplit .listing footer button {
+  padding: 4px;
+  font-size: 11px;
+}
+.workSplit .listing .panelSize {
+  margin-right: auto;
+  width: 58px;
+  min-height: 24px;
+}
+.workSplit .detailPane {
+  container-type: inline-size;
+}
+.studioDock {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(250px, 31%, 310px);
+  background: var(--base);
+}
+.proof,
+.matchInspector {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+}
+.proofBar,
+.inspectorBar {
+  border-bottom: 1px solid var(--line);
+}
+.proof .tools {
+  background: var(--side);
+  min-height: 38px;
+  padding: 4px 12px;
+  margin: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.proof .tools > svg {
+  color: var(--accent);
+}
+.proof .tools select {
+  flex: 1;
+  background: transparent;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.proof .tools span[role="status"] {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.proof .paper {
+  background: var(--desk);
+  padding: 15px 8%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: safe center;
+  min-height: 250px;
+}
+.proof .paper canvas {
+  box-shadow: 0 3px 14px #0006;
+}
+.proof .readPage {
+  padding: 8px 14px;
+  font-size: 12px;
+  border-block: 1px solid var(--line);
+  flex: none;
+}
+.proof .hint {
+  border-radius: 0;
+  padding: 0 12px;
+  font-size: 11.5px;
+  min-height: 31px;
+}
+.proof .hint svg {
+  width: 14px;
+  color: var(--accent);
+}
+.filmstrip {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  align-items: center;
+  background: var(--field);
+  padding: 7px 5px;
+  border-top: 1px solid var(--rule);
+  flex: none;
+}
+.app .filmstrip button {
+  min-height: 32px;
+  padding: 4px;
+  background: none;
+  font-size: 10px;
+  color: var(--dim);
+  flex: 0 0 auto;
+}
+.app .filmstrip button[aria-pressed] {
+  width: clamp(44px, 17%, 80px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.filmstrip button > span:last-child {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.app .filmstrip button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--accent);
+}
+.app .filmstrip button:hover:not(:disabled) {
+  background: var(--line);
+}
+.pageMini {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 45px;
+  background: var(--base);
+  box-shadow: 0 2px 3px #0004;
+}
+.pageMini span,
+.pageMini canvas {
+  position: absolute;
+  inset: 0;
+  object-fit: contain;
+  width: 100%;
+  height: 100%;
+}
+.filmstrip button[aria-pressed="true"] .pageMini {
+  outline: 2px solid var(--accent);
+}
+.matchInspector {
+  background: var(--base);
+  border-left: 1px solid var(--rule);
+}
+.inspectorBar svg {
+  color: var(--dim);
+  width: 16px;
+}
+.inspection {
+  padding: 0 15px;
+  flex: 1 0 auto;
+}
+.app .matchInspector .score {
+  width: 100%;
+  margin: 0;
+  padding: 14px 0 10px;
+  font-size: 12px;
+  white-space: normal;
+  text-align: left;
+}
+.matchInspector .score strong {
+  font-size: 23px;
+  letter-spacing: -0.04em;
+}
+.matchInspector .score small {
+  display: inline;
+  font-size: 12px;
+  letter-spacing: normal;
+  margin-left: 1px;
+}
+.score[data-caution="true"] strong {
+  color: var(--warn);
+}
+.score[data-caution="true"] + .scoreTrack div {
+  background: var(--warn);
+}
+.scoreTrack {
+  height: 4px;
+  border-radius: 6px;
+  background: var(--line);
+  margin-bottom: 18px;
+}
+.scoreTrack div {
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+.matchDetail {
+  font-size: 12px;
+  padding: 8px;
+  background: var(--sub);
+  border-radius: 5px;
+}
+.matchFields h3,
+.decisionArea label {
+  font-size: 12px;
+  font-weight: 620;
+  margin: 0;
+}
+.matchFields dl {
+  margin: 6px 0 14px;
+}
+.matchFields dl > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.matchFields dt {
+  font-size: 11.5px;
+  color: var(--dim);
+  grid-column: 1;
+}
+.matchFields dd {
+  margin: 0;
+  font-weight: 530;
+  font-size: 13px;
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+.matchFields svg {
+  grid-column: 2;
+  grid-row: 1/3;
+  width: 16px;
+  height: 16px;
+}
+.matchFields .agrees {
+  color: var(--accent);
+}
+.matchFields .different,
+.matchFields dd small {
+  color: var(--warn);
+}
+.inspectorActions,
+.decisionArea footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.app .matchInspector :is(.inspectorActions, footer) button {
+  padding: 6px;
+  font-size: 12px;
+  gap: 6px;
+  min-height: 32px;
+}
+.matchInspector button svg {
+  width: 15px;
+}
+.inspectorActions {
+  margin-bottom: 16px;
+}
+.decisionArea {
+  padding: 14px 15px;
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  background: var(--chrome);
+}
+.decisionArea input {
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 12px;
+  padding: 7px 9px;
+}
+.decisionArea .grow {
+  display: none;
+}
+.decisionArea button.primary {
+  grid-column: 1/-1;
+}
+.studioDock[data-inspect="false"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.studioDock[data-inspect="false"] .matchInspector {
+  display: none;
+}
+@container (max-width:635px) {
+  .studioDock {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    min-height: auto;
+  }
+  .proof,
+  .matchInspector {
+    overflow: visible;
+    flex: none;
+  }
+  .proof .paper {
+    flex: none;
+    height: clamp(310px, 51dvh, 610px);
+  }
+  .matchInspector {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .matchFields dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+  .matchFields dl > div:last-child {
+    grid-column: 1/-1;
+  }
+  .matchFields dd {
+    font-size: 12.5px;
+  }
+}
+@media (max-width: 980px) {
+  .app[data-shell="standard"] > aside {
+    width: 240px;
+  }
+  .app .bar strong {
+    flex-basis: 210px;
+  }
+  .app .bar .studioFind {
+    flex: 0 0 auto;
+    background: transparent;
+    border: none;
+  }
+  .studioFind span,
+  .studioFind kbd {
+    display: none;
+  }
+}
+@media (max-width: 830px) {
+  .app .bar {
+    padding-inline: 6px;
+    gap: 1px;
+  }
+  .app .bar strong {
+    flex: 1;
+    font-size: 13px;
+  }
+  .app .bar button {
+    padding: 5px;
+    gap: 0;
+    font-size: 0;
+  }
+  .app .bar .studioExport,
+  .app .bar .studioImport {
+    padding: 6px;
+    margin: 0;
+  }
+  .workSplit .detailPane .back {
+    margin: 0;
+    border-radius: 0;
+  }
+}
+@media (prefers-contrast: more) {
+  :root:has(.app),
+  .app[data-shell] {
+    --line: currentColor;
+  }
+}
+@media (forced-colors: active) {
+  .app .line[aria-current="true"],
+  .app .filmstrip button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .scoreTrack div {
+    background: Highlight;
+  }
+}
+
+/* Keep the workflow strip above the working area in every shell. */
+.workflowStrip {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  align-items: center;
+  padding: 0 7px;
+  background: var(--side);
+  border-bottom: 1px solid var(--rule);
+}
+.workflowStrip > div {
+  display: flex;
+  justify-content: safe center;
+}
+.workflowStrip [role="tablist"] {
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.app[data-shell] .workflowStrip button {
+  min-height: 28px;
+  font-size: 12.5px;
+  padding: 5px 8px;
+  background: none;
+  color: var(--dim);
+  gap: 7px;
+}
+.app[data-shell] .workflowStrip button:hover {
+  background: var(--sub);
+  color: var(--ink);
+}
+.app[data-shell] .workflowStrip button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--sub);
+}
+.app[data-shell] .workflowStrip [role="tab"] {
+  min-height: 41px;
+  padding-inline: clamp(12px, 1.6vw, 30px);
+  border-radius: 0;
+  flex: none;
+  font-weight: 540;
+}
+.app[data-shell] .workflowStrip [role="tab"][aria-selected="true"] {
+  background: var(--chrome);
+  box-shadow: inset 0 -2px var(--accent);
+  color: var(--ink);
+  font-weight: 675;
+}
+.workflowStrip svg {
+  width: 16px;
+  height: 16px;
+}
+.workflowArea {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.workflowArea > .content {
+  min-width: 0;
+}
+.workflowArea > .gate {
+  align-self: center;
+  margin: auto;
+}
+.workflowArea > .workSplit {
+  min-width: 0;
+}
+.app .workspaceNav .menuGroup:first-child {
+  display: block;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.workspaceNav .menuGroup:first-child h4 {
+  color: var(--ink);
+}
+.workflowInspector {
+  flex: 0 0 clamp(225px, 18vw, 290px);
+  background: var(--side);
+  border-left: 1px solid var(--rule);
+  overflow: auto;
+}
+.workflowInspector h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 630;
+}
+.workflowSummary {
+  padding: 16px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.workflowSummary strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.workflowSummary h3 {
+  margin: 26px 0 10px;
+  font-size: 12px;
+  font-weight: 640;
+}
+.workflowSummary dl {
+  margin: 0;
+}
+.workflowSummary dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.workflowSummary dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.workflowSummary :is(dt, small, p) {
+  font-size: 12px;
+  color: var(--dim);
+}
+.workflowSummary progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+}
+.workflowSummary p {
+  margin: 7px 0 14px;
+}
+@media (min-width: 831px) {
+  .app .workflowArea[data-list="false"] > .workSplit {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .workflowArea[data-list="false"] > .workSplit > .listing {
+    display: none;
+  }
+}
+@media (max-width: 1120px) {
+  .app .workflowStrip .contextToggle,
+  .workflowInspector {
+    display: none;
+  }
+  .app[data-shell] .workflowStrip [role="tab"] {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 830px) {
+  .app main:has(.workSplit:not(.detail)) .matchToggle,
+  .app .workflowStrip .listToggle {
+    display: none;
+  }
+  .workflowStrip {
+    padding-inline: 3px;
+    grid-template-columns: 0 minmax(0, 1fr) auto;
+  }
+  .workflowStrip [role="tablist"] {
+    gap: 0;
+  }
+  .app[data-shell] .workflowStrip [role="tab"] {
+    min-height: 38px;
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .app .workflowStrip [role="tab"] svg {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .workflowStrip [aria-selected="true"] {
+    border-bottom: 3px solid Highlight;
+  }
+}

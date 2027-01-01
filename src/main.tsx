@@ -38,7 +38,6 @@ import {
   useMacShell,
   windows,
   destinations,
-  sections,
   type Controls,
   type Destination,
 } from "./desktop";
@@ -186,6 +185,13 @@ import { NotebookPen, ShieldCheck, ListChecks } from "lucide-react";
 import { Viewer } from "./viewer";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./studio.css";
+import { toolGroups, workflowFor } from "./workflows";
+import { WorkflowTabs, EngagementInspector } from "./workflow-ui";
+
+import { useAppearance, setAppearance, type Appearance } from "./appearance";
+import { Fields, Filmstrip } from "./studio";
+import { Sun, Moon, SlidersHorizontal, Split } from "lucide-react";
 if (
   import.meta.env.PROD &&
   "serviceWorker" in navigator &&
@@ -286,6 +292,7 @@ function OfflineStatus() {
 }
 function App({ win }: { win?: WindowsUI }) {
   useVaultTimeout();
+  const { dark, appearance } = useAppearance();
   const all = useLiveQuery(loadEvents);
   const grants = useLiveQuery(
     async () => new Map((await db.grants.toArray()).map((g) => [g.eng, g])),
@@ -344,6 +351,9 @@ function App({ win }: { win?: WindowsUI }) {
     document.title =
       (companion ? "Second workspace · " : "") + view + " · OpenAudit";
   }, [eng, view]);
+  const [showList, setShowList] = useState(true);
+  const [showMatch, setShowMatch] = useState(true);
+  const [showContext, setShowContext] = useState(true);
   const [compact, compactMode] = useState(innerWidth <= 980);
   useEffect(() => {
     const changed = () => compactMode(innerWidth <= 980);
@@ -364,8 +374,9 @@ function App({ win }: { win?: WindowsUI }) {
     go("Workbench");
     M("");
   }
-  function go(name: string) {
+  function go(name: string, focus = true) {
     setPaperStart(undefined);
+    setShowList(true);
     V(name);
     I("");
     D("");
@@ -373,7 +384,10 @@ function App({ win }: { win?: WindowsUI }) {
     F("All");
     L(0);
     if (innerWidth < 981) H(false);
-    focusAfterChange("main > .content, main > .split > .listing, main > .gate");
+    if (focus)
+      focusAfterChange(
+        ".workflowArea > .content, .workflowArea > .split > .listing, .workflowArea > .gate",
+      );
   }
   async function run(fn: () => Promise<unknown>, msg = "Working…") {
     B(msg);
@@ -470,7 +484,12 @@ function App({ win }: { win?: WindowsUI }) {
         const s = document.querySelector<HTMLInputElement>("#search");
         if (s) {
           e.preventDefault();
-          s.focus();
+          if (s.getClientRects().length) s.focus();
+          else {
+            setShowList(true);
+            if (innerWidth <= 830) I("");
+            focusAfterChange("#search");
+          }
         }
       }
     }
@@ -610,6 +629,7 @@ function App({ win }: { win?: WindowsUI }) {
   const controls: Controls = {
     state: {
       view,
+      appearance,
       title: view === "Workbench" ? "Evidence Workbench" : view,
       engagement:
         selected?.payload.kind === "eng" ? selected.payload.name : "Engagement",
@@ -639,6 +659,11 @@ function App({ win }: { win?: WindowsUI }) {
   };
   const native = useMacShell(controls);
   const { state: s } = controls;
+  const matches = ["Workbench", "Exceptions", "Reviews"].includes(view);
+  const documentList = view === "Documents";
+  const workflow = workflowFor(view);
+  const hasContext = !firm && !matches && !documentList && selected && !locked;
+
   return (
     <div
       className="app"
@@ -672,29 +697,30 @@ function App({ win }: { win?: WindowsUI }) {
               </span>
               <ChevronDown />
             </button>
-            {sections.map((group) => (
-              <div className="menuGroup" key={group.title}>
-                <h4>{group.title}</h4>
-                {group.items.map(([name]) => {
-                  const Icon = icons[name];
-                  return (
-                    <button
-                      key={name}
-                      aria-current={view === name}
-                      onClick={() => go(name)}
-                    >
-                      <Icon />
-                      {name}
-                      {name === "Exceptions" && !!exceptions.length && (
-                        <em>{exceptions.length}</em>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-            <div className="grow" />
-            <button onClick={() => M("Sync")}>
+            <nav className="workspaceNav" aria-label="Audit tools">
+              {toolGroups(view).map((group) => (
+                <div className="menuGroup" key={group.title}>
+                  <h4>{group.title}</h4>
+                  {group.items.map(([name]) => {
+                    const Icon = icons[name];
+                    return (
+                      <button
+                        key={name}
+                        aria-current={view === name}
+                        onClick={() => go(name)}
+                      >
+                        <Icon />
+                        {name}
+                        {name === "Exceptions" && !!exceptions.length && (
+                          <em>{exceptions.length}</em>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </nav>
+            <button className="workspaceSync" onClick={() => M("Sync")}>
               {syncState ? <Cloud /> : <HardDrive />}
               {s.sync}
             </button>
@@ -720,18 +746,38 @@ function App({ win }: { win?: WindowsUI }) {
                 <PanelLeft />
               </button>
             )}
-            <button disabled={!s.canImport} onClick={() => M("Import")}>
+            <button
+              className="studioImport"
+              disabled={!s.canImport}
+              onClick={() => M("Import")}
+            >
               <ArrowDownToLine />
               Import
             </button>
             <strong>{s.title}</strong>
             <button
+              className="studioFind"
               aria-label="Find and navigate"
               title="Find and navigate"
               disabled={locked}
               onClick={() => M("Find and navigate")}
             >
               <Search />
+              <span>Find tools and evidence</span>
+              <kbd>
+                {/Macintosh/.test(navigator.userAgent) ? "⌘" : "Ctrl"}{" "}
+                {localStorage.getItem("finderKey") === "j" ? "J" : "K"}
+              </kbd>
+            </button>
+            <button
+              className="studioMode"
+              aria-label={
+                dark ? "Switch to light theme" : "Switch to dark theme"
+              }
+              title={dark ? "Switch to light theme" : "Switch to dark theme"}
+              onClick={() => setAppearance(dark ? "light" : "dark")}
+            >
+              {dark ? <Sun /> : <Moon />}
             </button>
             <button
               aria-label={workspaceTitle}
@@ -741,7 +787,11 @@ function App({ win }: { win?: WindowsUI }) {
             >
               <Layers />
             </button>
-            <button disabled={!s.canExport} onClick={() => M("Export")}>
+            <button
+              className="studioExport"
+              disabled={!s.canExport}
+              onClick={() => M("Export")}
+            >
               <ArrowUpFromLine />
               Export
             </button>
@@ -763,634 +813,675 @@ function App({ win }: { win?: WindowsUI }) {
             </button>
           </div>
         )}
-        {firm && <FirmDesk localName={profile()} />}
-        {!firm && locked && grants && (
-          <div
-            className="gate group"
-            tabIndex={-1}
-            role="region"
-            aria-label="Access status"
-          >
-            <h2>
-              {grant?.blocked === "denied"
-                ? "Firm access withdrawn"
-                : grant?.blocked === "local"
-                  ? "Engagement locked"
-                  : "Firm access expired"}
-            </h2>
-            <p>
-              Reconnect to verify your access. Your pending changes remain on
-              this device.
-            </p>
-            <button className="primary" onClick={() => M("Sync")}>
-              Reconnect
-            </button>
-          </div>
+        {!locked && (
+          <WorkflowTabs
+            key={eng}
+            view={view}
+            open={(name) => go(name, false)}
+            matches={matches}
+            documentList={documentList}
+            firm={firm}
+            listing={showList}
+            toggleList={() => setShowList(!showList)}
+            inspector={matches ? showMatch : showContext}
+            toggleInspector={() =>
+              matches ? setShowMatch(!showMatch) : setShowContext(!showContext)
+            }
+          />
         )}
-        {!firm &&
-          selected &&
-          (["Workbench", "Exceptions", "Reviews"].includes(view) ? (
+        <div
+          className="workflowArea"
+          id="workflow-area"
+          role={locked ? undefined : "tabpanel"}
+          aria-labelledby={locked ? undefined : "flow-" + workflow.title}
+          data-list={showList}
+        >
+          {firm && <FirmDesk localName={profile()} />}
+          {!firm && locked && grants && (
             <div
-              className={"split workSplit " + (id ? "detail" : "")}
-              style={{
-                gridTemplateColumns:
-                  "minmax(430px," +
-                  width +
-                  "fr) minmax(390px," +
-                  (100 - width) +
-                  "fr)",
-              }}
-            >
-              <section
-                className="listing"
-                aria-label="Transactions"
-                tabIndex={-1}
-              >
-                <div className="heading">
-                  <h2>
-                    Transactions <em>{list.length}</em>
-                  </h2>
-                  <select
-                    aria-label="Filter status"
-                    value={filter}
-                    onChange={(e) => {
-                      F(e.target.value);
-                      L(0);
-                      I("");
-                    }}
-                  >
-                    {[
-                      "All",
-                      "Pending",
-                      "Matched",
-                      "Exception",
-                      "Rejected",
-                      "Reviewed",
-                      "Conflict",
-                    ].map((f) => (
-                      <option key={f} value={f}>
-                        {f === "All" ? "All statuses" : f}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <label className="search">
-                  <Search />
-                  <input
-                    aria-label="Search transactions"
-                    id="search"
-                    placeholder="Search transactions"
-                    value={search}
-                    onChange={(e) => {
-                      Q(e.target.value);
-                      L(0);
-                      I("");
-                    }}
-                  />
-                </label>
-                <div className="cols">
-                  <span>Supplier</span>
-                  <span>Date</span>
-                  <span>Amount</span>
-                  <span>Status</span>
-                </div>
-                <div className="scroll" onKeyDown={browseList}>
-                  {list.slice(page * 100, page * 100 + 100).map((r) => (
-                    <button
-                      className="cols line"
-                      key={r.id}
-                      aria-current={r === row}
-                      tabIndex={r === row ? 0 : -1}
-                      onClick={(e) => {
-                        pick(r);
-                        if (!e.detail || innerWidth <= 830)
-                          focusAfterChange("main .detailPane");
-                      }}
-                    >
-                      <span>
-                        {r.supplier}
-                        <small>{r.invoice || "No reference"}</small>
-                      </span>
-                      <span>{short(r.date)}</span>
-                      <span>{money(r.cents)}</span>
-                      <span className={"tag " + status(r)}>{status(r)}</span>
-                    </button>
-                  ))}
-                  {!list.length && (
-                    <div className="empty">
-                      {rows.length
-                        ? "No transactions in this view"
-                        : "Import a CSV or Excel listing to begin."}
-                    </div>
-                  )}
-                </div>
-                <footer>
-                  {list.length > 100 && (
-                    <>
-                      <button
-                        disabled={!page}
-                        onClick={() => {
-                          I("");
-                          L(page - 1);
-                        }}
-                      >
-                        Previous
-                      </button>
-                      <button
-                        disabled={page * 100 + 100 >= list.length}
-                        onClick={() => {
-                          I("");
-                          L(page + 1);
-                        }}
-                      >
-                        Next
-                      </button>
-                    </>
-                  )}
-                  <span className="grow" />
-                  <input
-                    type="range"
-                    className="panelSize"
-                    aria-label="Transaction panel width"
-                    min="34"
-                    max="64"
-                    step="1"
-                    value={width}
-                    onChange={(e) => resize(Number(e.target.value))}
-                  />
-                  Total AUD{" "}
-                  <b>{money(list.reduce((n, r) => n + BigInt(r.cents), 0n))}</b>
-                </footer>
-              </section>
-              <section
-                className="detailPane"
-                tabIndex={-1}
-                aria-label={
-                  row
-                    ? "Evidence for " + row.supplier + " " + row.invoice
-                    : "Evidence"
-                }
-              >
-                {row ? (
-                  <>
-                    <button
-                      className="back"
-                      onClick={() => {
-                        I("");
-                        focusAfterChange("main .listing [aria-current=true]");
-                      }}
-                    >
-                      <ArrowLeft />
-                      Transactions
-                    </button>
-                    <Inspect
-                      key={
-                        row.id +
-                        state(row.id)
-                          .versions.map((e) => e.id)
-                          .join() +
-                        docs.length
-                      }
-                      {...{ row, docs, ev, append }}
-                      actor={context.actor}
-                      readOnly={!controls.state.canImport}
-                      info={state(row.id)}
-                      notes={() => M("Review")}
-                    />
-                  </>
-                ) : (
-                  <div className="empty">Select a transaction</div>
-                )}
-              </section>
-            </div>
-          ) : view === "Documents" ? (
-            <div className={"split workSplit " + (docId ? "detail" : "")}>
-              <section className="listing" aria-label="Invoices" tabIndex={-1}>
-                <h2>
-                  Invoices <em>{docs.length}</em>
-                </h2>
-                <div className="scroll" onKeyDown={browseList}>
-                  {docs.map((d) => (
-                    <button
-                      key={d.id}
-                      className="doc"
-                      aria-current={d === doc}
-                      tabIndex={doc === d ? 0 : -1}
-                      onClick={(e) => {
-                        D(d.id);
-                        if (!e.detail || innerWidth <= 830)
-                          focusAfterChange("main .detailPane");
-                      }}
-                    >
-                      <FileText />
-                      {d.name}
-                      <span className="grow" />
-                      {d.currency ? money(d.cents) : "Check total"}
-                    </button>
-                  ))}
-                  {!doc && "Import PDF invoices to begin."}
-                </div>
-              </section>
-              <section
-                className="detailPane"
-                tabIndex={-1}
-                aria-label={doc ? "Document " + doc.name : "Document"}
-              >
-                {doc && (
-                  <>
-                    <button
-                      className="back"
-                      onClick={() => {
-                        D("");
-                        focusAfterChange("main .listing [aria-current=true]");
-                      }}
-                    >
-                      <ArrowLeft />
-                      Invoices
-                    </button>
-                    <Extracted
-                      source={ev.find(
-                        (e) => e.payload.kind === "doc" && e.target === doc.id,
-                      )}
-                    />
-                    <Compare key={doc.id} doc={doc} docs={docs} />
-                    <p>
-                      {doc.supplier} · {doc.date} · {doc.engine} · ABN{" "}
-                      {doc.abn || "—"} · GST {doc.gst || "—"}
-                    </p>
-                  </>
-                )}
-              </section>
-            </div>
-          ) : (
-            <div
-              className="content"
+              className="gate group"
               tabIndex={-1}
               role="region"
-              aria-label={s.title + " tools"}
+              aria-label="Access status"
             >
-              {view === "Research" ? (
-                <Research key={eng} docs={docs} />
-              ) : view === "Confirmations" ? (
-                <Confirmations
-                  key={eng}
-                  {...context}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  openPaper={(target) => {
-                    go("Workpapers");
-                    setPaperStart({ target });
-                  }}
-                />
-              ) : view === "Requests" ? (
-                <Requests key={eng} c={connect(eng)} events={ev} eng={eng} />
-              ) : view === "Lead schedules" ? (
-                <Leads
-                  key={eng}
-                  {...context}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  analytics={() => go("Analytics")}
-                  openPaper={(target) => {
-                    go("Workpapers");
-                    setPaperStart({ target });
-                  }}
-                />
-              ) : view === "Sampling" ? (
-                <Sampling key={eng} {...context} />
-              ) : view === "Workpapers" ? (
-                <>
-                  <Binder
-                    key={"binder-" + eng}
-                    events={ev}
-                    open={(target) => setPaperStart({ target })}
-                  />
-                  <Papers
-                    key={eng + ":" + (paperStart?.target ?? "")}
+              <h2>
+                {grant?.blocked === "denied"
+                  ? "Firm access withdrawn"
+                  : grant?.blocked === "local"
+                    ? "Engagement locked"
+                    : "Firm access expired"}
+              </h2>
+              <p>
+                Reconnect to verify your access. Your pending changes remain on
+                this device.
+              </p>
+              <button className="primary" onClick={() => M("Sync")}>
+                Reconnect
+              </button>
+            </div>
+          )}
+          {!firm &&
+            selected &&
+            (matches ? (
+              <div
+                className={"split workSplit " + (id ? "detail" : "")}
+                style={{
+                  gridTemplateColumns:
+                    "clamp(270px," +
+                    (width - 18) +
+                    "%,min(460px,42%)) minmax(0,1fr)",
+                }}
+              >
+                <section
+                  className="listing"
+                  aria-label="Transactions"
+                  tabIndex={-1}
+                >
+                  <div className="heading">
+                    <h2>
+                      Transactions <em>{list.length}</em>
+                    </h2>
+                    <select
+                      aria-label="Filter status"
+                      value={filter}
+                      onChange={(e) => {
+                        F(e.target.value);
+                        L(0);
+                        I("");
+                      }}
+                    >
+                      {[
+                        "All",
+                        "Pending",
+                        "Matched",
+                        "Exception",
+                        "Rejected",
+                        "Reviewed",
+                        "Conflict",
+                      ].map((f) => (
+                        <option key={f} value={f}>
+                          {f === "All" ? "All statuses" : f}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <label className="search">
+                    <Search />
+                    <input
+                      aria-label="Search transactions"
+                      id="search"
+                      placeholder="Search transactions"
+                      value={search}
+                      onChange={(e) => {
+                        Q(e.target.value);
+                        L(0);
+                        I("");
+                      }}
+                    />
+                  </label>
+                  <div className="cols">
+                    <span>Supplier</span>
+                    <span>Date</span>
+                    <span>Amount</span>
+                    <span>Status</span>
+                  </div>
+                  <div className="scroll" onKeyDown={browseList}>
+                    {list.slice(page * 100, page * 100 + 100).map((r) => (
+                      <button
+                        className="cols line"
+                        key={r.id}
+                        aria-current={r === row}
+                        tabIndex={r === row ? 0 : -1}
+                        onClick={(e) => {
+                          pick(r);
+                          if (!e.detail || innerWidth <= 830)
+                            focusAfterChange("main .detailPane");
+                        }}
+                      >
+                        <span>
+                          <b title={r.supplier}>{r.supplier}</b>
+                          <small>{r.invoice || "No reference"}</small>
+                        </span>
+                        <span title={r.date}>{short(r.date)}</span>
+                        <span>{money(r.cents)}</span>
+                        <span className={"tag " + status(r)}>{status(r)}</span>
+                      </button>
+                    ))}
+                    {!list.length && (
+                      <div className="empty">
+                        {rows.length
+                          ? "No transactions in this view"
+                          : "Import a CSV or Excel listing to begin."}
+                      </div>
+                    )}
+                  </div>
+                  <footer>
+                    {list.length > 100 && (
+                      <>
+                        <button
+                          disabled={!page}
+                          onClick={() => {
+                            I("");
+                            L(page - 1);
+                          }}
+                        >
+                          Previous
+                        </button>
+                        <button
+                          disabled={page * 100 + 100 >= list.length}
+                          onClick={() => {
+                            I("");
+                            L(page + 1);
+                          }}
+                        >
+                          Next
+                        </button>
+                      </>
+                    )}
+                    <span className="grow" />
+                    <input
+                      type="range"
+                      className="panelSize"
+                      aria-label="Transaction panel width"
+                      min="34"
+                      max="64"
+                      step="1"
+                      value={width}
+                      onChange={(e) => resize(Number(e.target.value))}
+                    />
+                    <span>Total AUD</span>
+                    <b>
+                      {money(list.reduce((n, r) => n + BigInt(r.cents), 0n))}
+                    </b>
+                  </footer>
+                </section>
+                <section
+                  className="detailPane"
+                  tabIndex={-1}
+                  aria-label={
+                    row
+                      ? "Evidence for " + row.supplier + " " + row.invoice
+                      : "Evidence"
+                  }
+                >
+                  {row ? (
+                    <>
+                      <button
+                        className="back"
+                        onClick={() => {
+                          I("");
+                          focusAfterChange("main .listing [aria-current=true]");
+                        }}
+                      >
+                        <ArrowLeft />
+                        Transactions
+                      </button>
+                      <Inspect
+                        key={
+                          row.id +
+                          state(row.id)
+                            .versions.map((e) => e.id)
+                            .join() +
+                          docs.length
+                        }
+                        {...{ row, docs, ev, append }}
+                        inspect={showMatch}
+                        actor={context.actor}
+                        readOnly={!controls.state.canImport}
+                        info={state(row.id)}
+                        notes={() => M("Review")}
+                      />
+                    </>
+                  ) : (
+                    <div className="empty">Select a transaction</div>
+                  )}
+                </section>
+              </div>
+            ) : view === "Documents" ? (
+              <div className={"split workSplit " + (docId ? "detail" : "")}>
+                <section
+                  className="listing"
+                  aria-label="Invoices"
+                  tabIndex={-1}
+                >
+                  <h2>
+                    Invoices <em>{docs.length}</em>
+                  </h2>
+                  <div className="scroll" onKeyDown={browseList}>
+                    {docs.map((d) => (
+                      <button
+                        key={d.id}
+                        className="doc"
+                        aria-current={d === doc}
+                        tabIndex={doc === d ? 0 : -1}
+                        onClick={(e) => {
+                          D(d.id);
+                          if (!e.detail || innerWidth <= 830)
+                            focusAfterChange("main .detailPane");
+                        }}
+                      >
+                        <FileText />
+                        {d.name}
+                        <span className="grow" />
+                        {d.currency ? money(d.cents) : "Check total"}
+                      </button>
+                    ))}
+                    {!doc && "Import PDF invoices to begin."}
+                  </div>
+                </section>
+                <section
+                  className="detailPane"
+                  tabIndex={-1}
+                  aria-label={doc ? "Document " + doc.name : "Document"}
+                >
+                  {doc && (
+                    <>
+                      <button
+                        className="back"
+                        onClick={() => {
+                          D("");
+                          focusAfterChange("main .listing [aria-current=true]");
+                        }}
+                      >
+                        <ArrowLeft />
+                        Invoices
+                      </button>
+                      <Extracted
+                        source={ev.find(
+                          (e) =>
+                            e.payload.kind === "doc" && e.target === doc.id,
+                        )}
+                      />
+                      <Compare key={doc.id} doc={doc} docs={docs} />
+                      <p>
+                        {doc.supplier} · {doc.date} · {doc.engine} · ABN{" "}
+                        {doc.abn || "—"} · GST {doc.gst || "—"}
+                      </p>
+                    </>
+                  )}
+                </section>
+              </div>
+            ) : (
+              <div
+                className="content"
+                tabIndex={-1}
+                role="region"
+                aria-label={s.title + " tools"}
+              >
+                {view === "Research" ? (
+                  <Research key={eng} docs={docs} />
+                ) : view === "Confirmations" ? (
+                  <Confirmations
+                    key={eng}
                     {...context}
-                    start={paperStart}
+                    canPrepare={!frozen && grant?.role !== "reviewer"}
+                    openPaper={(target) => {
+                      go("Workpapers");
+                      setPaperStart({ target });
+                    }}
                   />
-                </>
-              ) : view === "Risks" ? (
-                <Risks
-                  key={eng}
-                  {...context}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  openPaper={(start) => {
-                    go("Workpapers");
-                    setPaperStart(start);
-                  }}
-                />
-              ) : view === "Service organisations" ? (
-                <ServicesDesk
-                  key={eng}
-                  {...context}
-                  canReview={grant?.role !== "preparer"}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  open={go}
-                />
-              ) : view === "Analytical procedures" ? (
-                <ProceduresDesk
-                  key={eng}
-                  {...context}
-                  canReview={grant?.role !== "preparer"}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  open={go}
-                />
-              ) : view === "Governance" ? (
-                <GovernanceDesk
-                  key={eng}
-                  {...context}
-                  canReview={grant?.role !== "preparer"}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  open={go}
-                />
-              ) : view === "Litigation and claims" ? (
-                <ClaimsDesk
-                  key={eng}
-                  {...context}
-                  canReview={grant?.role !== "preparer"}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  open={go}
-                />
-              ) : view === "Laws and regulations" ? (
-                <LawsDesk
-                  key={eng}
-                  {...context}
-                  canReview={grant?.role !== "preparer"}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  open={go}
-                />
-              ) : view === "Representations" ? (
-                <RepresentationsDesk
-                  key={eng}
-                  {...context}
-                  canReview={grant?.role !== "preparer"}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  open={go}
-                />
-              ) : view === "Related parties" ? (
-                <RelatedDesk
-                  key={eng}
-                  {...context}
-                  canReview={grant?.role !== "preparer"}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  open={go}
-                />
-              ) : view === "Group audit" ? (
-                <>
-                  <Currency key={"currency-" + eng} />
-                  <GroupDesk
-                    scope={scopeFor(eng, connect(eng))}
-                    checkedGroup={grant?.checkedGroup}
-                    checkedAt={grant?.renewed}
-                    canImport={controls.state.canImport}
+                ) : view === "Requests" ? (
+                  <Requests key={eng} c={connect(eng)} events={ev} eng={eng} />
+                ) : view === "Lead schedules" ? (
+                  <Leads
+                    key={eng}
+                    {...context}
+                    canPrepare={!frozen && grant?.role !== "reviewer"}
+                    analytics={() => go("Analytics")}
+                    openPaper={(target) => {
+                      go("Workpapers");
+                      setPaperStart({ target });
+                    }}
+                  />
+                ) : view === "Sampling" ? (
+                  <Sampling key={eng} {...context} />
+                ) : view === "Workpapers" ? (
+                  <>
+                    <Binder
+                      key={"binder-" + eng}
+                      events={ev}
+                      open={(target) => setPaperStart({ target })}
+                    />
+                    <Papers
+                      key={eng + ":" + (paperStart?.target ?? "")}
+                      {...context}
+                      start={paperStart}
+                    />
+                  </>
+                ) : view === "Risks" ? (
+                  <Risks
+                    key={eng}
+                    {...context}
+                    canPrepare={!frozen && grant?.role !== "reviewer"}
+                    openPaper={(start) => {
+                      go("Workpapers");
+                      setPaperStart(start);
+                    }}
+                  />
+                ) : view === "Service organisations" ? (
+                  <ServicesDesk
                     key={eng}
                     {...context}
                     canReview={grant?.role !== "preparer"}
                     canPrepare={!frozen && grant?.role !== "reviewer"}
                     open={go}
                   />
-                </>
-              ) : view === "Estimates" ? (
-                <Estimates
-                  key={eng}
-                  {...context}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  openPaper={(target) => {
-                    go("Workpapers");
-                    setPaperStart({ target });
-                  }}
-                />
-              ) : view === "Misstatements" ? (
-                <Misstatements
-                  key={eng}
-                  {...context}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  planning={() => go("Planning")}
-                  openPaper={(target) => {
-                    go("Workpapers");
-                    setPaperStart({ target });
-                  }}
-                />
-              ) : view === "Finalisation" ? (
-                <Finalisation
-                  key={eng}
-                  {...context}
-                  canPrepare={!frozen && grant?.role !== "reviewer"}
-                  openPaper={(target) => {
-                    go("Workpapers");
-                    setPaperStart({ target });
-                  }}
-                />
-              ) : view === "Reporting" ? (
-                <>
-                  <AccountsPack
-                    append={append}
-                    key={"accounts-" + eng}
-                    events={ev}
-                    actor={context.actor}
-                    disabled={!controls.state.canImport}
+                ) : view === "Analytical procedures" ? (
+                  <ProceduresDesk
+                    key={eng}
+                    {...context}
+                    canReview={grant?.role !== "preparer"}
+                    canPrepare={!frozen && grant?.role !== "reviewer"}
+                    open={go}
                   />
-                  <ReturnedAccounts
-                    key={"returned-" + eng}
-                    events={ev}
-                    actor={context.actor}
-                    append={append}
-                    disabled={!controls.state.canImport}
+                ) : view === "Governance" ? (
+                  <GovernanceDesk
+                    key={eng}
+                    {...context}
+                    canReview={grant?.role !== "preparer"}
+                    canPrepare={!frozen && grant?.role !== "reviewer"}
+                    open={go}
                   />
-                  <Trace events={ev} />
-                  <Verification
-                    key={"check-" + eng}
-                    events={ev}
-                    actor={context.actor}
-                    disabled={!controls.state.canImport}
+                ) : view === "Litigation and claims" ? (
+                  <ClaimsDesk
+                    key={eng}
+                    {...context}
+                    canReview={grant?.role !== "preparer"}
+                    canPrepare={!frozen && grant?.role !== "reviewer"}
+                    open={go}
                   />
-                  <Reporting
+                ) : view === "Laws and regulations" ? (
+                  <LawsDesk
+                    key={eng}
+                    {...context}
+                    canReview={grant?.role !== "preparer"}
+                    canPrepare={!frozen && grant?.role !== "reviewer"}
+                    open={go}
+                  />
+                ) : view === "Representations" ? (
+                  <RepresentationsDesk
+                    key={eng}
+                    {...context}
+                    canReview={grant?.role !== "preparer"}
+                    canPrepare={!frozen && grant?.role !== "reviewer"}
+                    open={go}
+                  />
+                ) : view === "Related parties" ? (
+                  <RelatedDesk
+                    key={eng}
+                    {...context}
+                    canReview={grant?.role !== "preparer"}
+                    canPrepare={!frozen && grant?.role !== "reviewer"}
+                    open={go}
+                  />
+                ) : view === "Group audit" ? (
+                  <>
+                    <Currency key={"currency-" + eng} />
+                    <GroupDesk
+                      scope={scopeFor(eng, connect(eng))}
+                      checkedGroup={grant?.checkedGroup}
+                      checkedAt={grant?.renewed}
+                      canImport={controls.state.canImport}
+                      key={eng}
+                      {...context}
+                      canReview={grant?.role !== "preparer"}
+                      canPrepare={!frozen && grant?.role !== "reviewer"}
+                      open={go}
+                    />
+                  </>
+                ) : view === "Estimates" ? (
+                  <Estimates
                     key={eng}
                     {...context}
                     canPrepare={!frozen && grant?.role !== "reviewer"}
+                    openPaper={(target) => {
+                      go("Workpapers");
+                      setPaperStart({ target });
+                    }}
                   />
-                </>
-              ) : view === "Quality" ? (
-                <QualityDesk
-                  key={eng}
-                  {...context}
-                  role={grant?.role}
-                  open={go}
-                />
-              ) : view === "File assembly" ? (
-                <FilingDesk
-                  key={eng}
-                  {...context}
-                  role={grant?.role}
-                  connection={connect(eng)}
-                  open={go}
-                />
-              ) : view === "Completion" ? (
-                <>
-                  <Overview {...context} go={go} />
-                  <Completion {...context} />
-                </>
-              ) : view === "Analytics" ? (
-                <>
-                  <Ledger
+                ) : view === "Misstatements" ? (
+                  <Misstatements
                     key={eng}
                     {...context}
-                    disabled={!controls.state.canImport}
-                  />
-                  <PaymentReview
-                    key={"similar-" + eng}
-                    rows={rows}
-                    pick={context.pick}
-                  />
-                  <CycleDesk
-                    key={"cycle-" + eng}
-                    {...context}
-                    disabled={!controls.state.canImport}
-                  />
-                  <AllocationRegister events={ev} open={context.pick} />
-                  <Bank
-                    key={"bank-" + eng}
-                    events={ev}
-                    by={context.actor}
-                    disabled={!controls.state.canImport}
-                    commit={save}
-                  />
-                  <Trends {...context} />
-                  <TieOut {...context} />
-                  <h2>Transaction tests</h2>
-                  <p>
-                    Flags for investigation across {rows.length} imported
-                    transactions.
-                  </p>
-                  {analyse(rows)
-                    .filter((a) => a.flags.length)
-                    .map(({ r, flags }) => (
-                      <button
-                        className="doc"
-                        key={r.id}
-                        onClick={() => {
-                          go("Workbench");
-                          pick(r);
-                        }}
-                      >
-                        {r.supplier} · {r.invoice}
-                        <span className="grow" />
-                        {flags.join(", ")} · {money(r.cents)}
-                      </button>
-                    ))}
-                  <h2>Import reconciliation</h2>
-                  {batches.map(
-                    (e) =>
-                      e.payload.kind === "batch" && (
-                        <p key={e.id}>
-                          {e.payload.source} · {e.payload.count} rows ·{" "}
-                          {money(BigInt(e.payload.total))} ·{" "}
-                          {e.payload.rejected.length} rejected
-                          <br />
-                          {e.payload.rejected.join(" / ")}
-                        </p>
-                      ),
-                  )}
-                </>
-              ) : view === "Planning" ? (
-                <>
-                  {" "}
-                  <Programme
-                    key={"programme-" + eng}
-                    {...context}
-                    disabled={!controls.state.canImport}
-                  />
-                  <Specialist
-                    events={ev}
-                    key={"specialist-" + eng}
-                    append={append}
-                    disabled={!controls.state.canImport}
-                  />
-                  <Designer
-                    key={"design-" + eng}
-                    {...context}
-                    disabled={!controls.state.canImport}
-                  />
-                  <Materiality key={eng} {...context} />
-                  <form
-                    key={plans.map((e) => e.id).join()}
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const f = new FormData(e.currentTarget);
-                      append(
-                        {
-                          kind: "plan",
-                          risk: String(f.get("risk")),
-                          assertion: String(f.get("assertion")),
-                          procedure: String(f.get("procedure")),
-                          materiality: String(f.get("materiality")),
-                          conclusion: String(f.get("conclusion")),
-                        },
-                        eng,
-                        plans.map((e) => e.id),
-                      );
+                    canPrepare={!frozen && grant?.role !== "reviewer"}
+                    planning={() => go("Planning")}
+                    openPaper={(target) => {
+                      go("Workpapers");
+                      setPaperStart({ target });
                     }}
-                  >
-                    <h2>Engagement strategy · ASA 300</h2>
-                    {plans.length > 1 && (
-                      <>
-                        Conflicting versions. Reconcile before saving.
-                        {plans.map((p) => (
-                          <pre key={p.id}>
-                            {JSON.stringify(p.payload, null, 2)}
-                          </pre>
-                        ))}
-                      </>
+                  />
+                ) : view === "Finalisation" ? (
+                  <Finalisation
+                    key={eng}
+                    {...context}
+                    canPrepare={!frozen && grant?.role !== "reviewer"}
+                    openPaper={(target) => {
+                      go("Workpapers");
+                      setPaperStart({ target });
+                    }}
+                  />
+                ) : view === "Reporting" ? (
+                  <>
+                    <AccountsPack
+                      append={append}
+                      key={"accounts-" + eng}
+                      events={ev}
+                      actor={context.actor}
+                      disabled={!controls.state.canImport}
+                    />
+                    <ReturnedAccounts
+                      key={"returned-" + eng}
+                      events={ev}
+                      actor={context.actor}
+                      append={append}
+                      disabled={!controls.state.canImport}
+                    />
+                    <Trace events={ev} />
+                    <Verification
+                      key={"check-" + eng}
+                      events={ev}
+                      actor={context.actor}
+                      disabled={!controls.state.canImport}
+                    />
+                    <Reporting
+                      key={eng}
+                      {...context}
+                      canPrepare={!frozen && grant?.role !== "reviewer"}
+                    />
+                  </>
+                ) : view === "Quality" ? (
+                  <QualityDesk
+                    key={eng}
+                    {...context}
+                    role={grant?.role}
+                    open={go}
+                  />
+                ) : view === "File assembly" ? (
+                  <FilingDesk
+                    key={eng}
+                    {...context}
+                    role={grant?.role}
+                    connection={connect(eng)}
+                    open={go}
+                  />
+                ) : view === "Completion" ? (
+                  <>
+                    <Overview {...context} go={go} />
+                    <Completion {...context} />
+                  </>
+                ) : view === "Analytics" ? (
+                  <>
+                    <Ledger
+                      key={eng}
+                      {...context}
+                      disabled={!controls.state.canImport}
+                    />
+                    <PaymentReview
+                      key={"similar-" + eng}
+                      rows={rows}
+                      pick={context.pick}
+                    />
+                    <CycleDesk
+                      key={"cycle-" + eng}
+                      {...context}
+                      disabled={!controls.state.canImport}
+                    />
+                    <AllocationRegister events={ev} open={context.pick} />
+                    <Bank
+                      key={"bank-" + eng}
+                      events={ev}
+                      by={context.actor}
+                      disabled={!controls.state.canImport}
+                      commit={save}
+                    />
+                    <Trends {...context} />
+                    <TieOut {...context} />
+                    <h2>Transaction tests</h2>
+                    <p>
+                      Flags for investigation across {rows.length} imported
+                      transactions.
+                    </p>
+                    {analyse(rows)
+                      .filter((a) => a.flags.length)
+                      .map(({ r, flags }) => (
+                        <button
+                          className="doc"
+                          key={r.id}
+                          onClick={() => {
+                            go("Workbench");
+                            pick(r);
+                          }}
+                        >
+                          {r.supplier} · {r.invoice}
+                          <span className="grow" />
+                          {flags.join(", ")} · {money(r.cents)}
+                        </button>
+                      ))}
+                    <h2>Import reconciliation</h2>
+                    {batches.map(
+                      (e) =>
+                        e.payload.kind === "batch" && (
+                          <p key={e.id}>
+                            {e.payload.source} · {e.payload.count} rows ·{" "}
+                            {money(BigInt(e.payload.total))} ·{" "}
+                            {e.payload.rejected.length} rejected
+                            <br />
+                            {e.payload.rejected.join(" / ")}
+                          </p>
+                        ),
                     )}
-                    {(
-                      [
-                        "risk",
-                        "assertion",
-                        "procedure",
-                        "materiality",
-                        "conclusion",
-                      ] as const
-                    ).map((k) => (
-                      <label key={k}>
-                        {k[0].toUpperCase() + k.slice(1)}
-                        <textarea
-                          name={k}
-                          defaultValue={plan?.kind === "plan" ? plan[k] : ""}
-                        />
-                      </label>
-                    ))}
-                    <button disabled={frozen} className="primary">
-                      Save plan
-                    </button>
-                  </form>
-                </>
-              ) : (
-                <>
-                  <h2>Audit history</h2>
-                  {ev
-                    .slice()
-                    .reverse()
-                    .map((e) => (
-                      <details key={e.id}>
-                        <summary>
-                          {e.payload.kind} · {e.by}{" "}
-                          {receipts?.has(e.id) &&
-                            " (uploaded by " + receipts.get(e.id) + ")"}{" "}
-                          · {new Date(e.at).toLocaleString()}
-                        </summary>
-                        <pre>
-                          {JSON.stringify(
-                            e,
-                            (k, v) => (k === "data" ? undefined : v),
-                            2,
-                          )}
-                        </pre>
-                      </details>
-                    ))}
-                </>
-              )}
-            </div>
-          ))}
+                  </>
+                ) : view === "Planning" ? (
+                  <>
+                    {" "}
+                    <Programme
+                      key={"programme-" + eng}
+                      {...context}
+                      disabled={!controls.state.canImport}
+                    />
+                    <Specialist
+                      events={ev}
+                      key={"specialist-" + eng}
+                      append={append}
+                      disabled={!controls.state.canImport}
+                    />
+                    <Designer
+                      key={"design-" + eng}
+                      {...context}
+                      disabled={!controls.state.canImport}
+                    />
+                    <Materiality key={eng} {...context} />
+                    <form
+                      key={plans.map((e) => e.id).join()}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const f = new FormData(e.currentTarget);
+                        append(
+                          {
+                            kind: "plan",
+                            risk: String(f.get("risk")),
+                            assertion: String(f.get("assertion")),
+                            procedure: String(f.get("procedure")),
+                            materiality: String(f.get("materiality")),
+                            conclusion: String(f.get("conclusion")),
+                          },
+                          eng,
+                          plans.map((e) => e.id),
+                        );
+                      }}
+                    >
+                      <h2>Engagement strategy · ASA 300</h2>
+                      {plans.length > 1 && (
+                        <>
+                          Conflicting versions. Reconcile before saving.
+                          {plans.map((p) => (
+                            <pre key={p.id}>
+                              {JSON.stringify(p.payload, null, 2)}
+                            </pre>
+                          ))}
+                        </>
+                      )}
+                      {(
+                        [
+                          "risk",
+                          "assertion",
+                          "procedure",
+                          "materiality",
+                          "conclusion",
+                        ] as const
+                      ).map((k) => (
+                        <label key={k}>
+                          {k[0].toUpperCase() + k.slice(1)}
+                          <textarea
+                            name={k}
+                            defaultValue={plan?.kind === "plan" ? plan[k] : ""}
+                          />
+                        </label>
+                      ))}
+                      <button disabled={frozen} className="primary">
+                        Save plan
+                      </button>
+                    </form>
+                  </>
+                ) : (
+                  <>
+                    <h2>Audit history</h2>
+                    {ev
+                      .slice()
+                      .reverse()
+                      .map((e) => (
+                        <details key={e.id}>
+                          <summary>
+                            {e.payload.kind} · {e.by}{" "}
+                            {receipts?.has(e.id) &&
+                              " (uploaded by " + receipts.get(e.id) + ")"}{" "}
+                            · {new Date(e.at).toLocaleString()}
+                          </summary>
+                          <pre>
+                            {JSON.stringify(
+                              e,
+                              (k, v) => (k === "data" ? undefined : v),
+                              2,
+                            )}
+                          </pre>
+                        </details>
+                      ))}
+                  </>
+                )}
+              </div>
+            ))}
+          {hasContext && showContext && (
+            <EngagementInspector
+              view={view}
+              events={ev}
+              name={s.engagement}
+              period={s.period}
+              total={rows.length}
+              reviewed={rows.filter((r) => status(r) === "Reviewed").length}
+              exceptions={exceptions.length}
+            />
+          )}
+        </div>
       </main>
       {modal && (
         <Modal title={modal} close={() => M("")}>
@@ -1803,8 +1894,21 @@ function App({ win }: { win?: WindowsUI }) {
                   Local preparer name
                   <input name="name" required defaultValue={profile()} />
                 </label>
+                <label>
+                  Appearance
+                  <select
+                    value={appearance}
+                    onChange={(e) =>
+                      setAppearance(e.target.value as Appearance)
+                    }
+                  >
+                    <option value="dark">Charcoal</option>
+                    <option value="light">Light</option>
+                    <option value="system">Follow system</option>
+                  </select>
+                </label>
                 <p>
-                  OpenAudit 0.65.0 · Evaluation build for synthetic data. This
+                  OpenAudit 0.66.0 · Evaluation build for synthetic data. This
                   name is self-declared.{" "}
                   <a href="/third-party.txt" target="_blank" rel="noreferrer">
                     Third-party notices
@@ -2025,6 +2129,7 @@ function App({ win }: { win?: WindowsUI }) {
   );
 }
 function Inspect({
+  inspect,
   ev,
   row,
   docs,
@@ -2034,6 +2139,7 @@ function Inspect({
   actor,
   readOnly,
 }: {
+  inspect: boolean;
   actor: string;
   readOnly: boolean;
   row: Row;
@@ -2116,32 +2222,7 @@ function Inspect({
     );
   }
   return (
-    <>
-      <div className="heading">
-        <h2>Evidence</h2>
-        {d && (
-          <button
-            disabled={frozen || info.versions.length > 1}
-            onClick={() => show(true)}
-          >
-            Allocate
-          </button>
-        )}
-        <button title="Review and comments" onClick={notes}>
-          <MessageSquare />
-          Review
-        </button>
-      </div>
-      {allocations.problems.has(row.id) && (
-        <p role="alert">
-          Check conflicting invoice allocations before clearance.
-        </p>
-      )}
-      {info.versions[0]?.extensions?.[allocationKey] !== undefined && (
-        <small>
-          Allocated payment · Open Allocate to check the saved split.
-        </small>
-      )}
+    <div className="studioDock" data-inspect={inspect}>
       {allocating && d && !frozen && (
         <Modal title="Allocate payments" close={() => show(false)}>
           <Allocator
@@ -2157,20 +2238,12 @@ function Inspect({
           />
         </Modal>
       )}
-      {candidate && d ? (
-        <>
-          <div className="choices">
-            <select
-              aria-label="Choose document"
-              value={key}
-              onChange={(e) => choose(e.target.value)}
-            >
-              {ranked.map(({ d, score }) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} · {score}/100
-                </option>
-              ))}
-            </select>
+
+      <div className="proof">
+        <div className="proofBar">
+          <h2>Evidence</h2>
+          <span className="grow" />
+          {d && (
             <button
               title="Keep this invoice linked while adding others"
               aria-pressed={links.some((l) => l.doc === key)}
@@ -2185,163 +2258,235 @@ function Inspect({
               <Link2 />
               {links.length || "Pin"}
             </button>
-          </div>
-          <Viewer
-            key={key}
-            doc={d}
-            region={region}
-            set={
-              frozen
-                ? undefined
-                : (b) => {
-                    S(b);
-                    if (links.some((l) => l.doc === key))
-                      K([...others, { doc: key, region: b }]);
-                  }
-            }
-          />
-          <button
-            className="score"
-            aria-expanded={details}
-            onClick={() => T(!details)}
-          >
-            <strong>{candidate.score}/100</strong>
-            {warning ||
-              (candidate.score >= 90
-                ? "Strong suggestion"
-                : candidate.score >= 65
-                  ? "Possible match"
-                  : "Check evidence")}
-            <span className="grow" />
-            <ChevronDown />
-          </button>
-          {details && (
-            <p>
-              {candidate.checks
-                .map(
-                  ([name, ok, w]) => (ok ? "✓ " : "✗ ") + name + " (" + w + ")",
-                )
-                .join(" · ")}
-              <br />
-              {d.supplier} · {d.invoice} · {d.date} · {d.currency}{" "}
-              {d.currency && money(d.cents)}
-              <br />
-              Pinned invoices and the current PDF will be saved.
-              <br />
-              {combined ? (
-                <>
-                  Combined {money(combined.total)} · Transaction less evidence{" "}
-                  {money(combined.difference)}
-                  {combined.credit ? " · Includes credit" : ""}
-                </>
-              ) : (
-                "Verify currencies and check for repeated evidence."
-              )}
-              {pairs.map(([first, second]) => (
-                <button
-                  key={first.id + second.id}
-                  className="doc"
-                  disabled={frozen}
-                  onClick={() => {
-                    K([
-                      { doc: first.id, region: first.region },
-                      { doc: second.id, region: second.region },
-                    ]);
-                    D(first.id);
-                    S(first.region);
-                  }}
+          )}
+        </div>
+        {candidate && d ? (
+          <>
+            <Viewer
+              picker={
+                <select
+                  aria-label="Choose document"
+                  value={key}
+                  onChange={(e) => choose(e.target.value)}
                 >
-                  Replace pins with {first.name} + {second.name}
-                </button>
-              ))}
+                  {ranked.map(({ d, score }) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} · {score}/100
+                    </option>
+                  ))}
+                </select>
+              }
+              key={key}
+              doc={d}
+              region={region}
+              set={
+                frozen
+                  ? undefined
+                  : (b) => {
+                      S(b);
+                      if (links.some((l) => l.doc === key))
+                        K([...others, { doc: key, region: b }]);
+                    }
+              }
+            />
+
+            <Filmstrip ranked={ranked} current={candidate} choose={choose} />
+          </>
+        ) : (
+          <div className="empty">Import invoice PDFs to compare evidence.</div>
+        )}
+      </div>
+      <div className="matchInspector">
+        <div className="inspectorBar">
+          <SlidersHorizontal />
+          <h2>Match inspector</h2>
+        </div>
+        <div className="inspection">
+          {allocations.problems.has(row.id) && (
+            <p role="alert">
+              Check conflicting invoice allocations before clearance.
             </p>
           )}
-        </>
-      ) : (
-        <div className="empty">Import invoice PDFs to compare evidence.</div>
-      )}
-      {info.versions.length > 1 && (
-        <div className="conflict">
-          Reconcile both decisions before saving.
-          {info.versions.map((e) => (
-            <details key={e.id}>
-              <summary>
-                {e.by} ·{" "}
-                {e.payload.kind === "decision" && e.payload.value.status}
-              </summary>
-              {e.payload.kind === "decision" && (
-                <>
-                  <p>{e.payload.value.reason}</p>
-                  <p>
-                    {e.payload.value.links
-                      .map(
-                        (l) => docs.find((d) => d.id === l.doc)?.name ?? l.doc,
-                      )
-                      .join(" · ")}
-                  </p>
-                  <button
-                    disabled={frozen}
-                    onClick={() => {
-                      if (e.payload.kind !== "decision") return;
-                      const links = e.payload.value.links;
-                      K(links);
-                      if (links.length) {
-                        D(links[0].doc);
-                        S(links[0].region);
-                      }
-                      N("");
-                    }}
-                  >
-                    Use these links for reconciliation
-                  </button>
-                </>
+          {info.versions[0]?.extensions?.[allocationKey] !== undefined && (
+            <small>
+              Allocated payment · Open Allocate to check the saved split.
+            </small>
+          )}
+
+          {candidate && d && (
+            <>
+              <button
+                className="score"
+                data-caution={!!warning || candidate.score < 90}
+                aria-expanded={details}
+                onClick={() => T(!details)}
+              >
+                <strong>
+                  {candidate.score}
+                  <small>/100</small>
+                </strong>
+                {warning ||
+                  (candidate.score >= 90
+                    ? "Strong suggestion"
+                    : candidate.score >= 65
+                      ? "Possible match"
+                      : "Check evidence")}
+                <span className="grow" />
+                <ChevronDown />
+              </button>
+              <div className="scoreTrack" aria-hidden="true">
+                <div style={{ width: candidate.score + "%" }} />
+              </div>
+              {details && (
+                <p className="matchDetail">
+                  {candidate.checks
+                    .map(
+                      ([name, ok, w]) =>
+                        (ok ? "✓ " : "✗ ") + name + " (" + w + ")",
+                    )
+                    .join(" · ")}
+                  <br />
+                  {d.supplier} · {d.invoice} · {d.date} · {d.currency}{" "}
+                  {d.currency && money(d.cents)}
+                  <br />
+                  Pinned invoices and the current PDF will be saved.
+                  <br />
+                  {combined ? (
+                    <>
+                      Combined {money(combined.total)} · Transaction less
+                      evidence {money(combined.difference)}
+                      {combined.credit ? " · Includes credit" : ""}
+                    </>
+                  ) : (
+                    "Verify currencies and check for repeated evidence."
+                  )}
+                  {pairs.map(([first, second]) => (
+                    <button
+                      key={first.id + second.id}
+                      className="doc"
+                      disabled={frozen}
+                      onClick={() => {
+                        K([
+                          { doc: first.id, region: first.region },
+                          { doc: second.id, region: second.region },
+                        ]);
+                        D(first.id);
+                        S(first.region);
+                      }}
+                    >
+                      Replace pins with {first.name} + {second.name}
+                    </button>
+                  ))}
+                </p>
               )}
-            </details>
-          ))}
+              <Fields row={row} candidate={candidate} />
+            </>
+          )}
+          <div className="inspectorActions">
+            {" "}
+            {d && (
+              <button
+                disabled={frozen || info.versions.length > 1}
+                onClick={() => show(true)}
+              >
+                <Split /> Allocate
+              </button>
+            )}
+            <button title="Review and comments" onClick={notes}>
+              <MessageSquare />
+              Review
+            </button>
+          </div>
+          {info.versions.length > 1 && (
+            <div className="conflict">
+              Reconcile both decisions before saving.
+              {info.versions.map((e) => (
+                <details key={e.id}>
+                  <summary>
+                    {e.by} ·{" "}
+                    {e.payload.kind === "decision" && e.payload.value.status}
+                  </summary>
+                  {e.payload.kind === "decision" && (
+                    <>
+                      <p>{e.payload.value.reason}</p>
+                      <p>
+                        {e.payload.value.links
+                          .map(
+                            (l) =>
+                              docs.find((d) => d.id === l.doc)?.name ?? l.doc,
+                          )
+                          .join(" · ")}
+                      </p>
+                      <button
+                        disabled={frozen}
+                        onClick={() => {
+                          if (e.payload.kind !== "decision") return;
+                          const links = e.payload.value.links;
+                          K(links);
+                          if (links.length) {
+                            D(links[0].doc);
+                            S(links[0].region);
+                          }
+                          N("");
+                        }}
+                      >
+                        Use these links for reconciliation
+                      </button>
+                    </>
+                  )}
+                </details>
+              ))}
+            </div>
+          )}
         </div>
-      )}
-      <input
-        placeholder={info.decision?.reason || "Decision note"}
-        aria-label="Decision note"
-        disabled={frozen}
-        value={reason}
-        onChange={(e) => N(e.target.value)}
-      />
-      <footer>
-        <button
-          disabled={frozen || !reason.trim()}
-          onClick={() => decide("Exception")}
-        >
-          <TriangleAlert />
-          Flag
-        </button>
-        <button
-          disabled={frozen || !reason.trim() || !d}
-          onClick={() => decide("Rejected")}
-        >
-          Reject
-        </button>
-        <span className="grow" />
-        <button
-          className="primary"
-          disabled={
-            frozen ||
-            !d ||
-            !!(
-              (warning ||
-                info.versions.length > 1 ||
-                others.length ||
-                candidate!.score < 90) &&
-              !reason.trim()
-            )
-          }
-          onClick={() => decide("Matched")}
-        >
-          <Check />
-          {info.decision ? "Update match" : "Accept match"}
-        </button>
-      </footer>
-    </>
+        <div className="decisionArea">
+          <label>
+            Decision note
+            <input
+              placeholder={info.decision?.reason || "Decision note"}
+              aria-label="Decision note"
+              disabled={frozen}
+              value={reason}
+              onChange={(e) => N(e.target.value)}
+            />
+          </label>
+          <footer>
+            <button
+              disabled={frozen || !reason.trim()}
+              onClick={() => decide("Exception")}
+            >
+              <TriangleAlert />
+              Flag
+            </button>
+            <button
+              disabled={frozen || !reason.trim() || !d}
+              onClick={() => decide("Rejected")}
+            >
+              Reject
+            </button>
+            <span className="grow" />
+            <button
+              className="primary"
+              disabled={
+                frozen ||
+                !d ||
+                !!(
+                  (warning ||
+                    info.versions.length > 1 ||
+                    others.length ||
+                    candidate!.score < 90) &&
+                  !reason.trim()
+                )
+              }
+              onClick={() => decide("Matched")}
+            >
+              <Check />
+              {info.decision ? "Update match" : "Accept match"}
+            </button>
+          </footer>
+        </div>
+      </div>
+    </div>
   );
 }
 const root = createRoot(document.getElementById("root")!);

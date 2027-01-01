@@ -9,6 +9,7 @@ struct ShellState: Decodable {
     }
     let sections: [Group]
     let title, view, engagement, period, sync: String
+    let appearance: String?
     let exceptions: Int
     let side, canImport, canExport, blocked, vault: Bool
 }
@@ -72,7 +73,7 @@ struct AuditSidebar: View {
             .padding(.horizontal, 16).frame(height: 52)
             Button { model.send("Engagements") } label: {
                 HStack {
-                    Image(systemName: "folder").foregroundColor(.accentColor)
+                    Image(systemName: "folder").foregroundColor(.primary)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(s.engagement).fontWeight(.medium)
                         if !s.period.isEmpty { Text(s.period).font(.caption).foregroundColor(.secondary) }
@@ -150,6 +151,7 @@ struct AuditSidebar: View {
             }
             .buttonStyle(.borderless).padding(14)
         }
+        .tint(.gray)
         .background(Color(nsColor: .windowBackgroundColor))
         .overlay(Color(nsColor: .separatorColor).frame(width: 1), alignment: .trailing)
     }
@@ -181,6 +183,7 @@ struct AuditToolbar: View {
         .buttonStyle(.borderless)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .tint(.gray)
         .background(Color(nsColor: .windowBackgroundColor))
         .overlay(Divider(), alignment: .bottom)
     }
@@ -234,6 +237,14 @@ final class AuditShell {
     func update(_ state: ShellState) {
         if state.view != model.state.view { model.search = "" }
         model.state = state
+        let appearance: NSAppearance?
+        switch state.appearance {
+        case "dark": appearance = NSAppearance(named: .darkAqua)
+        case "light": appearance = NSAppearance(named: .aqua)
+        default: appearance = nil
+        }
+        sidebar.appearance = appearance
+        toolbar.appearance = appearance
         sidebar.isHidden = !state.side || state.blocked
         toolbar.isHidden = state.blocked
         leading.constant = state.side ? 232 : 0

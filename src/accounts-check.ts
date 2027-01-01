@@ -1,4 +1,4 @@
-import type Excel from "exceljs";
+import Excel from "exceljs";
 import { decimal, type Event } from "./core.ts";
 import {
   accountBasis,
@@ -321,18 +321,26 @@ export async function markReturn(
       }
     }
   }
+  return exceptionLog(copy, record);
+}
+export async function wordExceptions(record: ReturnRecord) {
+  record = returned.parse(record);
+  if (!record.word) throw Error("Expected a Word comparison.");
+  return exceptionLog(new Excel.Workbook(), record);
+}
+async function exceptionLog(copy: Excel.Workbook, record: ReturnRecord) {
   const log = copy.addWorksheet("Exceptions", {
     views: [{ state: "frozen", ySplit: 1 }],
   });
   log.columns = [
     "Status",
-    "Cell",
+    record.word ? "Location" : "Cell",
     "Check",
     "Item",
     "Expected",
     "Returned",
     "Explanation",
-    "Workbook SHA-256",
+    record.word ? "Word SHA-256" : "Workbook SHA-256",
     "Preparation SHA-256",
     "Checked by",
     "Reporting revision",
@@ -343,7 +351,7 @@ export async function markReturn(
   }));
   log.getRow(1).font = { bold: true };
   const refs = [
-    record.workbook,
+    record.word ?? record.workbook,
     record.preparation,
     record.checkedBy,
     record.report,
@@ -360,23 +368,29 @@ export async function markReturn(
       ...refs,
     ]);
   for (const f of record.findings) {
-    const [sheet, addr] = f.cell.split("!");
-    const cell = copy.getWorksheet(sheet)!.getCell(addr);
-    cell.fill = {
-      type: "pattern",
-      pattern: "solid",
-      fgColor: { argb: "FFFFDC86" },
-    };
-    cell.note = [
-      cell.note,
-      f.check + " · " + (f.explanation || "Open") + " · Expected " + f.expected,
-    ]
-      .filter(Boolean)
-      .join("\n")
-      .slice(0, 32000);
+    if (!record.word) {
+      const [sheet, addr] = f.cell.split("!");
+      const cell = copy.getWorksheet(sheet)!.getCell(addr);
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FFFFDC86" },
+      };
+      cell.note = [
+        cell.note,
+        f.check +
+          " · " +
+          (f.explanation || "Open") +
+          " · Expected " +
+          f.expected,
+      ]
+        .filter(Boolean)
+        .join("\n")
+        .slice(0, 32000);
+    }
     log.addRow([
       f.explanation ? "Explained" : "Open",
-      { text: f.cell, hyperlink: "#" + f.cell },
+      record.word ? f.cell : { text: f.cell, hyperlink: "#" + f.cell },
       f.check,
       f.label,
       f.expected,

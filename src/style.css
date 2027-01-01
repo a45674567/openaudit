@@ -307,8 +307,8 @@ button[aria-pressed="true"] {
 }
 .Matched,
 .Reviewed {
-  background: light-dark(#def4e6, #164830);
-  color: light-dark(#14703e, #87efad);
+  background: var(--active);
+  color: var(--accent);
 }
 .Exception,
 .Rejected,

@@ -14,7 +14,9 @@ import { Building20Regular } from "@fluentui/react-icons/svg/building";
 import { PersonShield20Regular } from "@fluentui/react-icons/svg/person-shield";
 import { Button } from "@fluentui/react-button";
 import { SearchBox } from "@fluentui/react-search";
-import { sections, type Controls, type Destination } from "./desktop";
+import type { Controls, Destination } from "./desktop";
+import { toolGroups } from "./workflows";
+import { useAppearance } from "./appearance";
 import "./windows.css";
 import { Table20Regular as Table } from "@fluentui/react-icons/svg/table";
 import { DocumentMultiple20Regular as DocumentMultiple } from "@fluentui/react-icons/svg/document-multiple";
@@ -77,14 +79,8 @@ const icons: Record<Destination, typeof Table> = {
   "File assembly": Archive20Regular,
   Activity: History,
 };
-const scheme = matchMedia("(prefers-color-scheme: dark)");
 export function Theme({ children }: { children: ReactNode }) {
-  const [dark, setDark] = useState(scheme.matches);
-  useEffect(() => {
-    const change = () => setDark(scheme.matches);
-    scheme.addEventListener("change", change);
-    return () => scheme.removeEventListener("change", change);
-  }, []);
+  const { dark } = useAppearance();
   return (
     <FluentProvider
       className="windows"
@@ -97,7 +93,7 @@ export function Theme({ children }: { children: ReactNode }) {
 export function Sidebar({ state: s, send }: Controls) {
   const [query, filter] = useState("");
   useEffect(() => filter(""), [s.view, s.side]);
-  const matches = sections
+  const matches = toolGroups(s.view)
     .map((group) => ({
       ...group,
       items: group.items.filter(([label]) =>
@@ -117,8 +113,7 @@ export function Sidebar({ state: s, send }: Controls) {
       }}
     >
       <header>
-        <img src={appIcon} alt="" width="28" height="28" />{" "}
-        OpenAudit
+        <img src={appIcon} alt="" width="28" height="28" /> OpenAudit
         <Button
           appearance="subtle"
           icon={<PanelLeft />}

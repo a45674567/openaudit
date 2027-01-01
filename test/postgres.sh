@@ -21,7 +21,7 @@ docker exec "$container" createdb -U postgres -T postgres rehearsal
 OPENAUDIT_RECOVERY_CONTAINER="$container" node --test test/recovery.test.ts
 AUDIT_POSTGRES="${AUDIT_POSTGRES%/*}/restored" node test/isolation.mjs
 OPENAUDIT_HARDENED_TEST_POSTGRES="${AUDIT_POSTGRES%/*}/hardened" node --test test/hardening.test.ts
-node --test test/comparative-review.test.ts test/digital-review.test.ts test/components.test.ts test/intake.test.ts test/devices.test.ts test/rollover.test.ts test/sync.test.ts test/firm.test.ts test/filing.test.ts test/group.test.ts test/related.test.ts test/representations.test.ts test/laws.test.ts test/claims.test.ts test/governance.test.ts test/procedures.test.ts
+node --test test/word-return.test.ts test/comparative-review.test.ts test/digital-review.test.ts test/components.test.ts test/intake.test.ts test/devices.test.ts test/rollover.test.ts test/sync.test.ts test/firm.test.ts test/filing.test.ts test/group.test.ts test/related.test.ts test/representations.test.ts test/laws.test.ts test/claims.test.ts test/governance.test.ts test/procedures.test.ts
 node test/isolation.mjs
 if [[ "${1:-}" == "--exercise" ]]; then bash test/exercise.sh "$container"; fi
 if [[ "${1:-}" == "--browser" ]]; then

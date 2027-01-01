@@ -8,6 +8,7 @@ import {
   digitalRecord,
   checkDigitalTaxonomies,
 } from "./src/digital-review.ts";
+import { wordEvent, returnRecord } from "./src/returned.ts";
 import { componentService, reservedOrigin } from "./server/components.mjs";
 import { programmeKey } from "./src/programme.ts";
 import {
@@ -68,7 +69,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.65.0");
+  console.log("OpenAudit 0.66.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./server/access.mjs";
@@ -268,6 +269,7 @@ createServer(async (req, res) => {
         componentChecks: true,
         digitalReviews: true,
         comparativeReviews: true,
+        wordReturns: true,
         contracts: true,
         programmes: true,
         methodologies: true,
@@ -681,6 +683,10 @@ async function dispatch(url, user, body, inspect) {
     const e = eventSchema.parse(raw),
       p = e.payload;
     if (e.eng !== eng) return reply(400);
+    if (wordEvent(e)) {
+      if (body.wordReturns !== true) return reply(426, { upgrade: true });
+      if (e.by !== user.name) return reply(403, { authorMismatch: true });
+    }
     if (comparativeEvent(e)) {
       if (body.comparativeReviews !== true)
         return reply(426, { upgrade: true });
@@ -734,7 +740,10 @@ async function dispatch(url, user, body, inspect) {
       for (const parent of e.parents) {
         const prior = await get(parent, eng);
         if (prior) {
-          const links = JSON.parse(prior.event).extensions;
+          const previous = JSON.parse(prior.event);
+          if (wordEvent(previous) && !wordEvent(e))
+            return reply(400, { wordRequired: true });
+          const links = previous.extensions;
           for (const key of [digitalKey, comparativeKey])
             if (links?.[key] !== undefined && e.extensions?.[key] === undefined)
               return reply(
@@ -836,6 +845,13 @@ async function dispatch(url, user, body, inspect) {
       const record = await get(p.revision, eng);
       if (!record || record.actor === user.name) return reply(403);
       const decision = JSON.parse(record.event);
+      if (
+        wordEvent(decision) &&
+        (e.by !== user.name ||
+          reviewIssue(e, decision) ||
+          identity(returnRecord(decision).checkedBy) === identity(e.by))
+      )
+        return reply(403, { invalidReview: true });
       if (
         decision.extensions?.[comparativeKey] !== undefined &&
         (e.by !== user.name ||
@@ -967,6 +983,7 @@ async function dispatch(url, user, body, inspect) {
     const change = JSON.parse(decrypt(row.event, eng + row.id + row.actor));
     const p = change.payload;
     if (
+      (body.wordReturns !== true && wordEvent(change)) ||
       (body.comparativeReviews !== true && comparativeEvent(change)) ||
       (body.digitalReviews !== true &&
         change.extensions?.[digitalKey] !== undefined) ||

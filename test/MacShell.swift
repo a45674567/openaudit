@@ -30,11 +30,11 @@ struct MacShellCheck {
         </script>
         """, baseURL: nil)
         wait { web.title == "starting" && !web.isLoading }
-        func update(side: Bool, blocked: Bool) {
+        func update(side: Bool, blocked: Bool, appearance: String = "dark") {
             let json = """
             {"sections":[{"title":"Evidence","items":[["Workbench","folder"],["Reviews","tray"]]}],
             "title":"Evidence Workbench","view":"Workbench","engagement":"Sample","period":"2026",
-            "sync":"Local workspace","exceptions":2,"side":\(side),"vault":false,
+            "sync":"Local workspace","appearance":"\(appearance)","exceptions":2,"side":\(side),"vault":false,
             "canImport":false,"canExport":true,"blocked":\(blocked)}
             """
             json.withCString { openauditUpdate(Unmanaged.passUnretained(web).toOpaque(), $0) }
@@ -45,6 +45,11 @@ struct MacShellCheck {
         let pane = parent.subviews.compactMap { $0 as? NSHostingView<AuditSidebar> }.first!
         let bar = parent.subviews.compactMap { $0 as? NSHostingView<AuditToolbar> }.first!
         precondition(pane.frame.width == 232 && bar.frame.height == 52 && bar.frame.minX == 232)
+        precondition(pane.appearance?.name == .darkAqua && bar.appearance?.name == .darkAqua)
+        update(side: true, blocked: false, appearance: "light")
+        precondition(pane.appearance?.name == .aqua && bar.appearance?.name == .aqua)
+        update(side: true, blocked: false, appearance: "system")
+        precondition(pane.appearance == nil && bar.appearance == nil)
         let model = pane.rootView.model
         model.search = "revi"
         precondition(model.matches("Reviews") && !model.matches("Workbench"))

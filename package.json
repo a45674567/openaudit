@@ -1,6 +1,6 @@
 {
   "name": "openaudit",
-  "version": "0.65.0",
+  "version": "0.66.0",
   "description": "Local-first audit evidence workbench for synthetic Australian engagement exercises",
   "scripts": {
     "test": "node --test test/*.test.ts",
@@ -33,6 +33,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "apache-arrow": "^17.0.0",
+    "crc-32": "^1.2.2",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "exceljs": "^4.4.0",

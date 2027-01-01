@@ -1,5 +1,6 @@
 import { comparativeKey, comparativeRecord } from "./comparative-review";
 import { CheckDetails, ComparativeApproval } from "./comparative-review-ui";
+import { wordEvent, returnRecord } from "./returned";
 import { digitalKey, digitalRecord } from "./digital-review";
 import { canUse, prepared, programmeKey } from "./programme";
 import { SavedDesign } from "./designer-ui";
@@ -176,6 +177,8 @@ export function Sign({
       ) : isFrozen(events) ? null : !identity(actor) ||
         identity(e.by) === identity(actor) ||
         (comparative && identity(comparative.checkedBy) === identity(actor)) ||
+        (wordEvent(e) &&
+          identity(returnRecord(e)!.checkedBy) === identity(actor)) ||
         (e.extensions?.[digitalKey] !== undefined &&
           identity(digitalRecord(e)!.checkedBy) === identity(actor)) ||
         (e.extensions?.[programmeKey] !== undefined &&
@@ -492,9 +495,11 @@ function PaperEditor(
         <p role="alert">
           {e?.extensions?.[comparativeKey] !== undefined
             ? "Repeat the comparison in Reporting against the reviewed sources."
-            : e?.extensions?.[digitalKey] !== undefined
-              ? "Resolve differences or refresh the reviewed statement sources in Reporting → Check returned XBRL."
-              : "Review changed evidence and programme links. Saving updates references to current decisions."}
+            : e && wordEvent(e)
+              ? "Resolve differences or refresh the report in Reporting → Check returned accounts."
+              : e?.extensions?.[digitalKey] !== undefined
+                ? "Resolve differences or refresh the reviewed statement sources in Reporting → Check returned XBRL."
+                : "Review changed evidence and programme links. Saving updates references to current decisions."}
         </p>
       )}
       {!p && !response && (
@@ -570,7 +575,8 @@ function PaperEditor(
             );
           if (
             ready &&
-            (e?.extensions?.[digitalKey] !== undefined ||
+            ((e && wordEvent(e)) ||
+              e?.extensions?.[digitalKey] !== undefined ||
               e?.extensions?.[comparativeKey] !== undefined) &&
             invalid.has(target)
           )

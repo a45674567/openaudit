@@ -5,8 +5,8 @@
   --dim: var(--colorNeutralForeground2);
   --line: var(--colorNeutralStroke2);
   --sub: var(--colorNeutralBackground3);
-  --active: var(--colorBrandBackground2);
-  --accent: var(--colorBrandForeground1);
+  --colorCompoundBrandBackground: var(--accent);
+  --colorCompoundBrandStroke: var(--accent);
   font-family: "Segoe UI Variable Text", "Segoe UI", var(--fontFamilyBase);
 }
 .windows aside {
@@ -194,19 +194,6 @@
 .windows :is(button, summary):focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: -2px;
-}
-.windows button.primary {
-  border-radius: 4px;
-  background: var(--colorBrandBackground);
-  color: var(--colorNeutralForegroundOnBrand);
-  font-weight: 600;
-}
-.windows button.primary:hover:not(:disabled) {
-  background: var(--colorBrandBackgroundHover);
-  filter: none;
-}
-.windows button.primary:active:not(:disabled) {
-  background: var(--colorBrandBackgroundPressed);
 }
 .windows .line {
   border-radius: 4px;

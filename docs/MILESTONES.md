@@ -68,3 +68,7 @@ Independent Python and TypeScript round trips cover 2.0 inventory and exact reco
 ## 0.60.1 · Application identity and documentation
 
 Reviewed the layout of [ArtCraft](https://github.com/storytold/artcraft), [ArtCraft-X](https://github.com/storytold/artcraftx) and [ArtCraft Services](https://github.com/storytold/artcraft-services). The centred introduction, workflow previews, downloads, guide index and source map use OpenAudit text, original ledger artwork and synthetic app captures. No third-party code, branding or images were imported. Run `python test/documentation.py` to check local references. Regenerate example views with [the design check](../test/design.py) and [reporting exercise](../test/advanced.py) using synthetic records only.
+
+## Studio workspace
+
+[PDFCraft](https://github.com/storytold/pdfcraft) informed the PDF toolbar and reading area. [LightCraft](https://github.com/storytold/lightcraft) informed the charcoal workspace, filmstrip and inspector layout. Six tabs group the same tools across the standard, Fluent and Swift shells. The owl is an original AI-generated engraving on a charcoal background. The animal-on-tile composition draws on PDFCraft. Build desktop sizes from `app-icon.png` with `npm run tauri -- icon app-icon.png`. No source or brand assets were copied. The [offline design check](../test/design.py) exercises the previews, inspector, zoom and appearance settings.

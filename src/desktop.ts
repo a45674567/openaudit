@@ -1,60 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
-// The same labels drive native navigation, the Windows pane and the web fallback.
-export const sections = [
-  {
-    title: "Evidence",
-    items: [
-      ["Workbench", "rectangle.split.2x1"],
-      ["Documents", "doc.on.doc"],
-      ["Requests", "tray"],
-      ["Confirmations", "envelope"],
-      ["Exceptions", "exclamationmark.triangle"],
-      ["Reviews", "checklist"],
-    ],
-  },
-  {
-    title: "Analysis",
-    items: [
-      ["Analytical procedures", "chart.line.uptrend.xyaxis"],
-      ["Analytics", "chart.bar"],
-      ["Lead schedules", "tablecells"],
-      ["Sampling", "list.number"],
-      ["Research", "magnifyingglass"],
-    ],
-  },
-  {
-    title: "Engagement",
-    items: [
-      ["Planning", "book"],
-      ["Risks", "exclamationmark.shield"],
-      ["Workpapers", "doc.text"],
-      ["Laws and regulations", "building.columns"],
-      ["Litigation and claims", "briefcase"],
-      ["Related parties", "person.2.circle"],
-      ["Group audit", "square.stack.3d.up"],
-      ["Estimates", "function"],
-      ["Misstatements", "plusminus"],
-      ["Finalisation", "calendar"],
-      ["Representations", "signature"],
-      ["Service organisations", "building.2.crop.circle"],
-      ["Governance", "person.3"],
-      ["Reporting", "doc.richtext"],
-      ["Quality", "person.2.fill"],
-      ["Completion", "checkmark.seal"],
-      ["File assembly", "archivebox"],
-      ["Activity", "clock.arrow.circlepath"],
-    ],
-  },
-  { title: "Firm", items: [["Firm quality", "building.2"]] },
-] as const;
-
-export type Destination = (typeof sections)[number]["items"][number][0];
-export const destinations = new Set<string>(
-  sections.flatMap((s) => s.items.map(([name]) => name)),
-);
+import { toolGroups } from "./workflows";
+export { destinations, type Destination } from "./workflows";
 export type Shell = {
+  appearance: import("./appearance").Appearance;
   view: string;
   title: string;
   engagement: string;
@@ -80,7 +30,9 @@ export function useMacShell({ state, send }: Controls) {
   const [ready, setReady] = useState(false);
   const action = useRef(send);
   action.current = send;
-  const payload = mac ? JSON.stringify({ ...state, sections }) : "";
+  const payload = mac
+    ? JSON.stringify({ ...state, sections: toolGroups(state.view) })
+    : "";
   useEffect(() => {
     if (!mac) return;
     const receive = (e: Event) => {

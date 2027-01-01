@@ -2,6 +2,10 @@
 
 This log covers changes since version 0.25. See [GitHub Releases](https://github.com/a45674567/openaudit/releases) for the exact changes and downloads by version.
 
+## 0.66 · Studio workspace and Word review
+
+Six workflow tabs organise the 30 tools. The new owl icon uses an ivory engraving on a solid charcoal tile. The [workbench](WORKFLOWS.md#studio-workspace) puts suggested documents below the invoice and field differences beside it. Charcoal is the default. Choose Light or Follow system under Settings → Appearance. In Reporting, [compare a returned Word draft](WORKFLOWS.md#066--returned-word-drafts) against reviewed figures and retained wording. Record explanations, export differences and submit a retest for independent review. Back up before upgrading the firm server and replicas together.
+
 ## 0.65 · Draft export checks
 
 Draft accounts now include a receipt for the Word, Excel and two JSON files. OpenAudit checks the generated content before download. Use [Check draft copies](WORKFLOWS.md#065--draft-export-checks) after extracting the files to find changes locally.

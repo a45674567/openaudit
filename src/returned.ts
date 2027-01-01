@@ -9,7 +9,7 @@ const issue = z
     cell: z
       .string()
       .regex(
-        /^(Statements|Notes|Accounts|Policies|Sources)![A-N][1-9]\d{0,5}$/,
+        /^(?:(?:Statements|Notes|Accounts|Policies|Sources)![A-N][1-9]\d{0,5}|Word!(?:P[1-9]\d{0,5}|T[1-9]\d{0,5}R[1-9]\d{0,5}C[1-9]\d?))$/,
       ),
     check: z.string().min(1).max(100),
     label: z.string().min(1).max(400),
@@ -25,7 +25,8 @@ export const returned = z
     template: disclosure.shape.template,
     report: z.uuid(),
     preparation: digest,
-    workbook: digest,
+    workbook: digest.optional(),
+    word: digest.optional(),
     file: z.string().min(1).max(255),
     checkedBy: z.string().trim().min(1).max(160),
     checks: z.int().positive(),
@@ -37,12 +38,23 @@ export const returned = z
   .refine((v) => {
     const all = [...v.findings, ...v.cleared];
     return (
+      !!v.workbook !== !!v.word &&
+      (!v.word || (/\.docx$/i.test(v.file) && v.findings.length <= v.checks)) &&
+      all.every(
+        (f) =>
+          f.cell.startsWith("Word!") === !!v.word &&
+          (!v.word || f.check === "Word comparison"),
+      ) &&
       new Set(all.map(issueId)).size === all.length &&
       (!v.restart || v.previous !== null) &&
       (!v.cleared.length || (v.previous !== null && !v.restart))
     );
   });
 export type ReturnRecord = z.infer<typeof returned>;
+export function wordEvent(e: Event) {
+  const r = e.extensions?.[returnedKey];
+  return !!r && typeof r === "object" && "word" in r;
+}
 export function returnRecord(e?: Event) {
   return returned.safeParse(e?.extensions?.[returnedKey]).data;
 }
@@ -52,6 +64,8 @@ export function returnRecord(e?: Event) {
 export function retest(next: ReturnRecord, prior?: Event): ReturnRecord {
   const old = returnRecord(prior);
   if (!prior || !old) return next;
+  if (!!old.word !== !!next.word)
+    throw Error("Use the same file format for retesting.");
   if (old.template !== next.template)
     throw Error("Choose the same reporting template.");
   if (old.report !== next.report || old.preparation !== next.preparation)

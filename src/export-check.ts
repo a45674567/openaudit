@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SaxesParser } from "saxes";
+import { expectedWord, parseWord } from "./word-content.ts";
 import JSZip from "jszip";
 import Excel from "exceljs";
 import { type Event } from "./core.ts";
@@ -21,155 +21,20 @@ const names = [
   "Draft accounts.xlsx",
 ] as const;
 type DraftFiles = Record<(typeof names)[number], Uint8Array<ArrayBufferLike>>;
-type Block = string | string[][];
-
-async function wordBlocks(bytes: Uint8Array): Promise<Block[]> {
+async function checkWord(d: AccountsDraft, bytes: Uint8Array) {
   const zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
   const part = zip.file("word/document.xml");
   if (!part) throw Error("Word document is missing.");
-  const blocks: Block[] = [];
-  const parser = new SaxesParser({ xmlns: true });
-  const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-  let table: string[][] | undefined,
-    row: string[] | undefined,
-    paragraph = "",
-    reading = false,
-    inCell = false;
-  function unexpected(): never {
-    throw Error("Unexpected Word document structure.");
-  }
-  parser.on("doctype", unexpected);
-  parser.on("opentag", (tag) => {
-    if (tag.uri !== word) unexpected();
-    switch (tag.local) {
-      case "tbl":
-        if (table) unexpected();
-        table = [];
-        break;
-      case "tr":
-        if (!table || row) unexpected();
-        row = [];
-        break;
-      case "tc":
-        if (!row || inCell) unexpected();
-        inCell = true;
-        break;
-      case "p":
-        if (row && !inCell) unexpected();
-        paragraph = "";
-        break;
-      case "br":
-        paragraph += "\n";
-        break;
-      case "t":
-        reading = true;
-        break;
-      case "fldSimple":
-      case "instrText":
-      case "hyperlink":
-      case "object":
-        unexpected();
-    }
-  });
-  parser.on("text", (s) => {
-    if (reading) paragraph += s;
-    else if (s.trim()) unexpected();
-  });
-  parser.on("closetag", (tag) => {
-    switch (tag.local) {
-      case "t":
-        reading = false;
-        break;
-      case "p":
-        if (row) {
-          row.push(paragraph);
-          inCell = false;
-        } else blocks.push(paragraph);
-        break;
-      case "tc":
-        if (inCell) unexpected();
-        break;
-      case "tr":
-        if (!row || !table) unexpected();
-        table.push(row);
-        row = undefined;
-        break;
-      case "tbl":
-        if (!table) unexpected();
-        blocks.push(table);
-        table = undefined;
-        break;
-    }
-  });
-  parser.write(await part.async("string")).close();
-  return blocks;
-}
-
-function checkWord(d: AccountsDraft, blocks: Block[]) {
+  const blocks = parseWord(await part.async("string"));
   let index = 0;
-  function match(label: string, expected: Block) {
-    const normal = (_key: string, value: unknown) =>
-      typeof value === "string" ? value.replace(/\r\n?/g, "\n") : value;
-    if (JSON.stringify(blocks[index++]) !== JSON.stringify(expected, normal))
+  for (const { label, value } of expectedWord(d)) {
+    const normal = (_key: string, v: unknown) =>
+      typeof v === "string" ? v.replace(/\r\n?/g, "\n") : v;
+    if (JSON.stringify(blocks[index++]) !== JSON.stringify(value, normal))
       throw Error(
         "Word export differs at " + label + ". Check the draft before sharing.",
       );
   }
-  match("scope", d.scope);
-  match("entity", d.entity);
-  match("cover", [d.template, d.period, d.unit, d.preparer].join(" · "));
-  for (const name of new Set(d.facts.map((f) => f.statement))) {
-    match(name, name);
-    match(name, [
-      ["Caption", "Note", "Current", "Prior"],
-      ...d.facts
-        .filter((f) => f.statement === name)
-        .map((f) => [f.label, String(f.note ?? ""), f.current, f.prior]),
-    ]);
-  }
-  d.policies.forEach((p, i) => {
-    const label = "Policy " + (i + 1);
-    match(label, label + " · " + p.title);
-    match(label, p.text);
-  });
-  for (const n of d.notes) {
-    const label = "Note " + n.note;
-    match(label, label + " · " + n.caption);
-    match(
-      label,
-      n.policy === null
-        ? n.section
-        : [
-            n.section,
-            "Policy " + n.policy,
-            d.policies[n.policy - 1].title,
-          ].join(" · "),
-    );
-    if (n.text) match(label, n.text);
-    match(label, [
-      ["Account", "Before", "Journals", "Current", "Prior"],
-      ...n.accounts.map(({ account, presented: p }) => [
-        account,
-        p.original,
-        p.adjustment,
-        p.current,
-        p.prior,
-      ]),
-      ["Total", n.original, n.adjustment, n.current, n.prior],
-    ]);
-    match(label, "Movement · " + n.movement + " AUD");
-    for (const a of n.accounts)
-      if (a.entries.length)
-        match(
-          label,
-          "Account " + a.account + " · journals " + a.entries.join(", "),
-        );
-  }
-  match("report", "Reporting source " + d.report);
-  match(
-    "scope",
-    "Synthetic draft · Check all disclosures and policies independently.",
-  );
   if (index !== blocks.length)
     throw Error("Unexpected Word content after the last note.");
 }
@@ -193,7 +58,7 @@ export async function checkDraftFiles(
     JSON.stringify(facts) !== expected
   )
     throw Error("Draft JSON does not match the current sources and wording.");
-  checkWord(rebuilt, await wordBlocks(files["Draft accounts.docx"]));
+  await checkWord(rebuilt, files["Draft accounts.docx"]);
   const book = new Excel.Workbook();
   await book.xlsx.load(Uint8Array.from(files["Draft accounts.xlsx"]).buffer);
   const { checks, findings } = compareAccounts(rebuilt, book);

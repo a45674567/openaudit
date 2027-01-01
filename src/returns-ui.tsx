@@ -10,16 +10,42 @@ import {
   type ReturnRecord,
   type Difference,
 } from "./returned";
-import { checkReturn, markReturn } from "./accounts-check";
+import { checkWordReturn } from "./word-return";
+import { checkReturn, markReturn, wordExceptions } from "./accounts-check";
 import { binderKey } from "./accounts";
 import { sourcesKey } from "./verification";
 import { paper } from "./pilot";
 import { download } from "./files";
 
-type Comparison = Awaited<ReturnType<typeof checkReturn>> & {
+type Comparison = (
+  | Awaited<ReturnType<typeof checkReturn>>
+  | Awaited<ReturnType<typeof checkWordReturn>>
+) & {
   base: string;
   prior?: Event;
 };
+// Emphasise the range between the first and last changed words. Keep
+// whitespace and the complete surrounding text available for review.
+function wording(text: string, other: string) {
+  if (!text) return "(blank)";
+  const a = text.split(/(\s+)/u),
+    b = other.split(/(\s+)/u);
+  const n = Math.min(a.length, b.length);
+  let first = 0,
+    last = 0;
+  while (first < n && a[first] === b[first]) first++;
+  while (last < n - first && a[a.length - 1 - last] === b[b.length - 1 - last])
+    last++;
+  const end = a.length - last;
+  return (
+    <>
+      {a.slice(0, first).join("")}
+      <strong className="wordChange">{a.slice(first, end).join("")}</strong>
+      {a.slice(end).join("")}
+    </>
+  );
+}
+
 function Issues({
   items,
   edit,
@@ -37,9 +63,17 @@ function Issues({
           <p>{f.label}</p>
           <dl>
             <dt>Expected</dt>
-            <dd>{f.expected || "(blank)"}</dd>
+            <dd>
+              {f.cell.startsWith("Word!")
+                ? wording(f.expected, f.observed)
+                : f.expected || "(blank)"}
+            </dd>
             <dt>Returned</dt>
-            <dd>{f.observed || "(blank)"}</dd>
+            <dd>
+              {f.cell.startsWith("Word!")
+                ? wording(f.observed, f.expected)
+                : f.observed || "(blank)"}
+            </dd>
           </dl>
           {edit ? (
             <label>
@@ -72,8 +106,9 @@ function Results({
   return (
     <>
       <h3>
-        {r.findings.length} differences · {count(r)} open · {r.cleared.length}{" "}
-        no longer seen
+        {r.findings.length}{" "}
+        {r.findings.length === 1 ? "difference" : "differences"} · {count(r)}{" "}
+        open · {r.cleared.length} no longer seen
       </h3>
       <p>
         {r.file} · {r.template} · {r.checks} checks by {r.checkedBy}
@@ -87,9 +122,19 @@ function Results({
       <details>
         <summary>File fingerprints</summary>
         <p>Preparation SHA-256 · {r.preparation}</p>
-        <p>Workbook SHA-256 · {r.workbook}</p>
+        <p>
+          {r.word ? "Word document" : "Workbook"} SHA-256 ·{" "}
+          {r.word ?? r.workbook}
+        </p>
         <p>Reporting revision · {r.report}</p>
       </details>
+      {r.word && (
+        <p>
+          Word locations count body paragraphs (P) separately from tables (T),
+          rows (R) and columns (C), starting at 1. Headers count as rows.
+          Underlining spans the first to last changed word.
+        </p>
+      )}
       <Issues items={r.findings} edit={edit} />
       {r.cleared.length > 0 && (
         <details>
@@ -111,13 +156,15 @@ export function ReturnedAccounts({
   disabled: boolean;
   append: Append;
 }) {
-  const [test, set] = useState<Comparison>(),
+  const [word, chooseWord] = useState(false),
+    [test, set] = useState<Comparison>(),
     [status, say] = useState(""),
     [busy, lock] = useState(false);
   const { heads, approved } = current(events);
   const previous = [...heads.values()]
     .flat()
     .filter((e) => e.extensions?.[returnedKey] !== undefined);
+  const matching = previous.filter((p) => !!returnRecord(p)?.word === word);
   const report = previous.length ? readiness(events).reporting : undefined;
   const base = JSON.stringify([actor, ...events.map((e) => e.id).sort()]);
   const stale = test && test.base !== base;
@@ -135,14 +182,21 @@ export function ReturnedAccounts({
   async function save(t: Comparison) {
     const r = returned.parse(t.record);
     const p = paper(
-      "Returned accounts · " + r.template,
-      "Compare the returned workbook with the reviewed " +
-        t.d.period +
-        " figures and retained wording. Recalculate statement totals, both periods and note ties. Inspect explanations and check the final report separately.",
+      (r.word ? "Returned Word · " : "Returned accounts · ") + r.template,
+      r.word
+        ? "Compare both periods, notes, policies and account tables in the returned Word document against the reviewed " +
+            t.d.period +
+            " sources and retained wording. Check layout, disclosures and the final report separately."
+        : "Compare the returned workbook with the reviewed " +
+            t.d.period +
+            " figures and retained wording. Recalculate statement totals, both periods and note ties. Inspect explanations and check the final report separately.",
       "ASA 500",
     );
     p.owner = actor;
     p.assertion = "Presentation";
+    if (r.word)
+      p.risk =
+        "Returned wording and amounts may differ from the reviewed figures and original preparation.";
     p.result =
       [
         r.file +
@@ -150,12 +204,12 @@ export function ReturnedAccounts({
           r.checks +
           " checks · " +
           r.findings.length +
-          " differences · " +
+          (r.findings.length === 1 ? " difference · " : " differences · ") +
           count(r) +
           " open · " +
           r.cleared.length +
           " no longer seen",
-        "Workbook SHA-256 " + r.workbook,
+        r.word ? "Word SHA-256 " + r.word : "Workbook SHA-256 " + r.workbook,
         "Preparation SHA-256 " + r.preparation,
         r.restart ? "New baseline. Review prior differences separately." : "",
         ...r.findings.map(
@@ -183,17 +237,17 @@ export function ReturnedAccounts({
     <details className="group">
       <summary>Check returned accounts</summary>
       <p>
-        Use your retained preparation file and the returned five-sheet Excel
-        draft. Keep both original files separately. This local check reads
-        values and wording. Review presentation, disclosures and the final
-        report separately.
+        Compare a returned Excel or Word draft with your retained preparation
+        and reviewed figures. Keep both files separately. Word and Excel have
+        separate workpapers. Review presentation, disclosures and the final
+        report independently.
       </p>
       {previous.map((p) => {
         const r = returnRecord(p)!;
         return (
           <details className="accountsEditor" key={p.id}>
             <summary>
-              {r.template} · {count(r)} open ·{" "}
+              {r.word ? "Word" : "Excel"} · {r.template} · {count(r)} open ·{" "}
               {heads.get(p.target)?.length !== 1
                 ? "Conflict"
                 : report?.status !== "Reviewed" ||
@@ -215,13 +269,13 @@ export function ReturnedAccounts({
           const form = new FormData(e.currentTarget);
           set(undefined);
           void run(async () => {
-            const checked = await checkReturn(
+            const checked = await (word ? checkWordReturn : checkReturn)(
               events,
               form.get("baseline") as File,
               form.get("returned") as File,
               actor,
             );
-            const choices = previous.filter(
+            const choices = matching.filter(
               (p) => returnRecord(p)?.template === checked.record.template,
             );
             const prior =
@@ -253,19 +307,42 @@ export function ReturnedAccounts({
         >
           <legend>Comparison files</legend>
           <label>
+            Returned draft format
+            <select
+              value={word ? "Word" : "Excel"}
+              onChange={(e) => chooseWord(e.target.value === "Word")}
+            >
+              <option value="Excel">Excel workbook (.xlsx)</option>
+              <option value="Word">Word document (.docx)</option>
+            </select>
+          </label>
+          {word && (
+            <p>
+              Use the original OpenAudit layout, up to 12 MB. This compares body
+              text and table cells, including both periods. Resolve tracked
+              changes separately. Formatting and page layout need manual review.
+            </p>
+          )}
+          <label>
             Original Preparation.json
             <input type="file" name="baseline" required accept=".json" />
           </label>
           <label>
-            Returned workbook
-            <input type="file" name="returned" required accept=".xlsx" />
+            {word ? "Returned Word document" : "Returned workbook"}
+            <input
+              key={word ? "docx" : "xlsx"}
+              type="file"
+              name="returned"
+              required
+              accept={word ? ".docx" : ".xlsx"}
+            />
           </label>
-          {previous.length > 1 && (
+          {matching.length > 1 && (
             <label>
               Previous check for duplicate templates
               <select name="prior">
                 <option value="">Match by template</option>
-                {previous.map((p) => (
+                {matching.map((p) => (
                   <option key={p.id} value={p.id}>
                     {returnRecord(p)?.template} · {p.by} · {p.at}
                   </option>
@@ -298,8 +375,8 @@ export function ReturnedAccounts({
                 }
               />
               <p>
-                Explain each difference or retest a corrected workbook. Open
-                items prevent completion. Saving{" "}
+                Explain each difference or retest a corrected draft. Open items
+                prevent completion. Saving{" "}
                 {test.prior
                   ? "revises the existing workpaper and requires fresh review"
                   : "creates a draft workpaper"}
@@ -312,13 +389,19 @@ export function ReturnedAccounts({
                   onClick={() =>
                     void run(async () => {
                       await download(
-                        "Checked accounts.xlsx",
-                        await markReturn(test.d, test.book, test.record),
+                        test.book
+                          ? "Checked accounts.xlsx"
+                          : "Word differences.xlsx",
+                        test.book
+                          ? await markReturn(test.d, test.book, test.record)
+                          : await wordExceptions(test.record),
                       );
                     })
                   }
                 >
-                  Download marked workbook
+                  {test.book
+                    ? "Download marked workbook"
+                    : "Download Word differences"}
                 </button>
                 <button
                   type="button"

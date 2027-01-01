@@ -26,6 +26,11 @@ with sync_playwright() as pw:
 
     assert win.locator('[data-shell="fluent"] nav .fui-Button').count()==30
     assert win.locator('[aria-current=page]').inner_text()=="Workbench"
+    click("Settings")
+    win.get_by_role("combobox",name="Appearance",exact=True).select_option("system")
+    click("Close")
+    win.emulate_media(color_scheme="light")
+    win.wait_for_function("getComputedStyle(document.querySelector('.windows')).backgroundColor==='rgb(255, 255, 255)'")
     click("Analytical procedures")
     win.get_by_text("Start analytical procedures",exact=True).wait_for()
     click("Service organisations")
@@ -99,6 +104,11 @@ with sync_playwright() as pw:
     assert mac.locator('[data-shell=swift] main').bounding_box()["x"]==232
     assert mac.locator("aside").count()==0
     assert mac.evaluate("window.shell.sections.flatMap(g=>g.items).length")==30
+    assert mac.evaluate("window.shell.appearance")=="dark"
+    send("Settings")
+    mac.get_by_role("combobox",name="Appearance",exact=True).select_option("light")
+    mac.get_by_role("button",name="Close").click()
+    mac.wait_for_function("window.shell.appearance==='light' && !window.shell.blocked")
     send("Workspace")
     dialog = mac.get_by_role("dialog",name="Workspaces and shortcuts")
     display = dialog.get_by_role("combobox",name="Second workspace display")

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src-tauri/icons/128x128.png" width="112" height="112" alt="OpenAudit ledger and magnifying glass">
+  <img src="src-tauri/icons/128x128.png" width="112" height="112" alt="OpenAudit engraved owl on charcoal">
 </p>
 
 <h1 align="center">OpenAudit</h1>
@@ -26,7 +26,11 @@ A local-first evidence workbench for Australian external auditors.</p>
 
 ## Try the workbench
 
-OpenAudit starts with a fictional engagement. Select **Northline** and compare the highlighted **$4,850.00** with the listing. Open the match score to see why the invoice was suggested. Accept the match or flag it with a reason.
+OpenAudit starts with a fictional engagement. Select **Northline** and compare the highlighted **$4,850.00** with the listing. Use the thumbnails to switch invoices. The **Match inspector** shows which fields agree and where to look again. Open the score for the rule weights, then accept the match or flag it with a reason.
+
+Switch between **Plan**, **Evidence**, **Analyse**, **Workpapers**, **Report** and **Review** across the top. Each tab brings its tools to the top of the left panel. The right panel shows the match or [engagement details](docs/images/analysis.png).
+
+The [studio workspace](docs/WORKFLOWS.md#studio-workspace) opens in **Charcoal**. Under **Settings → Appearance**, choose [Light](docs/images/light.png) or **Follow system** if you prefer.
 
 Choose **Export → Excel evidence pack**. Extract the ZIP and keep the evidence folder beside the workbook so the links work. To try a second review, follow the [engagement guide](docs/GUIDE.md#try-the-workflow).
 
@@ -36,6 +40,7 @@ Choose **Export → Excel evidence pack**. Extract the ZIP and keep the evidence
 | --- | --- |
 | **Test a population**<br>Compare orders, receipts, invoices and payments. Inspect a flagged transaction, save the settings and [replay the test](docs/WORKFLOWS.md#replay-an-analytics-job). | [![Cycle testing with a flagged purchase](docs/images/cycle.png)](docs/images/cycle.png) |
 | **Follow a balance**<br>Trace inventory to its [statement note](docs/WORKFLOWS.md#053--linked-statement-notes) and [check the Word, Excel and JSON copies](docs/WORKFLOWS.md#065--draft-export-checks). Check [comparatives](docs/WORKFLOWS.md#062--prior-year-comparatives) against a separate prior-year file and [replay the reconciliation for review](docs/WORKFLOWS.md#064--comparative-review). | [![Inventory note and supporting account movements](docs/images/inventory-note.png)](docs/images/inventory-note.png) |
+| **Review returned wording**<br>Find a change in [a returned Word draft](docs/WORKFLOWS.md#066--returned-word-drafts), record an explanation and retest the corrected note. | [![Word comparison of the July sale explanation in Note 3](docs/images/word-comparison.png)](docs/images/word-comparison.png) |
 | **Review the group**<br>Compare translated components and eliminations across [four statements](docs/WORKFLOWS.md#057--comparative-group-statements). A changed component return reopens the group on sync. | [![Comparative group statements with source accounts](docs/images/statements.png)](docs/images/statements.png) |
 | **Check returned figures**<br>Compare both annual periods of a [training XBRL file](docs/WORKFLOWS.md#060--digital-statement-comparison) against reviewed amounts. Save the differences, [retest and obtain independent review](docs/WORKFLOWS.md#061--digital-workpaper-review). | [![A single changed amount among 44 digital facts](docs/images/digital.png)](docs/images/digital.png) |
 

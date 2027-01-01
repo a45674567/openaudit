@@ -13,9 +13,10 @@ function panes() {
   for (const selector of [
     ":scope > aside",
     ":scope > main > header",
-    ":scope > main > .split > section",
-    ":scope > main > .content",
-    ":scope > main > .gate",
+    ":scope > main > .workflowArea > .split > section",
+    ":scope > main > .workflowArea > .content",
+    ":scope > main > .workflowArea > .workflowInspector",
+    ":scope > main > .workflowArea > .gate",
   ]) {
     for (const zone of screen.querySelectorAll<HTMLElement>(selector)) {
       if (!zone.getClientRects().length || zone.closest("[inert]")) continue;

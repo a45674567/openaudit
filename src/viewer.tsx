@@ -15,11 +15,13 @@ export function Viewer({
   region,
   set,
   initialPage,
+  picker,
 }: {
   doc: Doc;
   region?: Box;
   set?: (b?: Box) => void;
   initialPage?: number;
+  picker?: React.ReactNode;
 }) {
   const [page, P] = useState(initialPage || region?.page || 1),
     [count, C] = useState(1),
@@ -88,8 +90,12 @@ export function Viewer({
         aria-label={"PDF controls for " + doc.name}
       >
         <FileText size={17} />
-        <strong>{doc.name}</strong>
-        <div className="grow" />
+        {picker ?? (
+          <>
+            <strong>{doc.name}</strong>
+            <div className="grow" />
+          </>
+        )}
         <button
           aria-label="Previous page"
           disabled={page === 1}
