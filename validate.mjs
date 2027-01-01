@@ -38,7 +38,7 @@ items, and 2 for usage errors. Manual checks require auditor judgement.`);
     return 0;
   }
   if (values.version) {
-    console.log("openaudit-validate 0.69.0");
+    console.log("openaudit-validate 0.79.0");
     return 0;
   }
   if (values.comparatives !== undefined) {

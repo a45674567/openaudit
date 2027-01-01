@@ -1,0 +1,10 @@
+reference,party,stage,date,amount,sequence
+S01,Buyer A,Order,2026-06-01,100,1
+S01,Buyer A,Dispatch,2026-06-02,100,1
+S01,Buyer A,Invoice,2026-06-03,100,1
+S01,Buyer A,Credit,2026-06-04,10,1
+S01,Buyer A,Receipt,2026-06-10,90,1
+S02,Buyer B,Order,2026-06-01,80,2
+S02,Buyer B,Dispatch,2026-06-05,80,2
+S02,Buyer B,Invoice,2026-06-03,80,2
+S02,Buyer B,Receipt,2026-06-10,80,2

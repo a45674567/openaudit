@@ -1,10 +1,12 @@
 # OpenAudit pilot roadmap
 
-Version 0.69 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
+Version 0.79 retains the five stages of the local-first pilot. Use synthetic records only. The platform helps auditors document work and judgement. A software status such as **Reviewed** records workflow progress and carries no assurance or certification.
 
 ## Engineering milestones
 
-[0.67–0.69 disclosure reassessment](docs/WORKFLOWS.md#067069--disclosure-reassessment) connects Word and Excel retests to disclosure topics, independent approvals and a five-file receipt. External reporting validation remains open. The next phase, 0.70–0.79, covers reproducible local analytics, exception handling and optional scheduling.
+[0.70–0.79 analytics and automation](docs/WORKFLOWS.md#070079--cycle-follow-up) adds a second mapped source, ageing, repeatable selection of unflagged groups, follow-up for every exception, evidence fingerprints and local scheduled replay. The pilot supports two listings and 50,000 combined records. Independent validation of procedures remains open. Next, 0.80–0.89 covers firm management and specialist engagements.
+
+[0.67–0.69 disclosure reassessment](docs/WORKFLOWS.md#067069--disclosure-reassessment) connects Word and Excel retests to disclosure topics, independent approvals and a five-file receipt. External reporting validation remains open.
 
 [0.66 studio workspace](docs/WORKFLOWS.md#studio-workspace) groups tools into six workflow tabs and adds collapsible panels, local themes, PDF previews and a field inspector. [Returned Word checks](docs/WORKFLOWS.md#066--returned-word-drafts) locate changed text and figures, retain explanations across retests and support separate review.
 

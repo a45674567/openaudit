@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "rules": {
+    "cycle": "Purchases",
+    "asOf": "2026-06-30",
+    "days": 30,
+    "threshold": "100",
+    "next": "2026-07-01"
+  },
+  "map": {
+    "columns": ["reference", "party", "stage", "date", "amount", "sequence"],
+    "date": "ISO",
+    "caseFold": false
+  },
+  "second": {
+    "columns": ["Ref", "Name", "Step", "Day", "AUD", "No"],
+    "date": "DMY",
+    "caseFold": false
+  },
+  "sample": { "size": 1, "seed": "Inventory 2026" },
+  "interval": 7
+}

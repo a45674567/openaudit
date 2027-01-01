@@ -2,6 +2,10 @@
 
 This log covers changes since version 0.25. See [GitHub Releases](https://github.com/a45674567/openaudit/releases) for the exact changes and downloads by version.
 
+## 0.70–0.79 · Cycle analytics and automation
+
+[Cycle testing](WORKFLOWS.md#070079--cycle-follow-up) now accepts two differently structured files. Review ageing, party totals and source records. Add a repeatable random selection from the remaining groups. Record explanations or escalations with evidence references. Keep the downloaded job, results, follow-up file and original inputs together. The source installation supports [local CLI checks and scheduling](ANALYTICS.md#optional-local-scheduling).
+
 ## 0.67–0.69 · Disclosure reassessment
 
 [Reassess returned Word and Excel drafts](WORKFLOWS.md#067069--disclosure-reassessment) together. Each conclusion links to a primary topic, a checked revision and its review. A new check reopens the assessment, including a retest with no differences. Reviewed packs add a fifth file to the receipt and the Excel evidence pack traces the links. Back up and update the server and all replicas together.

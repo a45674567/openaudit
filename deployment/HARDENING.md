@@ -311,3 +311,11 @@ Neither input is attached automatically. Saved workpapers include the filename, 
 Use synthetic data only. Before rollout, back up and upgrade the server and every replica together. The server requires the disclosureReturns capability to exchange reassessments. Sync authenticates the author and rejects an approval from a named preparer or submitter. Local display names are self-declared. Check real responsibilities and independence separately in any evaluation.
 
 Protect the preparation file, approvals, comments and return references on each device, in backups and in unencrypted exports. Keep the original documents and receipts separately. The check covers saved returns for the selected reporting revision and template on this replica. Synchronise and resolve competing edits before relying on the displayed status. A new comparison can require fresh assessment even if the document bytes match an earlier draft.
+
+## Cycle files
+
+Use synthetic data only. Keep sources, jobs, result JSON and follow-up files under local access controls. These files are unencrypted. The result contains mapped source values. The workpaper includes filenames, job settings, counts and fingerprints. Protect local copies, replicas, backups and exports. Selecting a supporting file reads up to 10 MB on this device and places its digest in a text field. Keep the original separately.
+
+Treat a resumed response as untrusted input until checked against a separately held fingerprint. Anyone with write access to both the workpaper and follow-up can replace the evidence. Hash equality cannot authenticate the author, establish approval or validate explanations. Check original evidence independently. The CLI reuses the browser calculation code, so a matching run cannot rule out a shared calculation error.
+
+Only schedule known jobs in a private directory with trusted paths and restricted permissions. Use the least privileged account that can read the two input files and create results. Restrict access to scheduler logs. Check failures and free space. A scheduled replay creates no engagement entries. A failed run leaves the last successful result on screen in the app. Check its source names and saved rules before exporting it.

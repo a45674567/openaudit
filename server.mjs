@@ -70,7 +70,7 @@ if (process.argv.includes("--help")) {
   process.exit();
 }
 if (process.argv.includes("--version")) {
-  console.log("OpenAudit 0.69.0");
+  console.log("OpenAudit 0.79.0");
   process.exit();
 }
 import { authorize, storage, settings } from "./server/access.mjs";

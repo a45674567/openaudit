@@ -164,6 +164,7 @@ jobs:
           python test/workspace.py
           python test/evidence_phase.py
           python test/analytics.py
+          python test/cycle_phase.py
           python test/roadmap.py
           python test/programme.py
           python test/programme_sync.py

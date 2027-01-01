@@ -41,7 +41,7 @@ export function cycleTest(data: string[][], rules: Routine) {
       dates: Map<string, string>;
     }
   >();
-  const numbers = new Map<string, number[]>();
+  const numbers = new Map<string, { value: number; line: number }[]>();
   for (const [i, row] of data.entries()) {
     if (i === 0) continue;
     const [reference, party, stage, date, amount, seq] = row.map((v) =>
@@ -60,9 +60,13 @@ export function cycleTest(data: string[][], rules: Routine) {
       !/^\d{1,12}$/.test(seq)
     )
       throw Error("Invalid fields or date past cutoff · line " + (i + 1));
-    const n = BigInt(toCents(amount));
-    if (n < 0n)
-      throw Error("Use unsigned amounts and a separate Credit stage.");
+    let n: bigint;
+    try {
+      n = BigInt(toCents(amount));
+    } catch {
+      throw Error("Check the decimal amount on line " + (i + 1));
+    }
+    if (n < 0n) throw Error("Use unsigned amounts on line " + (i + 1));
     const id = JSON.stringify([reference, party]);
     const g = groups.get(id) ?? {
       reference,
@@ -77,15 +81,24 @@ export function cycleTest(data: string[][], rules: Routine) {
       g.dates.set(stage, date);
     groups.set(id, g);
     if (!numbers.has(stage)) numbers.set(stage, []);
-    numbers.get(stage)!.push(Number(seq));
+    numbers.get(stage)!.push({ value: Number(seq), line: i + 1 });
   }
   const sequence: string[] = [];
+  const sequenceLinks: number[][] = [];
   for (const [stage, list] of numbers) {
-    list.sort((a, b) => a - b);
-    list.forEach((n, i) => {
-      if (i && n === list[i - 1]) sequence.push(stage + " duplicate " + n);
-      if (i && n > list[i - 1] + 1)
-        sequence.push(stage + " missing " + (list[i - 1] + 1) + "–" + (n - 1));
+    list.sort((a, b) => a.value - b.value);
+    list.forEach(({ value: n, line }, i) => {
+      if (!i) return;
+      const last = list[i - 1];
+      if (n === last.value || n > last.value + 1) {
+        sequence.push(
+          stage +
+            (n === last.value
+              ? " duplicate " + n
+              : " missing " + (last.value + 1) + "–" + (n - 1)),
+        );
+        sequenceLinks.push([last.line, line]);
+      }
     });
   }
   const pivot = new Map<
@@ -109,6 +122,7 @@ export function cycleTest(data: string[][], rules: Routine) {
     if (payroll) {
       if (amount("Approved") !== amount("Gross"))
         flags.push("Unauthorised variance");
+      if (net < 0n) flags.push("Deductions exceed gross");
       if (net !== amount("Net")) flags.push("Net pay variance");
     } else if (
       amount("Order") !== amount(required[1]) ||
@@ -152,6 +166,7 @@ export function cycleTest(data: string[][], rules: Routine) {
   return {
     rules,
     sequence,
+    sequenceLinks,
     rows,
     parties,
     flagged: rows.filter((v) => v.flags.length).length,

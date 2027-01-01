@@ -423,3 +423,16 @@ The [workpaper](../specifications/README.md#returned-accounts-checks) keeps the 
 6. Save a new Word or Excel comparison. Expect **Reassess** and try the old receipt again. The previous assessment remains in history. Review the return and reassess the checklist before exporting another reviewed pack.
 
 Before a checklist exists, a preliminary draft uses the [four-file check](#065--draft-export-checks). A match cannot establish authorship or completeness. Check the applicable framework, omissions, rendering and [handling requirements](../deployment/HARDENING.md#disclosure-reassessment) independently.
+
+## 0.70–0.79 · Cycle follow-up
+
+Use a fictional engagement. Work offline under **Analyse → Analytics → Cycle testing**.
+
+1. Under **Load cycle job** select [purchase-join.json](../examples/purchase-join.json). Inspect **Map listing B**. The example maps six reordered columns, including Day as DD/MM/YYYY and AUD as amount. To create a mapping yourself choose **Join a second CSV listing**, read each set of headings and inspect the first data row beside the selected fields.
+2. Choose [purchase-settlements.csv](../examples/purchase-settlements.csv) as **Listing B CSV**. Use [purchases.csv](../examples/purchases.csv) under **Run cycle CSV**. The [ageing dashboard](images/cycle-dashboard.png) should show nine records, two groups, AUD 240 net and AUD 10 open. Compare the original exports with the counts and totals. Check for duplicated or overlapping inputs.
+3. Select an age band to filter the table. Select it again to clear. Inspect the source records using the **Lines** button on a group. **Totals by party** allows searching and paging across all parties.
+4. Expand **Follow-up**. The [first item](images/cycle-follow-up.png) shows the order and invoice in A, then receipt B2 and payment B3. Escalate P02 for the AUD 10 shortfall. Enter a reference or choose a file to calculate its SHA-256 locally. Retain that file yourself. Record a short reason and select **Record response**. For the sequence gap inspect the invoices either side of number 2. For the sample inspect both P01 payments. The follow-up list always includes every finding and sampled group even when the table is filtered.
+5. **Download follow-up** after recording responses, including before leaving this view or rerunning with new inputs. Also **Export local job** and **Export cycle results**. Rerun the same job and exact input files in a fresh profile, then **Resume follow-up** before entering new responses. A changed input, rule or sample stops restoration. The response file itself is editable. Check it against a separately retained workpaper before relying on it.
+6. After every item has a response, **Save findings draft** records the counts and fingerprints. **Save routine draft** saves settings and counts without the responses. Neither action approves the work or attaches the CSV files. Keep the underlying files and [repeat the checks](ANALYTICS.md#verify-cycle-responses) before review. Address escalations separately.
+
+Try [sales.csv](../examples/sales.csv) or [payroll.csv](../examples/payroll.csv) in a fresh view with the corresponding business cycle and the 30 June 2026 cutoff. S02 has an invoice before dispatch even though the total is settled. Staff B has AUD 10 more gross pay than approved and net pay differs from the recalculation.

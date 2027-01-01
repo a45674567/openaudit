@@ -1,0 +1,11 @@
+reference,party,stage,date,amount,sequence
+JUNE,Staff A,Approved,2026-06-22,1000,1
+JUNE,Staff A,Gross,2026-06-23,1000,1
+JUNE,Staff A,Deduction,2026-06-23,100,1
+JUNE,Staff A,Net,2026-06-23,900,1
+JUNE,Staff A,Payment,2026-06-24,900,1
+JUNE,Staff B,Approved,2026-06-22,1000,2
+JUNE,Staff B,Gross,2026-06-23,1010,2
+JUNE,Staff B,Deduction,2026-06-23,100,2
+JUNE,Staff B,Net,2026-06-23,900,2
+JUNE,Staff B,Payment,2026-06-24,900,2

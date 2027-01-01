@@ -53,3 +53,113 @@
   top: -3px;
   box-shadow: 0 0 0 1px var(--base);
 }
+
+.cycleDesk {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cycleDesk :is(input, textarea, select, fieldset) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.cycleDesk fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.cycleDesk .cycleFollow {
+  background: var(--sub);
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin: 14px 0;
+}
+.cycleFollow .oaTools {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.cycleFollow label {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+}
+.cycleDesk .ageBands {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr));
+  margin: 12px 0;
+}
+.ageBands button {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  padding: 10px;
+  min-width: 0;
+  white-space: normal;
+  background: var(--sub);
+}
+.ageBands button[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+}
+.ageBands strong {
+  font-size: 18px;
+}
+.ageBands span {
+  font-size: 12px;
+  color: var(--dim);
+}
+.ageBands .ageBar {
+  height: 4px;
+  background: var(--line);
+}
+.ageBar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.cycleDesk .cycleTotals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  gap: 10px;
+  margin: 14px 0 10px;
+}
+.cycleTotals strong {
+  display: block;
+  font-size: 18px;
+  margin-top: 4px;
+}
+.cycleMeter {
+  height: 5px;
+  background: var(--line);
+}
+.cycleMeter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.cycleDesk .oaTable :is(th, td) {
+  padding: 8px 7px;
+  overflow-wrap: normal;
+}
+.cycleDesk .oaTable th,
+.cycleGroups td:nth-child(n + 3):nth-child(-n + 7) {
+  white-space: nowrap;
+}
+.cycleGroups td:nth-child(4),
+.cycleGroups td:nth-child(5) {
+  text-align: right;
+}
+.cycleDesk .oaTable td button {
+  white-space: nowrap;
+}
+@media (forced-colors: active) {
+  .cycleMeter,
+  .ageBar {
+    outline: 1px solid CanvasText;
+  }
+  .cycleMeter span,
+  .ageBar span {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

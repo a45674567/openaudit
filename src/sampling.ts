@@ -1,24 +1,8 @@
 import type { Event, Row } from "./core.ts";
 import type { Item } from "./audit.ts";
 import { hash } from "./bytes.ts";
-export async function draw(
-  rows: Row[],
-  method: Item<"sample">["method"],
-  size: number,
-  seed: string,
-) {
-  const ordered = [...rows].sort((a, b) =>
-    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-  );
-  const n = ordered.length;
-  if (new Set(ordered.map((r) => r.id)).size !== n)
-    throw Error("Duplicate population identifier.");
-  if (!Number.isSafeInteger(size) || size < 1 || size > n)
-    throw Error("Choose a size within the population.");
+export function randomBelow(seed: string) {
   const encode = (s: string) => new TextEncoder().encode(s);
-  const population = await hash(
-    encode(JSON.stringify(ordered.map((r) => [r.id, r.cents, r.currency]))),
-  );
   // Use deterministic random integers with rejection to avoid rounding bias.
   let block = 0,
     words: bigint[] = [];
@@ -39,15 +23,43 @@ export async function draw(
       if (value < limit) return value % bound;
     }
   }
-  async function shuffle(values: Row[], count: number) {
-    for (let i = 0; i < count; i++) {
-      const j = i + Number(await below(BigInt(values.length - i)));
-      [values[i], values[j]] = [values[j], values[i]];
-    }
-    return values.slice(0, count).map((r) => r.id);
+  return below;
+}
+export async function shuffle<T>(
+  values: T[],
+  count: number,
+  below: ReturnType<typeof randomBelow>,
+) {
+  for (let i = 0; i < count; i++) {
+    const j = i + Number(await below(BigInt(values.length - i)));
+    [values[i], values[j]] = [values[j], values[i]];
+  }
+  return values.slice(0, count);
+}
+export async function draw(
+  rows: Row[],
+  method: Item<"sample">["method"],
+  size: number,
+  seed: string,
+) {
+  const ordered = [...rows].sort((a, b) =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  );
+  const n = ordered.length;
+  if (new Set(ordered.map((r) => r.id)).size !== n)
+    throw Error("Duplicate population identifier.");
+  if (!Number.isSafeInteger(size) || size < 1 || size > n)
+    throw Error("Choose a size within the population.");
+  const encode = (s: string) => new TextEncoder().encode(s);
+  const population = await hash(
+    encode(JSON.stringify(ordered.map((r) => [r.id, r.cents, r.currency]))),
+  );
+  const below = randomBelow(seed);
+  async function choose(values: Row[], count: number) {
+    return (await shuffle(values, count, below)).map((r) => r.id);
   }
   let selected: string[] = [];
-  if (method === "Random") selected = await shuffle(ordered, size);
+  if (method === "Random") selected = await choose(ordered, size);
   else if (method === "Stratified") {
     const bins = [
       ordered.filter((r) => Math.abs(r.cents) < 100000),
@@ -63,8 +75,8 @@ export async function draw(
         Math.min(size - 1, Math.round((size * bins[0].length) / n)),
       ),
     );
-    selected = await shuffle(bins[0], first);
-    if (bins[1]) selected.push(...(await shuffle(bins[1], size - first)));
+    selected = await choose(bins[0], first);
+    if (bins[1]) selected.push(...(await choose(bins[1], size - first)));
   } else {
     const weights = ordered.map((r) =>
       method === "Systematic" ? 1n : BigInt(r.cents),

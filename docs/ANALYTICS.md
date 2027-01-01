@@ -1,6 +1,8 @@
-# Financial analytics · 0.40
+# Financial analytics
 
 Use synthetic data only. Run these examples offline in **Analytics**. Neither an unusual pattern nor the absence of a flag establishes an audit conclusion. The controls support investigation under ASA 240 and ASA 520. They do not select an audit sample, establish completeness or replace auditor judgement.
+
+For a purchase, sales or payroll exercise, start with [Cycle follow-up](WORKFLOWS.md#070079--cycle-follow-up). The cycle selection supplements exception testing. Determine audit sampling objectives, tolerable error, projection and evaluation separately.
 
 ## Reproduce the ledger review
 
@@ -25,3 +27,33 @@ Use **Import** to add [similar.csv](../examples/similar.csv) to a fresh example 
 Only positive transactions with equal cents and currency, valid dates within the inclusive window and identifiers of 3–64 normalised characters are eligible. The existing normalisation lowercases and keeps ASCII letters and digits only. Check non-English names separately. Each field must independently meet the threshold using 1 minus Levenshtein distance divided by the longer normalised length. Exact normalised pairs are counted separately and remain in Transaction tests. Consecutive invoice numbers and recurring charges can be legitimate.
 
 The scan sorts by amount, currency, date and row ID. It stops at 25,000 candidate comparisons or 2,000 findings and reports the remaining candidate count. A partial scan requires further work. Changing the transaction population refreshes the comparison. Exports are plaintext. See [handling guidance](../deployment/HARDENING.md#financial-analytics--040).
+
+## Cycle calculations
+
+Two separate UTF-8 CSVs can supply up to 50,000 data records combined, each file at most 10 MB. Headings must be unique after trimming and lowercasing. Use 6–256 labelled columns. A2 and B2 mean the first parsed data record after each header, excluding empty lines. They can differ from physical line numbers. Use unsigned decimal AUD with up to two decimal places. Dates must be on or before the cutoff. Invalid records stop the calculation.
+
+The [version 2 job](../examples/purchase-join.json) maps each listing separately. Input order stays A then B. Records with exactly matching trimmed reference and party are grouped. Optional uppercasing applies to both sources. Each record contributes once. Check for key collisions, partial overlaps and double counting yourself. Separate rows of the same stage are summed. The first date for each required stage determines stage order. Within each stage, sequence numbers run across both listings and all parties. The comparison identifies adjacent duplicates or gaps between observed values. It cannot infer missing numbers beyond the endpoints.
+
+Purchases and sales compare order, receipt or dispatch, and invoice totals. Net is invoice less credit. Open is net less payment or customer receipt. Payroll compares approved to gross and recalculates net from gross less deduction. Open is recalculated net less payment. A negative net also flags deductions above gross. Upper includes equality to the saved threshold. Age runs in UTC days from the earliest invoice or gross date. Positive open amounts become overdue strictly after the specified days. Age bands include settled and negative rows. Check signed balances individually when totals offset.
+
+All flagged groups and all sequence findings enter follow-up. The optional supplementary sample draws without replacement from groups without group flags, ordered by the JSON pair of reference and party. It uses the same seeded random selection as the sampling tool. A group in a sequence finding may also be sampled. Check the seed, size and purpose independently. The selection makes no statistical projection.
+
+## Verify cycle responses
+
+On a source installation with Node 24 and the locked dependencies, retain the workpaper separately. Set the shell variable FOLLOWUP_SHA256 to the 64-character **Follow-up SHA-256** from its procedure. Use the exact files retained for the [exercise](WORKFLOWS.md#070079--cycle-follow-up).
+
+```sh
+node analytics/cycle.mjs -j Cycle-job.json -i purchases.csv -s purchase-settlements.csv --check-follow-up Cycle-follow-up.json --expected "$FOLLOWUP_SHA256"
+```
+
+Check the printed run fingerprint and escalation count against the procedure and result. The command requires exactly one response per item. It cannot establish whether explanations are sufficient. Inspect each referenced file independently. The [file rules](../specifications/README.md#cycle-jobs-and-follow-up) describe the handoff.
+
+## Optional local scheduling
+
+A local operator can run the following command once daily from the source installation using Task Scheduler, launchd or a systemd timer. Use absolute paths in the scheduler, a restricted account and an existing private output directory on a filesystem supporting hard links. Nothing is registered automatically.
+
+```sh
+node analytics/cycle.mjs --job examples/purchase-join.json --input examples/purchases.csv --second examples/purchase-settlements.csv --scheduled-dir ./private-results
+```
+
+The reminder date is the first UTC run date. Zero interval means once. Positive intervals repeat in whole days from that date. Only the latest due date runs, with no backfill. The job keeps the original cutoff. Review and explicitly update the job for a new reporting period. A repeat for the same job and scheduled date compares the entire output. An identical replay succeeds without writing a second result. A difference stops with an error and retains the previous result. Use a new explicit output path to investigate. Inspect output and scheduler failures locally. No automatic sync, submission or review occurs. See [local file handling](../deployment/HARDENING.md#cycle-files).
